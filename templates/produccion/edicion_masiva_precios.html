@@ -1,0 +1,1050 @@
+{% extends "base.html" %}
+
+{% block title %}Edición masiva de precios — {{ app_name }}{% endblock %}
+{% block breadcrumb %}
+<a href="/ui/admin/ajustes" class="text-slate-500 dark:text-slate-400 hover:text-slate-700 transition">
+    <i class="fas fa-cog mr-1"></i> Ajustes
+</a>
+<span class="mx-2 text-slate-300 dark:text-slate-600">/</span>
+<span class="text-slate-700 dark:text-slate-200 font-semibold">Edición masiva de precios</span>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto space-y-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-indigo-200 dark:border-indigo-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-tags text-indigo-600 text-sm"></i>
+                <h2 class="text-xs font-bold text-indigo-800 dark:text-indigo-300 uppercase tracking-wide">Edición Masiva de Precios</h2>
+                <label class="flex items-center gap-1.5 ml-2 cursor-pointer select-none" title="Mostrar / ocultar columna Woo ID">
+                    <input type="checkbox" id="toggle-woo-id" class="w-3.5 h-3.5 rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                    <span class="text-[10px] font-semibold text-indigo-700 dark:text-indigo-300 uppercase tracking-wide">Woo ID</span>
+                </label>
+            </div>
+            <div class="text-xs text-slate-500 dark:text-slate-400">
+                Ordenado por <span class="font-semibold text-slate-700 dark:text-slate-200">Precio</span> (mayor a menor)
+            </div>
+        </div>
+
+        <div class="p-6 space-y-4">
+            <!-- Categorías dinámicas en la misma vista (plegable) -->
+            <div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs cursor-pointer select-none" onclick="toggleCollapsibleSection('cat-section-details', 'cat-section-chevron')">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100">
+                        <i class="fas fa-chevron-right text-xs text-indigo-500 transition-transform duration-200" id="cat-section-chevron"></i>
+                        <i class="fas fa-tags text-indigo-600"></i>
+                        <span>Categorías de Precio & Canales</span>
+                    </div>
+                    <form method="post" action="/produccion/ajustes/categorias-precio/" id="cat-prices-form" class="flex items-center gap-2" onclick="event.stopPropagation()">
+                        
+                        <input type="hidden" name="next" value="/produccion/ajustes/edicion-masiva-precios/">
+                        <a href="/produccion/ajustes/categorias-precio/"
+                           class="inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-dashed border-indigo-300 text-indigo-600 font-semibold text-xs px-3 py-1.5 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition whitespace-nowrap"
+                           title="Gestionar categorías">
+                            <i class="fas fa-plus"></i> Gestionar
+                        </a>
+                        <button type="submit"
+                                class="inline-flex items-center gap-2 bg-indigo-600 text-white font-bold text-xs px-3.5 py-1.5 rounded-xl hover:bg-indigo-700 transition shadow-sm whitespace-nowrap">
+                            <i class="fas fa-check"></i> Guardar categorías
+                        </button>
+                    </form>
+                </div>
+
+                <div id="cat-section-details" class="hidden mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4 cursor-default" onclick="event.stopPropagation()">
+                <!-- Grid de Tarjetas de Categoría -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                    {% for c in cat_rows %}
+                    <div class="rounded-xl border {% if c.has_overrides %}border-indigo-300 dark:border-indigo-700 bg-indigo-50/20{% else %}border-slate-200 dark:border-slate-800 bg-slate-50/70{% endif %} p-3 space-y-2.5 transition hover:border-indigo-400 hover:shadow-xs">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate" title="{{ c.display }}">
+                                {{ c.display }}
+                            </span>
+                            <div class="flex items-center gap-1">
+                                {% if c.has_overrides %}
+                                <span class="text-[9px] font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-100 dark:bg-indigo-950 px-1 py-0.5 rounded" title="Tiene overrides manuales activos">Manual</span>
+                                {% endif %}
+                                <span class="text-[10px] font-mono text-slate-400 dark:text-slate-500 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-1.5 py-0.5 rounded">Cat {{ c.letra }}</span>
+                            </div>
+                        </div>
+
+                        <!-- Canales con override manual y cálculo automático (1 fila por canal) -->
+                        <div class="space-y-1.5 pt-1 text-[11px]">
+                            <!-- Local / Efectivo (Precio Base) -->
+                            <input type="hidden" form="cat-prices-form" name="nombre_{{ c.letra }}" value="{{ c.nombre }}">
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                                    <i class="fas fa-store text-slate-400 text-[10px] mr-1"></i>Local / Efectivo
+                                </label>
+                                <div class="flex items-center gap-1 w-28 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-0.5 focus-within:ring-2 focus-within:ring-indigo-300">
+                                    <span class="text-xs font-bold text-slate-400">$</span>
+                                    <input type="text"
+                                           form="cat-prices-form"
+                                           inputmode="decimal"
+                                           name="precio_{{ c.letra }}"
+                                           value="{{ c.precio|round(0) }}"
+                                           data-cat="{{ c.letra }}"
+                                           class="cat-base-input w-full text-xs font-extrabold text-right text-slate-800 dark:text-slate-100 outline-none bg-transparent"
+                                           placeholder="0">
+                                </div>
+                            </div>
+
+                            <!-- Web / Woo -->
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap" title="Auto: ${{ c.precio_web_val|pesos }}">
+                                    <i class="fas fa-globe text-sky-500 text-[10px] mr-1"></i>Web / Woo
+                                </label>
+                                <div class="flex items-center gap-1 w-28 bg-white dark:bg-slate-900 border {% if c.precio_web %}border-sky-400 dark:border-sky-600 ring-1 ring-sky-300/50{% else %}border-slate-300 dark:border-slate-700{% endif %} rounded-lg px-2 py-0.5 focus-within:ring-2 focus-within:ring-sky-300">
+                                    <span class="text-xs font-bold text-sky-600 dark:text-sky-400">$</span>
+                                    <input type="text"
+                                           form="cat-prices-form"
+                                           inputmode="decimal"
+                                           name="precio_web_{{ c.letra }}"
+                                           value="{% if c.precio_web %}{{ c.precio_web|round(0) }}{% endif %}"
+                                           id="cat-web-input-{{ c.letra }}"
+                                           data-cat="{{ c.letra }}"
+                                           class="cat-channel-input w-full text-xs font-bold text-right text-sky-800 dark:text-sky-200 outline-none bg-transparent"
+                                           placeholder="{{ c.precio_web_val|pesos }}"
+                                           title="Dejar vacío para cálculo automático ({{ c.precio_web_val|pesos }})">
+                                </div>
+                            </div>
+
+                            <!-- ML Clásica -->
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap" title="Auto: ${{ c.precio_ml_clasica_val|pesos }}">
+                                    <i class="fas fa-tag text-blue-500 text-[10px] mr-1"></i>ML Clásica
+                                </label>
+                                <div class="flex items-center gap-1 w-28 bg-white dark:bg-slate-900 border {% if c.precio_ml_clasica %}border-blue-400 dark:border-blue-600 ring-1 ring-blue-300/50{% else %}border-slate-300 dark:border-slate-700{% endif %} rounded-lg px-2 py-0.5 focus-within:ring-2 focus-within:ring-blue-300">
+                                    <span class="text-xs font-bold text-blue-600 dark:text-blue-400">$</span>
+                                    <input type="text"
+                                           form="cat-prices-form"
+                                           inputmode="decimal"
+                                           name="precio_ml_clasica_{{ c.letra }}"
+                                           value="{% if c.precio_ml_clasica %}{{ c.precio_ml_clasica|round(0) }}{% endif %}"
+                                           id="cat-mlclasica-input-{{ c.letra }}"
+                                           data-cat="{{ c.letra }}"
+                                           class="cat-channel-input w-full text-xs font-bold text-right text-blue-800 dark:text-blue-200 outline-none bg-transparent"
+                                           placeholder="{{ c.precio_ml_clasica_val|pesos }}"
+                                           title="Dejar vacío para cálculo automático ({{ c.precio_ml_clasica_val|pesos }})">
+                                </div>
+                            </div>
+
+                            <!-- ML Premium -->
+                            <div class="flex items-center justify-between gap-2">
+                                <label class="font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap" title="Auto: ${{ c.precio_ml_premium_val|pesos }}">
+                                    <i class="fas fa-credit-card text-purple-500 text-[10px] mr-1"></i>ML Premium
+                                </label>
+                                <div class="flex items-center gap-1 w-28 bg-white dark:bg-slate-900 border {% if c.precio_ml_premium %}border-purple-400 dark:border-purple-600 ring-1 ring-purple-300/50{% else %}border-slate-300 dark:border-slate-700{% endif %} rounded-lg px-2 py-0.5 focus-within:ring-2 focus-within:ring-purple-300">
+                                    <span class="text-xs font-bold text-purple-600 dark:text-purple-400">$</span>
+                                    <input type="text"
+                                           form="cat-prices-form"
+                                           inputmode="decimal"
+                                           name="precio_ml_premium_{{ c.letra }}"
+                                           value="{% if c.precio_ml_premium %}{{ c.precio_ml_premium|round(0) }}{% endif %}"
+                                           id="cat-mlpremium-input-{{ c.letra }}"
+                                           data-cat="{{ c.letra }}"
+                                           class="cat-channel-input w-full text-xs font-bold text-right text-purple-800 dark:text-purple-200 outline-none bg-transparent"
+                                           placeholder="{{ c.precio_ml_premium_val|pesos }}"
+                                           title="Dejar vacío para cálculo automático ({{ c.precio_ml_premium_val|pesos }})">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <!-- 3 accesos rápidos de esquemas clave en una línea cada uno -->
+                <div class="grid grid-cols-1 xl:grid-cols-3 gap-2.5 pt-3 border-t border-slate-200 dark:border-slate-700">
+                    <!-- 1. Local · Efectivo/Transferencia -->
+                    <div class="rounded-xl border-2 border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 px-3 py-2 flex items-center justify-between gap-2 whitespace-nowrap shadow-xs">
+                        <span class="text-xs font-bold text-slate-700 dark:text-slate-200 truncate" title="Local · Efectivo/Transferencia">
+                            <i class="fas fa-store text-slate-400 mr-1"></i>Local Ef.
+                        </span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <div class="flex items-center gap-0.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-1.5 py-0.5">
+                                <input type="text" id="quick-esq-local-ef" inputmode="decimal"
+                                       value="{{ quick_esquemas.local_efectivo.pct|round(2) }}"
+                                       class="w-12 text-xs font-bold text-right text-slate-800 dark:text-slate-100 bg-transparent outline-none">
+                                <span class="text-[10px] text-slate-400">%</span>
+                            </div>
+                            <button type="button"
+                                    onclick="saveQuickEsquema('{{ quick_esquemas.local_efectivo.canal_id }}', '{{ quick_esquemas.local_efectivo.metodo_id }}', 'quick-esq-local-ef', this)"
+                                    class="px-2 py-1 rounded-lg bg-slate-700 text-white text-[11px] font-bold hover:bg-slate-800 transition">
+                                Sincronizar
+                            </button>
+                            <button type="button"
+                                    onclick="anularQuickEsquema('{{ quick_esquemas.local_efectivo.canal_id }}', '{{ quick_esquemas.local_efectivo.metodo_id }}', 'quick-esq-local-ef', this)"
+                                    class="px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 text-[11px] font-semibold hover:bg-slate-100 transition">
+                                Anular
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 2. MercadoLibre · MercadoPago -->
+                    <div class="rounded-xl border-2 border-amber-300 dark:border-amber-700 bg-amber-100/70 dark:bg-amber-950/40 px-3 py-2 flex items-center justify-between gap-2 whitespace-nowrap shadow-xs">
+                        <span class="text-xs font-bold text-yellow-900 dark:text-yellow-200 truncate" title="MercadoLibre · MercadoPago">
+                            <i class="fas fa-box text-yellow-600 mr-1"></i>ML · MP
+                        </span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <div class="flex items-center gap-0.5 bg-white dark:bg-slate-900 border border-yellow-300 dark:border-yellow-700 rounded-lg px-1.5 py-0.5">
+                                <input type="text" id="quick-esq-ml-mp" inputmode="decimal"
+                                       value="{{ quick_esquemas.ml_mp.pct|round(2) }}"
+                                       class="w-12 text-xs font-bold text-right text-slate-800 dark:text-slate-100 bg-transparent outline-none">
+                                <span class="text-[10px] text-slate-400">%</span>
+                            </div>
+                            <button type="button"
+                                    onclick="saveQuickEsquema('{{ quick_esquemas.ml_mp.canal_id }}', '{{ quick_esquemas.ml_mp.metodo_id }}', 'quick-esq-ml-mp', this)"
+                                    class="px-2 py-1 rounded-lg bg-yellow-500 text-white text-[11px] font-bold hover:bg-yellow-600 transition">
+                                Sincronizar
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 3. Web · Tarjeta (Maestro) -> Local · Tarjeta (Esclavo) -->
+                    <div class="rounded-xl border-2 border-sky-300 dark:border-sky-700 bg-sky-100/70 dark:bg-sky-950/40 px-3 py-2 flex items-center justify-between gap-2 whitespace-nowrap shadow-xs">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="text-xs font-bold text-sky-900 dark:text-sky-200 truncate" title="Web · Tarjeta (Maestro)">
+                                <i class="fas fa-credit-card text-sky-500 mr-1"></i>Web Tarjeta
+                            </span>
+                            <label class="inline-flex items-center gap-1 cursor-pointer select-none text-[10px] font-semibold text-sky-700 dark:text-sky-300 shrink-0" title="Vincular Local · Tarjeta a Web · Tarjeta">
+                                <input type="checkbox" id="toggle-vincular-tarjeta"
+                                       {% if vincular_tarjeta_web_local %}checked{% endif %}
+                                       onchange="toggleVincularTarjeta(this)"
+                                       class="w-3 h-3 rounded border-sky-300 text-sky-600 focus:ring-sky-500 cursor-pointer">
+                                <span id="local-tarjeta-linked-badge" class="{% if not vincular_tarjeta_web_local %}hidden{% endif %}">=Local</span>
+                            </label>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <div class="flex items-center gap-0.5 bg-white dark:bg-slate-900 border border-sky-300 dark:border-sky-700 rounded-lg px-1.5 py-0.5">
+                                <input type="text" id="quick-esq-web-tar" inputmode="decimal"
+                                       value="{{ quick_esquemas.web_tarjeta.pct|round(2) }}"
+                                       class="w-12 text-xs font-bold text-right text-slate-800 dark:text-slate-100 bg-transparent outline-none">
+                                <span class="text-[10px] text-slate-400">%</span>
+                            </div>
+                            <button type="button"
+                                    onclick="saveQuickEsquema('{{ quick_esquemas.web_tarjeta.canal_id }}', '{{ quick_esquemas.web_tarjeta.metodo_id }}', 'quick-esq-web-tar', this)"
+                                    class="px-2 py-1 rounded-lg bg-sky-600 text-white text-[11px] font-bold hover:bg-sky-700 transition">
+                                Sincronizar
+                            </button>
+                            <div id="local-tarjeta-manual-wrap" class="flex items-center gap-1 {% if vincular_tarjeta_web_local %}hidden{% endif %}">
+                                <div class="flex items-center gap-0.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-1.5 py-0.5" title="Local · Tarjeta">
+                                    <input type="text" id="quick-esq-local-tar" inputmode="decimal"
+                                           value="{{ quick_esquemas.local_tarjeta.pct|round(2) }}"
+                                           class="w-11 text-[11px] font-bold text-right text-slate-800 dark:text-slate-100 bg-transparent outline-none">
+                                    <span class="text-[10px] text-slate-400">%</span>
+                                </div>
+                                <button type="button"
+                                        onclick="saveQuickEsquema('{{ quick_esquemas.local_tarjeta.canal_id }}', '{{ quick_esquemas.local_tarjeta.metodo_id }}', 'quick-esq-local-tar', this)"
+                                        class="px-1.5 py-1 rounded-lg bg-slate-700 text-white text-[10px] font-bold hover:bg-slate-800 transition">
+                                    OK
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                </div>
+            </div>
+
+            <!-- WooCommerce y Mercado Libre: 50% / 50% en una sola fila (desplegables) -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+                <!-- WooCommerce: sincronización masiva de precios -->
+                <div class="rounded-2xl border border-sky-200 dark:border-sky-800 bg-sky-50/50 p-4 cursor-pointer select-none" id="woo-section" onclick="toggleCollapsibleSection('woo-details', 'woo-chevron')">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 text-sm font-bold text-sky-900 dark:text-sky-200">
+                            <i class="fas fa-chevron-right text-xs text-sky-500 transition-transform duration-200" id="woo-chevron"></i>
+                            <span>WooCommerce</span>
+                        </div>
+                        <button type="button" id="woo-sync-btn" onclick="event.stopPropagation()"
+                                class="inline-flex items-center gap-2 bg-sky-600 text-white font-bold text-xs px-3.5 py-2 rounded-xl hover:bg-sky-700 transition shadow-sm whitespace-nowrap">
+                            <i class="fas fa-cloud-upload-alt"></i> Sincronizar todo a Woo
+                        </button>
+                    </div>
+
+                    <div id="woo-details" class="hidden mt-3 pt-3 border-t border-sky-200/70 dark:border-sky-800/70 space-y-3" onclick="event.stopPropagation()">
+                        <div class="space-y-1.5">
+                            <span class="inline-flex items-center gap-1 text-[11px] font-semibold bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full">
+                                <i class="fas fa-exclamation-triangle text-amber-600"></i> Prontera aplica +{{ web_markup_val|round(2) }}% en tienda sobre el precio base ({{ woo_sync_markup_val|round(2) }}% {{ woo_sync_metodo_nombre }})
+                            </span>
+                            <div class="text-xs text-slate-600 dark:text-slate-300">
+                                Envía el precio base (<span class="font-semibold">{{ woo_sync_markup_val|round(2) }}% {{ woo_sync_metodo_nombre }}</span>) a WooCommerce. Prontera en <span class="font-semibold">koux.com.ar</span> calcula automáticamente el precio en cuotas usando <span class="font-semibold">Web / Tarjeta (+{{ web_markup_val|round(2) }}%)</span>.
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2" id="woo-buttons">
+                            
+                            <button type="button" id="woo-dry-run-btn"
+                                    class="inline-flex items-center gap-2 border border-sky-400 bg-white dark:bg-slate-900 text-sky-800 font-bold text-xs px-3.5 py-2 rounded-xl hover:bg-sky-100 transition shadow-sm whitespace-nowrap">
+                                <i class="fas fa-vial"></i> Dry-run (simular)
+                            </button>
+                        </div>
+
+                        <!-- Progress bar — oculto por defecto -->
+                        <div id="woo-progress-area" class="hidden space-y-2">
+                            <div class="flex items-center gap-3">
+                                <div class="flex-1 bg-sky-100 dark:bg-sky-900/30 rounded-full h-3 overflow-hidden shadow-inner">
+                                    <div id="woo-progress-bar" class="h-full bg-gradient-to-r from-sky-500 to-sky-600 rounded-full transition-all duration-500 ease-out" style="width: 0%"></div>
+                                </div>
+                                <span id="woo-progress-label" class="text-xs font-semibold text-sky-800 dark:text-sky-300 whitespace-nowrap shrink-0">0%</span>
+                            </div>
+                            <div id="woo-progress-status" class="text-xs text-slate-600 dark:text-slate-300 text-center">Iniciando…</div>
+                        </div>
+
+                        <!-- Resultados inline — oculto por defecto -->
+                        <div id="woo-results" class="hidden space-y-1 text-xs"></div>
+                    </div>
+                </div>
+
+                <!-- Mercado Libre: sincronización masiva de precios -->
+                <div class="rounded-2xl border border-yellow-200 dark:border-yellow-800 bg-yellow-50/50 p-4 cursor-pointer select-none" id="ml-section" onclick="toggleCollapsibleSection('ml-details', 'ml-chevron')">
+                    <div class="flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-2 text-sm font-bold text-yellow-900 dark:text-yellow-200">
+                            <i class="fas fa-chevron-right text-xs text-yellow-600 transition-transform duration-200" id="ml-chevron"></i>
+                            <span><i class="fas fa-box text-yellow-600 mr-1"></i>Mercado Libre</span>
+                        </div>
+                        <button type="button" onclick="event.stopPropagation(); triggerMLPushMassive(false)"
+                                class="inline-flex items-center gap-2 bg-yellow-500 text-white font-bold text-xs px-3.5 py-2 rounded-xl hover:bg-yellow-600 transition shadow-sm whitespace-nowrap">
+                            <i class="fas fa-cloud-upload-alt"></i> Sincronizar a ML
+                        </button>
+                    </div>
+
+                    <div id="ml-details" class="hidden mt-3 pt-3 border-t border-yellow-200/70 dark:border-yellow-800/70 space-y-3" onclick="event.stopPropagation()">
+                        <div class="space-y-1.5">
+                            <span class="inline-flex items-center gap-1 text-[11px] font-semibold bg-yellow-100 text-yellow-900 border border-yellow-300 px-2 py-0.5 rounded-full">
+                                Esquema +{{ ml_markup_val|round(2) }}% · Clásica {{ comision_clasica_val|round(2) }}% · Premium {{ comision_premium_val|round(2) }}%
+                            </span>
+                            <div class="text-xs text-slate-600 dark:text-slate-300">
+                                Envía el precio calculado (lista + <span class="font-semibold">{{ ml_markup_val|round(2) }}%</span> esquema ML + comisión <span class="font-semibold">{{ comision_clasica_val|round(2) }}%</span> Clásica / <span class="font-semibold">{{ comision_premium_val|round(2) }}%</span> Premium) de todos los modelos vinculados via <span class="font-semibold">ModeloMercadoLibre</span>.
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="triggerMLPushMassive(true)"
+                                    class="inline-flex items-center gap-2 border border-yellow-400 bg-white dark:bg-slate-900 text-yellow-800 font-bold text-xs px-3.5 py-2 rounded-xl hover:bg-yellow-100 transition shadow-sm whitespace-nowrap">
+                                <i class="fas fa-vial"></i> Simular (Dry-run)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Margen objetivo (desplegable) -->
+            <div class="rounded-2xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 p-4 cursor-pointer select-none" onclick="toggleCollapsibleSection('margen-details', 'margen-chevron')">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 text-sm font-bold text-emerald-800 dark:text-emerald-300">
+                        <i class="fas fa-chevron-right text-xs text-emerald-600 transition-transform duration-200" id="margen-chevron"></i>
+                        <i class="fas fa-percentage"></i>
+                        <span>Margen objetivo</span>
+                    </div>
+                    <div class="flex items-center gap-2" onclick="event.stopPropagation()">
+                        <label class="flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-emerald-300 rounded-xl px-3 py-1.5">
+                            <span class="text-xs font-bold text-emerald-700 dark:text-emerald-300">Margen:</span>
+                            <input type="text" id="margen-input"
+                                   inputmode="decimal"
+                                   value="{{ margen_objetivo }}"
+                                   class="w-16 px-2 py-0.5 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-bold text-slate-800 dark:text-slate-100 text-center focus:ring-2 focus:ring-emerald-200 focus:border-emerald-400 outline-none">
+                            <span class="text-xs text-slate-500 dark:text-slate-400">%</span>
+                        </label>
+                        <button type="button" id="margen-save-btn"
+                                class="inline-flex items-center gap-1.5 bg-emerald-600 text-white font-bold text-xs px-3.5 py-2 rounded-xl hover:bg-emerald-700 transition shadow-sm whitespace-nowrap">
+                            <i class="fas fa-check"></i> Guardar
+                        </button>
+                    </div>
+                </div>
+                <div id="margen-details" class="hidden mt-3 pt-3 border-t border-emerald-200/70 dark:border-emerald-800/70 space-y-3" onclick="event.stopPropagation()">
+                    <div class="text-xs text-slate-600 dark:text-slate-300">
+                        Porcentaje de ganancia sobre el precio de venta final (Gross Margin). El <span class="font-semibold">precio sugerido</span> se calcula como
+                        <span class="font-mono font-semibold">costo / (1 − margen/100)</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <select id="bulk-apply-cat"
+                                class="px-2.5 py-2 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-indigo-200 outline-none">
+                            <option value="">Elegir categoría…</option>
+                            {% for c in categorias %}
+                            <option value="{{ c.letra }}">{{ c.display }}</option>
+                            {% endfor %}
+                        </select>
+                        <button type="button" id="bulk-apply-btn"
+                                class="inline-flex items-center gap-1.5 bg-indigo-600 text-white font-bold text-xs px-3.5 py-2 rounded-xl hover:bg-indigo-700 transition shadow-sm whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
+                                disabled>
+                            <i class="fas fa-sync-alt"></i> Aplicar precio sugerido
+                        </button>
+                    </div>
+                    <div id="margen-status" class="text-xs text-emerald-700 dark:text-emerald-300 hidden"></div>
+                </div>
+            </div>
+
+        <div class="space-y-4" id="catalogo">
+            <p class="text-sm text-slate-600 dark:text-slate-300">
+                No hay selección por checkbox: los precios se manejan únicamente por <span class="font-semibold">Categorías</span>.
+                Al cambiar la categoría, el modelo se mueve de tabla y se guarda automáticamente.
+            </p>
+
+            <div class="grid grid-cols-1 gap-4">
+                <div class="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                    <div class="px-4 py-3 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                        <div class="text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+                            Sin categoría
+                        </div>
+                        <div class="text-xs text-slate-500 dark:text-slate-400">Asigná una categoría para que tome precio de la misma</div>
+                    </div>
+                    <div class="overflow-auto">
+                        <table class="min-w-full text-sm">
+                            <thead class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+                                <tr class="text-left text-xs uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                                    <th class="px-3 py-3 min-w-[28rem]">Modelo</th>
+                                    <th class="px-3 py-3 w-28 woo-id-col">Woo ID</th>
+                                    <th class="px-3 py-3 w-40">Categoría</th>
+                                    <th class="px-3 py-3 w-36">Precio</th>
+                                    <th class="px-3 py-3 w-36">Costo</th>
+                                    <th class="px-3 py-3 w-36">Sugerido</th>
+                                    <th class="px-3 py-3 w-32">Dif.</th>
+                                    <th class="px-3 py-3 w-36">Margen</th>
+                                    <th class="px-3 py-3 w-20 text-center">⚠</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800" id="tbody-uncat">
+                                {% for r in rows_uncat %}
+                                    {% include "produccion/partials/_row_modelo_categoria.html" %}
+                                {% else %}
+                                <tr><td colspan="9" class="px-6 py-8 text-center text-slate-400 dark:text-slate-500">No hay modelos sin categoría.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {% for g in cat_groups %}
+                {% set letra = g.letra %}{% set cat = g.cat %}{% set cat_info = g.cat_info %}{% set lista = g.lista %}
+                <div class="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                    <div class="px-4 py-3 bg-indigo-50 dark:bg-indigo-950/40 border-b border-indigo-200 dark:border-indigo-800 flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wide text-indigo-800 dark:text-indigo-300">
+                            {{ cat.letra }}{% if cat.nombre %} — {{ cat.nombre }}{% endif %}
+                        </span>
+                        {% if cat_info %}
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                            <span class="px-2 py-0.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200">
+                                Efectivo: ${{ cat_info.precio_local|pesos }}
+                            </span>
+                            <span class="px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/40 border border-sky-200 dark:border-sky-800 text-sky-800 dark:text-sky-200">
+                                Web Tarjeta: ${{ cat_info.precio_web_val|pesos }}
+                            </span>
+                            <span class="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 border border-blue-200 dark:border-blue-800 text-blue-800 dark:text-blue-200">
+                                ML Clásico: ${{ cat_info.precio_ml_clasica_val|pesos }}
+                            </span>
+                            <span class="px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/40 border border-purple-200 dark:border-purple-800 text-purple-800 dark:text-purple-200">
+                                ML Premium: ${{ cat_info.precio_ml_premium_val|pesos }}
+                            </span>
+                        </div>
+                        {% endif %}
+                    </div>
+                    <div class="overflow-auto">
+                        <table class="min-w-full text-sm">
+                            <thead class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+                                <tr class="text-left text-xs uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                                    <th class="px-3 py-3 min-w-[28rem]">Modelo</th>
+                                    <th class="px-3 py-3 w-28 woo-id-col">Woo ID</th>
+                                    <th class="px-3 py-3 w-40">Categoría</th>
+                                    <th class="px-3 py-3 w-36">Precio</th>
+                                    <th class="px-3 py-3 w-36">Costo</th>
+                                    <th class="px-3 py-3 w-36">Sugerido</th>
+                                    <th class="px-3 py-3 w-32">Dif.</th>
+                                    <th class="px-3 py-3 w-36">Margen</th>
+                                    <th class="px-3 py-3 w-20 text-center">⚠</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 dark:divide-slate-800" id="tbody-{{ letra }}">
+                                {% for r in lista %}
+                                    {% include "produccion/partials/_row_modelo_categoria.html" %}
+                                {% else %}
+                                <tr><td colspan="9" class="px-6 py-8 text-center text-slate-400 dark:text-slate-500">No hay modelos en esta categoría.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                {% endfor %}
+            </div>
+        </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .woo-id-col { display: none; }
+</style>
+
+<script>
+(() => {
+    // ── Toggle Woo ID column visibility ──
+    const toggleWooId = document.getElementById('toggle-woo-id');
+    if (toggleWooId) {
+        toggleWooId.addEventListener('change', () => {
+            const display = toggleWooId.checked ? 'table-cell' : 'none';
+            document.querySelectorAll('.woo-id-col').forEach(el => el.style.display = display);
+        });
+    }
+
+    const csrf = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+    const catPrices = Object.fromEntries(
+        Array.from(document.querySelectorAll('form[action$="categorias-precio/"] input[name^="precio_"]'))
+            .map(inp => [inp.name.replace('precio_', ''), inp.value])
+    );
+
+    function parsePrice(raw) {
+        const s = String(raw ?? '').trim();
+        if (!s) return null;
+        const normalized = s.replace(/\./g, '').replace(',', '.');
+        const n = Number(normalized);
+        return Number.isFinite(n) ? n : null;
+    }
+
+    function formatPeso(n) {
+        try {
+            return n.toLocaleString('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+        } catch (e) {
+            return String(Math.round(n));
+        }
+    }
+
+    async function persistCategoria(repPk, categoria) {
+        const form = new FormData();
+        form.set('rep_pk', repPk);
+        form.set('categoria', categoria);
+        const res = await fetch("/produccion/ajustes/edicion-masiva-precios/set-categoria/", {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrf },
+            body: form,
+        });
+        if (!res.ok) throw new Error('No se pudo guardar.');
+        return await res.json();
+    }
+
+    function moveRowToCategoria(tr, categoria) {
+        const targetId = categoria ? `tbody-${categoria}` : 'tbody-uncat';
+        const tbody = document.getElementById(targetId);
+        if (tbody) tbody.prepend(tr);
+    }
+
+    function refreshPriceAndMargin(tr, categoria) {
+        const costo = Number(tr.getAttribute('data-costo'));
+        const priceCell = tr.querySelector('[data-role="precio"]');
+        const marginCell = tr.querySelector('[data-role="margen"]');
+        if (!priceCell || !marginCell || !Number.isFinite(costo)) return;
+
+        const rawCatPrice = catPrices[categoria];
+        const p = categoria ? parsePrice(rawCatPrice) : null;
+        if (p == null) return;
+
+        priceCell.textContent = '$' + formatPeso(p);
+        const m = p - costo;
+        marginCell.textContent = '$' + formatPeso(m);
+        marginCell.className = 'font-bold ' + (m >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300');
+    }
+
+    document.addEventListener('change', async (e) => {
+        const sel = e.target.closest('.categoria-select');
+        if (!sel) return;
+        const tr = sel.closest('tr[data-row-pk]');
+        if (!tr) return;
+
+        const repPk = tr.getAttribute('data-row-pk');
+        const categoria = (sel.value || '').toUpperCase();
+
+        // UI first: move row immediately
+        moveRowToCategoria(tr, categoria);
+        refreshPriceAndMargin(tr, categoria);
+
+        try {
+            await persistCategoria(repPk, categoria);
+        } catch (err) {
+            // revert on error (best-effort): reload
+            window.location.reload();
+        }
+    });
+
+    // ── WooCommerce Product ID: guardar al perder foco ──
+    async function persistWooProductId(repPk, productId) {
+        const form = new FormData();
+        form.set('rep_pk', repPk);
+        form.set('product_id', productId);
+        const res = await fetch("/produccion/ajustes/edicion-masiva-precios/set-woo-id/", {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrf },
+            body: form,
+        });
+        if (!res.ok) throw new Error('No se pudo guardar el WooCommerce Product ID.');
+        return await res.json();
+    }
+
+    document.addEventListener('change', async (e) => {
+        const input = e.target.closest('.woocommerce-product-id');
+        if (!input) return;
+        const tr = input.closest('tr[data-row-pk]');
+        if (!tr) return;
+        const repPk = tr.getAttribute('data-row-pk');
+        const val = input.value.trim();
+        try {
+            await persistWooProductId(repPk, val || '');
+        } catch (_err) {
+            window.location.reload();
+        }
+    });
+
+    // ── WooCommerce Push: AJAX two-phase (pre-check → sync → results inline) ──
+    (() => {
+        const SECTION = document.getElementById('woo-section');
+        const BTN_DRY = document.getElementById('woo-dry-run-btn');
+        const BTN_SYNC = document.getElementById('woo-sync-btn');
+        const PROGRESS_AREA = document.getElementById('woo-progress-area');
+        const PROGRESS_BAR = document.getElementById('woo-progress-bar');
+        const PROGRESS_LABEL = document.getElementById('woo-progress-label');
+        const PROGRESS_STATUS = document.getElementById('woo-progress-status');
+        const RESULTS = document.getElementById('woo-results');
+        const WOO_URL = "/produccion/ajustes/edicion-masiva-precios/woo-push/";
+        const CSRF = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+
+        function showProgress(show) {
+            PROGRESS_AREA.classList.toggle('hidden', !show);
+        }
+
+        function showResults(show) {
+            RESULTS.classList.toggle('hidden', !show);
+        }
+
+        function setProgress(pct, label, status) {
+            const p = Math.min(100, Math.max(0, pct));
+            PROGRESS_BAR.style.width = p + '%';
+            PROGRESS_LABEL.textContent = label || p + '%';
+            if (status != null) PROGRESS_STATUS.textContent = status;
+        }
+
+        function disableButtons(disabled) {
+            [BTN_DRY, BTN_SYNC].forEach(btn => {
+                btn.disabled = disabled;
+                btn.classList.toggle('opacity-50', disabled);
+                btn.classList.toggle('cursor-not-allowed', disabled);
+            });
+        }
+
+        function addResultLine(html, type) {
+            const div = document.createElement('div');
+            div.className = 'flex items-start gap-2 px-3 py-1.5 rounded-lg ' + (
+                type === 'success' ? 'text-emerald-800 bg-emerald-50' :
+                type === 'error' ? 'text-red-800 bg-red-50' :
+                type === 'warning' ? 'text-amber-800 bg-amber-50' :
+                'text-slate-700 bg-slate-50'
+            );
+            div.innerHTML = html;
+            RESULTS.appendChild(div);
+        }
+
+        async function runWooPush(dryRun) {
+            // Reset UI
+            showResults(false);
+            RESULTS.innerHTML = '';
+            disableButtons(true);
+            showProgress(true);
+            setProgress(0, '0%', 'Preparando…');
+
+            try {
+                // ── Phase 1: pre-check (GET) ──
+                setProgress(5, '5%', 'Consultando productos…');
+                const preResp = await fetch(WOO_URL, {
+                    method: 'GET',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                if (!preResp.ok) throw new Error('Error al obtener información previa.');
+                const pre = await preResp.json();
+
+                const total = pre.total || 0;
+                const missingLabels = pre.missing_labels || [];
+
+                if (total === 0) {
+                    setProgress(100, '100%', 'Sin productos con WooCommerce Product ID');
+                    addResultLine('<i class="fas fa-info-circle mt-0.5"></i><span>No hay modelos con <strong>Product ID</strong> para sincronizar.</span>', 'warning');
+                    if (missingLabels.length) {
+                        const list = missingLabels.slice(0, 15).join(', ');
+                        const extra = missingLabels.length > 15 ? ` (+${missingLabels.length - 15} más)` : '';
+                        addResultLine('<i class="fas fa-exclamation-triangle mt-0.5"></i><span>Sin Product ID: ' + list + extra + '</span>', 'warning');
+                    }
+                    showResults(true);
+                    disableButtons(false);
+                    return;
+                }
+
+                // ── Phase 2: sync (POST) ──
+                // Animate progress from 10% → 90% while waiting
+                setProgress(10, '10%', 'Sincronizando ' + total + ' productos…');
+                const startTime = Date.now();
+                const animInterval = setInterval(() => {
+                    const elapsed = (Date.now() - startTime) / 1000;
+                    // Fake progress: 10% → 85% over ~30 seconds
+                    const fakePct = Math.min(85, 10 + (elapsed / 30) * 75);
+                    setProgress(fakePct, Math.round(fakePct) + '%', 'Sincronizando ' + total + ' productos…');
+                }, 300);
+
+                const formData = new FormData();
+                if (dryRun) formData.set('dry_run', '1');
+                const postResp = await fetch(WOO_URL, {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': CSRF,
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: formData,
+                });
+                clearInterval(animInterval);
+
+                // Fill to 100% on completion
+                setProgress(100, '100%', 'Completado');
+
+                if (!postResp.ok) {
+                    let errMsg = 'Error del servidor';
+                    try {
+                        const errData = await postResp.json();
+                        errMsg = errData.error_msg || errMsg;
+                    } catch (_) {}
+                    addResultLine('<i class="fas fa-times-circle mt-0.5"></i><span><strong>Error:</strong> ' + errMsg + '</span>', 'error');
+                    showResults(true);
+                    disableButtons(false);
+                    return;
+                }
+
+                const data = await postResp.json();
+
+                // ── Render results ──
+                const verb = dryRun ? 'Simulación' : 'Sincronización';
+                if (data.error_msg) {
+                    addResultLine('<i class="fas fa-times-circle mt-0.5"></i><span><strong>Error:</strong> ' + data.error_msg + '</span>', 'error');
+                } else if (data.ok) {
+                    if (data.updated != null) {
+                        addResultLine(
+                            '<i class="fas fa-check-circle mt-0.5"></i><span><strong>' + verb + ' WooCommerce OK.</strong> Actualizados: ' + data.updated +
+                            (data.dry_run ? ' (dry-run)' : '') + '</span>',
+                            'success'
+                        );
+                    } else {
+                        addResultLine('<i class="fas fa-info-circle mt-0.5"></i><span>No se enviaron productos (sin cambios).</span>', 'info');
+                    }
+                } else {
+                    addResultLine('<i class="fas fa-exclamation-circle mt-0.5"></i><span>No se pudo completar la sincronización.</span>', 'warning');
+                }
+
+                // Missing Product IDs
+                if (data.missing_id_labels && data.missing_id_labels.length) {
+                    const list = data.missing_id_labels.slice(0, 15).join(', ');
+                    const extra = data.missing_id_labels.length > 15 ? ' (+' + (data.missing_id_labels.length - 15) + ' más)' : '';
+                    addResultLine(
+                        '<i class="fas fa-exclamation-triangle mt-0.5"></i><span>No enviados por faltar Product ID (' + data.missing_id_labels.length + '): ' + list + extra + '</span>',
+                        'warning'
+                    );
+                }
+
+                // Conflicts
+                if (data.conflicts && Object.keys(data.conflicts).length) {
+                    const count = Object.keys(data.conflicts).length;
+                    addResultLine(
+                        '<i class="fas fa-exclamation-triangle mt-0.5"></i><span>Hay <strong>' + count + '</strong> product_id con precios tarjeta distintos entre modelos. Se envió un solo precio por product_id.</span>',
+                        'warning'
+                    );
+                }
+
+                // Missing variations
+                if (data.missing_variation) {
+                    const mv = Array.isArray(data.missing_variation) ? data.missing_variation : [data.missing_variation];
+                    const list = mv.slice(0, 10).join(', ');
+                    const extra = mv.length > 10 ? ' (+' + (mv.length - 10) + ' más)' : '';
+                    addResultLine(
+                        '<i class="fas fa-search mt-0.5"></i><span>Variaciones no encontradas (' + mv.length + '): ' + list + extra + '</span>',
+                        'warning'
+                    );
+                }
+
+                // Not found
+                if (data.not_found) {
+                    const nf = Array.isArray(data.not_found) ? data.not_found : [data.not_found];
+                    const list = nf.slice(0, 10).join(', ');
+                    const extra = nf.length > 10 ? ' (+' + (nf.length - 10) + ' más)' : '';
+                    addResultLine(
+                        '<i class="fas fa-exclamation-triangle mt-0.5"></i><span>Productos no encontrados en WooCommerce (' + nf.length + '): ' + list + extra + '</span>',
+                        'warning'
+                    );
+                }
+
+                // Plugin errors
+                if (data.errors && data.errors.length) {
+                    const errs = Array.isArray(data.errors) ? data.errors : [data.errors];
+                    const preview = errs.slice(0, 5).join('; ');
+                    const extra = errs.length > 5 ? ' … (+' + (errs.length - 5) + ' más)' : '';
+                    addResultLine(
+                        '<i class="fas fa-exclamation-circle mt-0.5"></i><span>Errores reportados por el plugin (' + errs.length + '): ' + preview + extra + '</span>',
+                        'error'
+                    );
+                }
+
+                showResults(true);
+
+            } catch (err) {
+                setProgress(100, '100%', 'Error');
+                addResultLine('<i class="fas fa-times-circle mt-0.5"></i><span><strong>Error de conexión:</strong> ' + (err.message || 'Error inesperado') + '</span>', 'error');
+                showResults(true);
+            } finally {
+                disableButtons(false);
+            }
+        }
+
+        // Bind buttons
+        BTN_DRY.addEventListener('click', () => runWooPush(true));
+        BTN_SYNC.addEventListener('click', () => runWooPush(false));
+    })();
+})();
+
+// ── Margen objetivo: save ──
+(function() {
+    const input = document.getElementById('margen-input');
+    const saveBtn = document.getElementById('margen-save-btn');
+    const statusEl = document.getElementById('margen-status');
+    const bulkBtn = document.getElementById('bulk-apply-btn');
+    if (!input || !saveBtn) return;
+
+    async function saveMargen() {
+        const raw = input.value.trim().replace(',', '.');
+        const val = Number(raw);
+        if (!Number.isFinite(val) || val < 0 || val > 999.99) {
+            statusEl.className = 'mt-2 text-xs text-red-600';
+            statusEl.textContent = 'Valor inválido. Ingresá un número entre 0 y 999.99.';
+            statusEl.classList.remove('hidden');
+            return;
+        }
+        const form = new FormData();
+        form.set('margen', raw);
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando...';
+        try {
+            const res = await fetch("/produccion/ajustes/margen-objetivo/", {
+                method: 'POST',
+                headers: { 'X-CSRFToken': csrf },
+                body: form,
+            });
+            const data = await res.json();
+            if (data.ok) {
+                statusEl.className = 'mt-2 text-xs text-emerald-700 dark:text-emerald-300';
+                statusEl.textContent = 'Margen guardado. Recargá la página para ver los precios sugeridos actualizados.';
+                statusEl.classList.remove('hidden');
+            } else {
+                statusEl.className = 'mt-2 text-xs text-red-600';
+                statusEl.textContent = 'Error: ' + (data.msg || 'No se pudo guardar.');
+                statusEl.classList.remove('hidden');
+            }
+        } catch (err) {
+            statusEl.className = 'mt-2 text-xs text-red-600';
+            statusEl.textContent = 'Error de conexión: ' + (err.message || '');
+            statusEl.classList.remove('hidden');
+        } finally {
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<i class="fas fa-check"></i> Guardar';
+        }
+    }
+
+    saveBtn.addEventListener('click', saveMargen);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveMargen(); });
+
+    // ── Bulk apply: aplicar precio sugerido a modelos de la categoría seleccionada ──
+    const bulkCatSelect = document.getElementById('bulk-apply-cat');
+    if (bulkBtn && bulkCatSelect) {
+        function updateBulkBtn() {
+            const cat = bulkCatSelect.value;
+            if (!cat) {
+                bulkBtn.disabled = true;
+                bulkBtn.innerHTML = '<i class="fas fa-sync-alt"></i> Aplicar precio sugerido';
+                return;
+            }
+            const tbody = document.getElementById('tbody-' + cat);
+            const rows = tbody ? tbody.querySelectorAll('tr[data-row-pk]') : [];
+            bulkBtn.disabled = rows.length === 0;
+            bulkBtn.innerHTML = '<i class="fas fa-sync-alt"></i> Aplicar a Cat ' + cat + ' (' + rows.length + ')';
+        }
+        bulkCatSelect.addEventListener('change', updateBulkBtn);
+
+        bulkBtn.addEventListener('click', async () => {
+            const cat = bulkCatSelect.value;
+            if (!cat) return;
+            const tbody = document.getElementById('tbody-' + cat);
+            const rows = tbody ? tbody.querySelectorAll('tr[data-row-pk]') : [];
+            if (rows.length === 0) return;
+            const pks = Array.from(rows).map(tr => tr.getAttribute('data-row-pk'));
+            bulkBtn.disabled = true;
+            bulkBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Aplicando...';
+            const form = new FormData();
+            for (const pk of pks) form.append('rep_pks', pk);
+            try {
+                const res = await fetch("/produccion/ajustes/edicion-masiva-precios/aplicar-sugerido/", {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrf },
+                    body: form,
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    statusEl.className = 'mt-2 text-xs text-emerald-700 dark:text-emerald-300';
+                    statusEl.textContent = 'Precio sugerido aplicado a ' + data.actualizados + ' modelo(s) de la categoría ' + cat + '. Recargá la página para ver los cambios.';
+                    statusEl.classList.remove('hidden');
+                    updateBulkBtn();
+                } else {
+                    statusEl.className = 'mt-2 text-xs text-red-600';
+                    statusEl.textContent = 'Error: ' + (data.msg || 'No se pudo aplicar.');
+                    statusEl.classList.remove('hidden');
+                }
+            } catch (err) {
+                statusEl.className = 'mt-2 text-xs text-red-600';
+                statusEl.textContent = 'Error de conexión: ' + (err.message || '');
+                statusEl.classList.remove('hidden');
+            } finally {
+                bulkBtn.disabled = false;
+                updateBulkBtn();
+            }
+        });
+    }
+})();
+
+function triggerMLPushMassive(dryRun = false) {
+    const actionName = dryRun ? 'simular' : 'sincronizar';
+    if (!confirm(`¿Deseás ${actionName} los precios en Mercado Libre para todos los modelos vinculados?`)) return;
+
+    const formData = new FormData();
+    if (dryRun) formData.append('dry_run', '1');
+    formData.append('csrfmiddlewaretoken', '');
+
+    fetch("/produccion/ajustes/edicion-masiva-precios/ml-push/", {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        body: formData
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.ok) {
+            alert(`Mercado Libre: ${dryRun ? 'Simulación' : 'Sincronización'} OK!\nÍtems procesados: ${data.items_sent}\nActualizados: ${data.updated}`);
+        } else {
+            alert('Error: ' + (data.error_msg || 'No se pudo completar la sincronización.'));
+        }
+    })
+    .catch(err => {
+        alert('Error de conexión con Mercado Libre: ' + (err.message || 'Error inesperado'));
+    });
+}
+
+// ── Realtime Category Price Channels recalculation ──
+(function() {
+    const webMarkup = {{ web_markup_val|default(0) }};
+    const mlMarkup = {{ ml_markup_val|default(0) }};
+    const comisionClasica = {{ comision_clasica_val|default(16.5) }};
+    const comisionPremium = {{ comision_premium_val|default(33.0) }};
+
+    function recalculateCat(input) {
+        const cat = input.dataset.cat;
+        if (!cat) return;
+        const valStr = input.value.replace(/[^0-9.]/g, '');
+        const base = parseFloat(valStr) || 0;
+
+        const pWeb = Math.round(base * (1 + webMarkup / 100));
+        const pMlClasica = Math.round((base * (1 + mlMarkup / 100)) / (1 - comisionClasica / 100));
+        const pMlPremium = Math.round((base * (1 + mlMarkup / 100)) / (1 - comisionPremium / 100));
+
+        const elWebAuto = document.getElementById(`cat-web-auto-${cat}`);
+        const elMlClasicaAuto = document.getElementById(`cat-mlclasica-auto-${cat}`);
+        const elMlPremiumAuto = document.getElementById(`cat-mlpremium-auto-${cat}`);
+
+        if (elWebAuto) elWebAuto.textContent = formatPeso(pWeb);
+        if (elMlClasicaAuto) elMlClasicaAuto.textContent = formatPeso(pMlClasica);
+        if (elMlPremiumAuto) elMlPremiumAuto.textContent = formatPeso(pMlPremium);
+
+        const inputWeb = document.getElementById(`cat-web-input-${cat}`);
+        const inputMlClasica = document.getElementById(`cat-mlclasica-input-${cat}`);
+        const inputMlPremium = document.getElementById(`cat-mlpremium-input-${cat}`);
+
+        if (inputWeb && !inputWeb.value.trim()) inputWeb.placeholder = formatPeso(pWeb);
+        if (inputMlClasica && !inputMlClasica.value.trim()) inputMlClasica.placeholder = formatPeso(pMlClasica);
+        if (inputMlPremium && !inputMlPremium.value.trim()) inputMlPremium.placeholder = formatPeso(pMlPremium);
+    }
+
+    document.querySelectorAll('.cat-base-input').forEach(input => {
+        input.addEventListener('input', () => recalculateCat(input));
+    });
+})();
+
+function toggleCollapsibleSection(detailsId, chevronId) {
+    const details = document.getElementById(detailsId);
+    const chevron = document.getElementById(chevronId);
+    if (!details) return;
+    const isHidden = details.classList.toggle('hidden');
+    if (chevron) {
+        chevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(90deg)';
+    }
+}
+
+document.getElementById('woo-sync-btn')?.addEventListener('click', () => {
+    const details = document.getElementById('woo-details');
+    const chevron = document.getElementById('woo-chevron');
+    if (details && details.classList.contains('hidden')) {
+        details.classList.remove('hidden');
+        if (chevron) chevron.style.transform = 'rotate(90deg)';
+    }
+});
+
+async function saveQuickEsquema(canalId, metodoId, inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input || !canalId || !metodoId) return;
+    const rawVal = input.value.trim().replace(',', '.');
+    const origText = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '...'; }
+    const form = new FormData();
+    form.append('canal_id', canalId);
+    form.append('metodo_id', metodoId);
+    form.append('porcentaje', rawVal);
+    try {
+        const res = await fetch("/produccion/ajustes/canales-metodos/esquema/", {
+            method: 'POST',
+            headers: { 'X-CSRFToken': '' },
+            body: form,
+        });
+        const data = await res.json();
+        if (data.ok) {
+            window.location.reload();
+        } else {
+            alert('Error: ' + (data.msg || 'No se pudo guardar.'));
+        }
+    } catch (err) {
+        alert('Error de conexión: ' + (err.message || ''));
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = origText; }
+    }
+}
+
+async function anularQuickEsquema(canalId, metodoId, inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (input) input.value = '0.00';
+    return saveQuickEsquema(canalId, metodoId, inputId, btn);
+}
+
+async function toggleVincularTarjeta(checkbox) {
+    const badge = document.getElementById('local-tarjeta-linked-badge');
+    const manualWrap = document.getElementById('local-tarjeta-manual-wrap');
+    try {
+        const res = await fetch("/produccion/ajustes/vincular-tarjeta/", {
+            method: 'POST',
+            headers: { 'X-CSRFToken': '' },
+        });
+        const data = await res.json();
+        if (data.ok) {
+            if (badge) badge.classList.toggle('hidden', !data.vinculado);
+            if (manualWrap) manualWrap.classList.toggle('hidden', data.vinculado);
+            if (data.vinculado && data.local_tarjeta_pct !== null) {
+                const localInput = document.getElementById('quick-esq-local-tar');
+                if (localInput) localInput.value = Number(data.local_tarjeta_pct).toFixed(2);
+            }
+        } else {
+            checkbox.checked = !checkbox.checked;
+        }
+    } catch (err) {
+        checkbox.checked = !checkbox.checked;
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Calculadora bE-ROAS — {{ app_name }}{% endblock %}
+{% block page_title %}Calculadora bE-ROAS: {{ modelo_nombre }}{% endblock %}
+{% block content %}
+<div class="space-y-6 max-w-4xl">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <form hx-get="/ui/costos/be-roas" hx-target="body" hx-swap="outerHTML" class="flex flex-wrap items-end gap-3">
+            <div>
+                <label class="block text-xs uppercase text-slate-500 font-semibold mb-1">Modelo / ID</label>
+                <input type="text" name="modelo" value="{{ modelo_query }}"
+                       class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label class="block text-xs uppercase text-slate-500 font-semibold mb-1">Cuotas absorbidas</label>
+                <input type="number" name="cuotas" value="{{ cuotas }}"
+                       class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2 text-sm w-28">
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold cursor-pointer">Calcular</button>
+        </form>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">PVP / Costo</div>
+            <div class="text-lg font-bold font-mono mt-1">${{ pvp_ars }}</div>
+            <div class="text-xs text-slate-500 mt-1">Costo: ${{ costo_fabricacion_ars }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Margen Contribución</div>
+            <div class="text-lg font-bold font-mono mt-1">${{ margen_contribucion_ars }}</div>
+            <div class="text-xs text-slate-500 mt-1">{{ margen_contribucion_pct }}%</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Break-Even ROAS</div>
+            <div class="text-2xl font-bold font-mono mt-1 text-indigo-600">{{ be_roas }}x</div>
+            <div class="text-xs text-slate-500 mt-1">Target Escala: {{ target_roas }}x</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Max CPA</div>
+            <div class="text-xl font-bold font-mono mt-1">${{ max_cpa_ars }}</div>
+            <div class="text-xs text-slate-500 mt-1">{{ evaluacion }}</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

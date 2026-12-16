@@ -1,0 +1,15 @@
+[package]
+name = "koux-mcp"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+koux-core = { path = "../koux-core" }
+koux-db = { path = "../koux-db" }
+koux-integrations = { path = "../koux-integrations" }
+rust_decimal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true

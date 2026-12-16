@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}Notificaciones — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-bell mr-2"></i> Notificaciones{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
+    <div>
+        <h1 class="text-3xl font-bold text-slate-800 dark:text-slate-100">Notificaciones</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Alertas de stock bajo, retrasos y más</p>
+    </div>
+    <div class="flex items-center gap-3 mt-3 sm:mt-0">
+        <form method="post" action="/ui/notificaciones/generar">
+            
+            <button type="submit" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
+                <i class="fas fa-sync-alt"></i> Chequear alertas
+            </button>
+        </form>
+        <form method="post" action="/ui/notificaciones/marcar-todas-leidas">
+            
+            <button type="submit" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
+                <i class="fas fa-check-double"></i> Marcar todas leídas
+            </button>
+        </form>
+        <a href="/ui/notificaciones/configuracion" class="flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
+            <i class="fas fa-gear"></i> Configurar
+        </a>
+    </div>
+</div>
+
+<!-- Filtros -->
+<div class="flex items-center gap-3 mb-5 flex-wrap">
+    <a href="/ui/notificaciones"
+       class="px-3 py-1.5 rounded-lg text-xs font-bold transition {% if not tipo_actual and not leida_actual %}bg-indigo-600 text-white{% else %}bg-slate-100 text-slate-600 dark:text-slate-300 hover:bg-slate-200{% endif %}">
+        Todas
+    </a>
+    <a href="?leida=0"
+       class="px-3 py-1.5 rounded-lg text-xs font-bold transition {% if leida_actual == '0' %}bg-indigo-600 text-white{% else %}bg-slate-100 text-slate-600 dark:text-slate-300 hover:bg-slate-200{% endif %}">
+        No leídas
+    </a>
+    {% for code, label in tipos %}
+    <a href="?tipo={{ code }}"
+       class="px-3 py-1.5 rounded-lg text-xs font-bold transition {% if tipo_actual == code %}bg-indigo-600 text-white{% else %}bg-slate-100 text-slate-600 dark:text-slate-300 hover:bg-slate-200{% endif %}">
+        {{ label }}
+    </a>
+    {% endfor %}
+</div>
+
+{% if notificaciones_list %}
+<div class="space-y-3">
+    {% for n in notificaciones_list %}
+    <a href="/ui/notificaciones/{{ n.pk }}/marcar-leida"
+       data-notif-url="/ui/notificaciones/{{ n.pk }}/marcar-leida"
+       class="notif-link flex items-start gap-4 p-4 rounded-2xl transition border
+              {% if n.leida %}bg-white border-slate-200 opacity-60{% else %}bg-white border-indigo-200 shadow-sm hover:shadow-md{% endif %}"
+       data-delete-container>>
+        <div class="h-10 w-10 shrink-0 rounded-xl flex items-center justify-center {{ n.badge_color }}">
+            <i class="fas {{ n.icono }} text-sm"></i>
+        </div>
+        <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2">
+                <h3 class="font-semibold text-sm text-slate-800 dark:text-slate-100 truncate">{{ n.titulo }}</h3>
+                {% if not n.leida %}<span class="h-2 w-2 rounded-full bg-indigo-500 shrink-0"></span>{% endif %}
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{{ n.mensaje }}</p>
+            <span class="text-xs text-slate-400 dark:text-slate-500 mt-1 inline-block">{{ n.fecha }}</span>
+        </div>
+        <div class="shrink-0 text-slate-400 dark:text-slate-500 self-center">
+            <i class="fas fa-chevron-right text-xs"></i>
+        </div>
+    </a>
+    {% endfor %}
+</div>
+{% set page_obj = pagination %}{% set query_string = "" %}{% include "includes/pagination.html" %}
+{% else %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-12 text-center">
+    <div class="h-14 w-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-bell-slash text-slate-400 dark:text-slate-500 text-2xl"></i>
+    </div>
+    <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">Sin notificaciones</h3>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">No hay alertas activas. ¡Todo en orden!</p>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+kouxReady(function() {
+    // AJAX mark-as-read for notifications
+    document.querySelectorAll('.notif-link[data-notif-url]').forEach(function(link) {
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            var url = link.dataset.notifUrl;
+            var csrf = document.querySelector('input[name="csrfmiddlewaretoken"]');
+            var token = csrf ? csrf.value : '';
+            if (!token) { var m = document.cookie.match(/csrftoken=([^;]+)/); if (m) token = m[1]; }
+
+            // Visually mark as read immediately
+            link.classList.add('opacity-60');
+            link.classList.remove('border-indigo-200 dark:border-indigo-800', 'shadow-sm', 'hover:shadow-md');
+            link.classList.add('border-slate-200 dark:border-slate-800');
+            var dot = link.querySelector('.bg-indigo-500');
+            if (dot) dot.remove();
+
+            // Update notification counter in sidebar
+            var badge = document.querySelector('[data-notif-badge]');
+            if (badge) {
+                var count = parseInt(badge.textContent) - 1;
+                if (count <= 0) { badge.remove(); } else { badge.textContent = count; }
+            }
+
+            fetch(url, { method: 'GET', headers: {'X-Requested-With': 'XMLHttpRequest'} })
+            .then(function(r) { return r.json(); })
+            .then(function(d) {
+                if (d.ok && d.enlace) { window.location.href = d.enlace; }
+            })
+            .catch(function() { window.location.href = url; });
+        });
+    });
+
+    // AJAX mark all as read
+    var markAllForm = document.querySelector('form[action*="marcar-todas"]');
+    if (markAllForm) {
+        markAllForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            var fd = new FormData(markAllForm);
+            fetch(markAllForm.action, { method: 'POST', headers: {'X-Requested-With': 'XMLHttpRequest'}, body: fd })
+            .then(function(r) { return r.json(); })
+            .then(function(d) {
+                if (d.ok) {
+                    document.querySelectorAll('.notif-link').forEach(function(el) {
+                        el.classList.add('opacity-60');
+                        el.classList.remove('border-indigo-200 dark:border-indigo-800', 'shadow-sm', 'hover:shadow-md');
+                        el.classList.add('border-slate-200 dark:border-slate-800');
+                        var dot = el.querySelector('.bg-indigo-500');
+                        if (dot) dot.remove();
+                    });
+                    var badge = document.querySelector('[data-notif-badge]');
+                    if (badge) badge.remove();
+                    if (typeof showGlobalToast === 'function') showGlobalToast(d.msg);
+                }
+            })
+            .catch(function() { markAllForm.submit(); });
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+
+{% block title %}Papelera — Producción — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-trash-can mr-2"></i> Producción / Papelera{% endblock %}
+
+{% block content %}
+<div class="mb-8">
+    <h1 class="text-3xl font-bold text-slate-800 dark:text-slate-100">Papelera — Producción</h1>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Elementos eliminados que pueden ser restaurados</p>
+</div>
+
+{% if talleres or modelos or unidades or pedidos %}
+
+{% if talleres %}
+<h2 class="text-xl font-bold text-slate-700 dark:text-slate-200 mb-4"><i class="fas fa-industry mr-2 text-slate-400"></i>Talleres eliminados</h2>
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden mb-8">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 dark:bg-slate-800 text-slate-500 uppercase tracking-wider text-xs">
+            <tr><th class="p-4 text-left">Nombre</th><th class="p-4 text-left">Tipo</th><th class="p-4 text-left">Eliminado</th><th class="p-4 text-left">Por</th><th class="p-4 text-right">Acción</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for t in talleres %}
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <td class="p-4 font-medium text-slate-800 dark:text-slate-100">{{ t.nombre }}</td>
+                <td class="p-4">{{ t.tipo_display }}</td>
+                <td class="p-4 text-slate-500 dark:text-slate-400">{{ t.deleted_at|default("—") }}</td>
+                <td class="p-4 text-slate-500 dark:text-slate-400">{{ t.deleted_by|default("—") }}</td>
+                <td class="p-4 text-right">
+                    <form method="post" action="/ui/papelera/restaurar" class="inline">
+                        <input type="hidden" name="tipo" value="taller">
+                        <input type="hidden" name="id" value="{{ t.pk }}">
+                        <button type="submit" class="text-emerald-600 hover:text-emerald-800 font-semibold text-xs"><i class="fas fa-rotate-left mr-1"></i>Restaurar</button>
+                    </form>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if modelos %}
+<h2 class="text-xl font-bold text-slate-700 dark:text-slate-200 mb-4"><i class="fas fa-tshirt mr-2 text-slate-400"></i>Modelos eliminados</h2>
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden mb-8">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 dark:bg-slate-800 text-slate-500 uppercase tracking-wider text-xs">
+            <tr><th class="p-4 text-left">Modelo</th><th class="p-4 text-left">Talle</th><th class="p-4 text-left">Color</th><th class="p-4 text-left">Eliminado</th><th class="p-4 text-left">Por</th><th class="p-4 text-right">Acción</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for m in modelos %}
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <td class="p-4 font-medium text-slate-800 dark:text-slate-100">{{ m.nombre }}</td>
+                <td class="p-4">{{ m.talle }}</td>
+                <td class="p-4">{{ m.color }}</td>
+                <td class="p-4 text-slate-500 dark:text-slate-400">{{ m.deleted_at|default("—") }}</td>
+                <td class="p-4 text-slate-500 dark:text-slate-400">{{ m.deleted_by|default("—") }}</td>
+                <td class="p-4 text-right">
+                    <form method="post" action="/ui/papelera/restaurar" class="inline">
+                        <input type="hidden" name="tipo" value="modelo">
+                        <input type="hidden" name="id" value="{{ m.id }}">
+                        <button type="submit" class="text-emerald-600 hover:text-emerald-800 font-semibold text-xs"><i class="fas fa-rotate-left mr-1"></i>Restaurar</button>
+                    </form>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if unidades %}
+<h2 class="text-xl font-bold text-slate-700 dark:text-slate-200 mb-4"><i class="fas fa-boxes-stacked mr-2 text-slate-400"></i>Unidades eliminadas</h2>
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden mb-8">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 dark:bg-slate-800 text-slate-500 uppercase tracking-wider text-xs">
+            <tr><th class="p-4 text-left">#</th><th class="p-4 text-left">Modelo</th><th class="p-4 text-left">Estado</th><th class="p-4 text-left">Eliminado</th><th class="p-4 text-left">Por</th><th class="p-4 text-right">Acción</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for u in unidades %}
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <td class="p-4 font-medium text-slate-800 dark:text-slate-100">#{{ u.pk }}</td>
+                <td class="p-4">{{ u.modelo }}</td>
+                <td class="p-4">{{ u.estado_display }}</td>
+                <td class="p-4 text-slate-500 dark:text-slate-400">{{ u.deleted_at|default("—") }}</td>
+                <td class="p-4 text-slate-500 dark:text-slate-400">{{ u.deleted_by|default("—") }}</td>
+                <td class="p-4 text-right">
+                    <form method="post" action="/ui/papelera/restaurar" class="inline">
+                        <input type="hidden" name="tipo" value="unidad">
+                        <input type="hidden" name="id" value="{{ u.pk }}">
+                        <button type="submit" class="text-emerald-600 hover:text-emerald-800 font-semibold text-xs"><i class="fas fa-rotate-left mr-1"></i>Restaurar</button>
+                    </form>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% if pedidos %}
+<h2 class="text-xl font-bold text-slate-700 dark:text-slate-200 mb-4"><i class="fas fa-shopping-bag mr-2 text-slate-400"></i>Pedidos eliminados</h2>
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden mb-8">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 dark:bg-slate-800 text-slate-500 uppercase tracking-wider text-xs">
+            <tr><th class="p-4 text-left">#</th><th class="p-4 text-left">Canal</th><th class="p-4 text-right">Monto</th><th class="p-4 text-left">Eliminado</th><th class="p-4 text-left">Por</th><th class="p-4 text-right">Acción</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for p in pedidos %}
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <td class="p-4 font-medium text-slate-800 dark:text-slate-100">#{{ p.id }}</td>
+                <td class="p-4">{{ p.canal }}</td>
+                <td class="p-4 text-right font-mono">${{ p.monto|pesos }}</td>
+                <td class="p-4 text-slate-500 dark:text-slate-400">{{ p.deleted_at }}</td>
+                <td class="p-4 text-slate-500 dark:text-slate-400">{{ p.deleted_by }}</td>
+                <td class="p-4 text-right">
+                    <form method="post" action="/ui/papelera/restaurar" class="inline">
+                        <input type="hidden" name="tipo" value="pedido">
+                        <input type="hidden" name="id" value="{{ p.id }}">
+                        <button type="submit" class="text-emerald-600 hover:text-emerald-800 font-semibold text-xs"><i class="fas fa-rotate-left mr-1"></i>Restaurar</button>
+                    </form>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+{% else %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-12 text-center">
+    <div class="h-14 w-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-trash-can text-slate-400 dark:text-slate-500 text-2xl"></i>
+    </div>
+    <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">Papelera vacía</h3>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">No hay elementos eliminados en producción.</p>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,32 @@
+// Configuración Ferron 2.8.1 para Koux Flexible (reemplazo drop-in de Nginx)
+// Activar cuando se retire Nginx: sudo systemctl stop nginx && sudo systemctl enable --now ferron.service
+
+flexible.koux.com.ar:443 {
+    tls "/etc/letsencrypt/live/flexible.koux.com.ar/fullchain.pem" "/etc/letsencrypt/live/flexible.koux.com.ar/privkey.pem"
+
+    location "/static/" {
+        root "/home/ubuntu/kouxinator/staticfiles"
+    }
+    location "/media/" {
+        root "/home/ubuntu/kouxinator/media"
+    }
+
+    // Rutas AJAX de Django que contienen /api/ en el path
+    location "/ventas/api/" {
+        proxy "http://127.0.0.1:8000"
+    }
+
+    // Rutas migradas a Rust (koux-api)
+    location "/ui/" {
+        proxy "http://127.0.0.1:8088"
+    }
+    location "/api/" {
+        proxy "http://127.0.0.1:8088"
+    }
+    location "/webhooks/meta" {
+        proxy "http://127.0.0.1:8088"
+    }
+
+    // Fallback a Django (Gunicorn) durante Strangler Fig
+    proxy "http://127.0.0.1:8000"
+}

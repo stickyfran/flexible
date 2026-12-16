@@ -1,0 +1,3098 @@
+{% extends "base.html" %}
+{% block title %}Pedido #{{ pedido.pk }} — {{ app_name }}{% endblock %}
+{% block page_title %}<i class="fas fa-clipboard-list mr-2"></i> <span class="font-normal text-slate-500">Ventas / <a href="/ui/pedidos" class="hover:text-slate-700 dark:hover:text-slate-300">Pedidos</a> /</span> <span class="inline-flex items-center gap-1.5 align-middle"><span class="font-bold text-slate-800 dark:text-slate-100">Pedido #{{ pedido.pk }}</span>{% if pedido.canal %}<span class="px-2 py-0.5 rounded-full text-xs font-semibold border" style="background:{{ pedido.canal.color }}22;color:{{ pedido.canal.color }};border-color:{{ pedido.canal.color }}55;"><i class="fas fa-satellite-dish text-[10px]"></i> {{ pedido.canal.nombre }}</span>{% endif %}{% if pedido.estado_logistico %}<span class="px-2 py-0.5 rounded-full text-xs font-semibold border" style="background:{{ pedido.estado_logistico.color }}22;color:{{ pedido.estado_logistico.color }};border-color:{{ pedido.estado_logistico.color }}55;"><i class="fas {{ pedido.estado_logistico.icono }} text-[10px]"></i> {{ pedido.estado_logistico.nombre }}</span>{% endif %}<span class="px-2 py-0.5 rounded-full text-xs font-semibold border bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"><i class="fas fa-calendar text-[10px]"></i> {{ pedido.fecha_creacion }}</span></span>{% endblock %}
+{% block header_actions %}
+  <a href="/ui/pedidos/{{ pedido.pk }}/remito" target="_blank" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition border text-green-700 dark:text-green-300 bg-green-50 dark:bg-green-950/40 border-green-200 dark:border-green-800 hover:bg-green-100">
+    <i class="fas fa-file-alt"></i> Remito
+  </a>
+{% endblock %}
+{% block content %}
+<style>
+/* ═══════════════════════════════════════════════════════════════════
+   CSS VARIABLES
+   ═══════════════════════════════════════════════════════════════════ */
+:root {
+  --pd-type-stock: #4f46e5;
+  --pd-type-stock-bg: #eef2ff;
+  --pd-type-custom: #d97706;
+  --pd-type-custom-bg: #fffbeb;
+  --pd-type-producir: #9333ea;
+  --pd-type-producir-bg: #faf5ff;
+  --pd-type-arreglo: #e11d48;
+  --pd-type-arreglo-bg: #fff1f2;
+  /* Touch targets */
+  --touch-sm: 44px;
+  --touch-md: 48px;
+  --touch-lg: 56px;
+  /* Radius */
+  --r-card: 0.875rem;
+  --r-btn: 0.625rem;
+  --r-input: 0.625rem;
+  --r-pill: 9999px;
+  /* Transitions */
+  --t-fast: 0.15s ease;
+  --t-normal: 0.25s ease;
+  --t-slow: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+body #app-main > section {
+  contain: layout style;
+  content-visibility: visible;
+}
+
+/* Inline Autocomplete & Chips (like venta_rapida) */
+.pd-autocomplete-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin-top: 0.25rem;
+  background-color: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  z-index: 50;
+  max-height: 15rem;
+  overflow-y: auto;
+}
+html.dark .pd-autocomplete-dropdown {
+  background-color: #1e293b;
+  border-color: #475569;
+}
+.pd-autocomplete-option {
+  padding: 0.625rem;
+  border-bottom: 1px solid #f1f5f9;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: background-color 0.15s ease;
+  z-index: 50;
+}
+html.dark .pd-autocomplete-option {
+  border-bottom-color: #334155;
+}
+.pd-autocomplete-option:hover, .pd-autocomplete-option.highlighted {
+  background-color: #f0f0ff;
+}
+html.dark .pd-autocomplete-option:hover, html.dark .pd-autocomplete-option.highlighted {
+  background-color: #1e1b4b;
+}
+.vr-color-chips, .vr-talle-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.vr-color-chip, .vr-talle-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  border-radius: 0.5rem;
+  border: 1.5px solid #cbd5e1;
+  background: #fff;
+  color: #475569;
+  cursor: pointer;
+  transition: all var(--t-fast);
+}
+.vr-color-chip:hover, .vr-talle-chip:hover {
+  border-color: #6366f1;
+  background: #eef2ff;
+}
+.vr-color-chip.active, .vr-talle-chip.active {
+  border-color: #4f46e5;
+  background: #4f46e5;
+  color: #fff;
+}
+.vr-talle-chip.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.chip-stock {
+  font-size: 0.625rem;
+  font-weight: 400;
+  opacity: 0.7;
+  margin-left: 0.25rem;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   PAGE LAYOUT
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-page { max-width: 1200px; margin: 0 auto; padding-bottom: 6rem; }
+.pd-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+@media (min-width: 1024px) {
+  .pd-grid { grid-template-columns: 1fr 360px; gap: 1.25rem; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   INPUTS & SELECTS
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-input {
+  width: 100%;
+  min-height: var(--touch-md);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--r-input);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+  outline: none;
+  background: #fff;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.pd-input:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+}
+.pd-input::placeholder { color: #94a3b8; }
+
+.pd-select {
+  min-height: var(--touch-md);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--r-input);
+  padding: 0.5rem 2rem 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  outline: none;
+  background: #fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right 0.5rem center/12px;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color var(--t-fast);
+  width: 100%;
+}
+.pd-select:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   BUTTONS
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--touch-md);
+  padding: 0.5rem 1rem;
+  border-radius: var(--r-btn);
+  font-weight: 700;
+  font-size: 0.875rem;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all var(--t-fast);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.pd-btn:active { transform: scale(0.97); }
+.pd-btn:disabled { opacity: 0.5; pointer-events: none; }
+
+.pd-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--touch-md);
+  padding: 0.625rem 1rem;
+  border-radius: var(--r-btn);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all var(--t-fast);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.pd-action-btn:active { transform: scale(0.96); }
+
+/* ═══════════════════════════════════════════════════════════════════
+   PILLS (Canal, Cliente, Estado pills in header)
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  border: 2px solid transparent;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ADD BUTTONS ROW
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-add-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+@media (min-width: 480px) {
+  .pd-add-row { grid-template-columns: repeat(4, 1fr); }
+}
+.pd-add-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: var(--touch-lg);
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--r-card);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+.pd-add-btn:active { transform: scale(0.96); }
+.pd-add-btn-stock { background: #eef2ff; color: #4f46e5; border-color: #c7d2fe; }
+.pd-add-btn-custom { background: #fffbeb; color: #d97706; border-color: #fde68a; }
+.pd-add-btn-producir { background: #faf5ff; color: #9333ea; border-color: #d8b4fe; }
+.pd-add-btn-arreglo { background: #fff1f2; color: #e11d48; border-color: #fecdd3; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   ITEM CARDS
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-item-row {
+  border-radius: var(--r-card);
+  overflow: hidden;
+  transition: box-shadow var(--t-fast), border-color var(--t-fast), opacity var(--t-normal), transform var(--t-normal);
+  animation: pdItemAppear 0.35s ease-out;
+}
+.pd-item-row.removing {
+  opacity: 0;
+  transform: translateX(100%);
+  max-height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  transition: opacity 0.2s, transform 0.25s, max-height 0.35s 0.2s, margin 0.35s 0.2s, padding 0.35s 0.2s;
+}
+.pd-item-row.shake-error {
+  animation: pdShake 0.4s ease-in-out;
+}
+.pd-item-row.type-stock { border: 1px solid #c7d2fe; background: #fff; }
+.pd-item-row.type-custom { border: 1px solid #fde68a; background: #fff; }
+.pd-item-row.type-producir { border: 1px solid #d8b4fe; background: #fff; }
+.pd-item-row.type-arreglo { border: 1px solid #fecdd3; background: #fff; }
+
+/* Card header */
+.pd-item-row .pd-card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid rgba(0,0,0,0.04);
+  min-height: var(--touch-sm);
+}
+.pd-item-row.type-stock .pd-card-header { background: var(--pd-type-stock-bg); color: var(--pd-type-stock); }
+.pd-item-row.type-custom .pd-card-header { background: var(--pd-type-custom-bg); color: var(--pd-type-custom); }
+.pd-item-row.type-producir .pd-card-header { background: var(--pd-type-producir-bg); color: var(--pd-type-producir); }
+.pd-item-row.type-arreglo .pd-card-header { background: var(--pd-type-arreglo-bg); color: var(--pd-type-arreglo); }
+
+.pd-item-row .pd-card-body { padding: 0.75rem 0.875rem; }
+.pd-item-row .pd-card-footer {
+  padding: 0.5rem 0.875rem 0.75rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+/* Item action buttons row (inside card footer) */
+.pd-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+}
+.pd-item-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CHIPS
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.pd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: var(--r-pill);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: #f1f5f9;
+  color: #334155;
+  min-height: 28px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   METHOD OF PAYMENT CHIPS — visual chip selectors
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-metodo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.pd-metodo-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 2.5rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.5rem;
+  border: 1.5px solid #cbd5e1;
+  background: #fff;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  line-height: 1;
+  white-space: nowrap;
+}
+.pd-metodo-chip:hover { border-color: #6366f1; background: #eef2ff; }
+.pd-metodo-chip:active { transform: scale(0.95); }
+.pd-metodo-chip.active {
+  border-color: #4f46e5;
+  background: #4f46e5;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(79,70,229,0.25);
+}
+/* Hide metodo chips on mobile, show native select */
+@media (max-width: 767px) {
+  .pd-metodo-chips { display: none !important; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   PRICE DISPLAY
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-price { font-weight: 800; font-size: 1.125rem; color: #059669; }
+.pd-price-usd { color: #d97706; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   BOTTOM BAR
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-bottom-bar {
+  position: fixed;
+  bottom: 0.75rem;
+  left: calc(var(--sidebar-offset, 0) + 1rem);
+  right: 1rem;
+  z-index: 1000;
+  background: linear-gradient(135deg, #059669, #047857);
+  padding: 0.75rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  box-shadow: 0 -4px 20px rgba(0,0,0,0.18);
+  border-radius: 1.25rem;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0.75rem));
+}
+.pd-bottom-bar .pd-bar-label {
+  color: rgba(255,255,255,0.75);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.pd-bottom-bar .pd-bar-amount {
+  color: #fff;
+  font-size: 1.375rem;
+  font-weight: 800;
+  transition: transform var(--t-fast);
+}
+.pd-bottom-bar .pd-bar-amount.pop { transform: scale(1.08); }
+.pd-bar-btn {
+  min-height: var(--touch-lg);
+  background: rgba(255,255,255,0.2);
+  color: #fff;
+  border: 2px solid rgba(255,255,255,0.35);
+  border-radius: var(--r-btn);
+  padding: 0.5rem 1.25rem;
+  font-weight: 700;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.pd-bar-btn:active { transform: scale(0.97); }
+.pd-bar-btn-primary { background: rgba(255,255,255,0.25); border-color: rgba(255,255,255,0.5); }
+@media (max-width: 640px) {
+  .pd-bottom-bar {
+    flex-direction: column;
+    padding: 0.75rem;
+    gap: 0.5rem;
+    border-radius: 1rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    bottom: calc(58px + max(0.5rem, env(safe-area-inset-bottom, 0.5rem)));
+    z-index: 45;
+  }
+  .pd-bottom-bar .pd-total-section {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .pd-bottom-bar .pd-bar-amount { font-size: 1.125rem; }
+  .pd-page { padding-bottom: 14rem; }
+  .pd-bar-actions {
+    width: 100%;
+    display: flex;
+    gap: 0.5rem;
+  }
+  .pd-bar-actions > *, .pd-bar-actions form {
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+  .pd-bar-actions .pd-bar-btn {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem 0.25rem;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   PANELS (Accordion)
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-panel {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+.pd-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  min-height: var(--touch-md);
+  transition: background var(--t-fast);
+}
+.pd-panel-header:hover { background: #f8fafc; }
+.pd-panel-chevron {
+  margin-left: auto;
+  transition: transform var(--t-normal);
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+.pd-panel-header.open .pd-panel-chevron { transform: rotate(180deg); }
+.pd-panel-body {
+  overflow: hidden;
+  transition: max-height var(--t-slow);
+  max-height: 0;
+  display: block;
+}
+.pd-panel-body.open {
+  max-height: 2000px;
+}
+.pd-panel-body-inner { padding: 0.75rem 1rem 1rem; }
+.pd-panel-badge {
+  font-size: 0.625rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  background: #e2e8f0;
+  color: #64748b;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TIMELINE (Envio steps)
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-timeline { display: flex; overflow-x: auto; padding-bottom: 1rem; }
+.pd-timeline-step { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 7rem; width: 7rem; flex-shrink: 0; }
+.pd-timeline-dot { width: 2.5rem; height: 2.5rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 2px solid; }
+.pd-timeline-label { margin-top: 0.375rem; font-size: 0.625rem; font-weight: 700; color: #334155; }
+.pd-timeline-connector { display: flex; align-items: center; height: 2.5rem; }
+.pd-timeline-connector .pd-timeline-line { width: 1.5rem; height: 2px; background: #cbd5e1; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   CORREO ARGENTINO
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-correo-card { border: 1px solid #e2e8f0; border-radius: var(--r-card); background: #f8fafc; padding: 1rem; }
+.pd-correo-tracking { font-family: monospace; font-size: 0.875rem; font-weight: 700; color: #4f46e5; background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 0.5rem; padding: 0.25rem 0.625rem; display: inline-block; user-select: all; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   MODALS
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-modal-content { background: #fff; border-radius: var(--r-card); box-shadow: 0 20px 60px rgba(0,0,0,0.2); width: 100%; max-width: 32rem; margin: 0 1rem; max-height: 90vh; overflow-y: auto; }
+.pd-modal-header { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.25rem; border-bottom: 1px solid #e2e8f0; }
+.pd-modal-header h3 { font-size: 1.0625rem; font-weight: 700; color: #1e293b; line-height: 1.3; }
+.pd-modal-close { width: var(--touch-sm); height: var(--touch-sm); display: flex; align-items: center; justify-content: center; border-radius: var(--r-pill); color: #94a3b8; cursor: pointer; border: none; background: transparent; transition: background var(--t-fast); }
+.pd-modal-close:hover { background: #f1f5f9; color: #64748b; }
+.pd-modal-body { padding: 1.25rem; }
+.pd-modal-footer { display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; padding: 1rem 1.25rem; border-top: 1px solid #e2e8f0; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   IMAGES
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-img-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+@media (min-width: 640px) { .pd-img-grid { grid-template-columns: repeat(3, 1fr); } }
+.pd-img-item { position: relative; border-radius: 0.75rem; overflow: hidden; border: 1px solid #e2e8f0; aspect-ratio: 1; }
+.pd-img-item img { width: 100%; height: 100%; object-fit: cover; }
+.pd-img-delete { position: absolute; top: 0.375rem; right: 0.375rem; width: 1.75rem; height: 1.75rem; border-radius: var(--r-pill); background: rgba(239,68,68,0.8); color: #fff; display: flex; align-items: center; justify-content: center; border: none; cursor: pointer; opacity: 0; font-size: 0.75rem; transition: opacity var(--t-fast); }
+.pd-img-item:hover .pd-img-delete { opacity: 1; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   HISTORY
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-history-entry { border: 1px solid #e2e8f0; border-radius: var(--r-card); overflow: hidden; }
+.pd-history-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.625rem 1rem; border-bottom: 1px solid #e2e8f0; font-size: 0.75rem; }
+.pd-history-changes { padding: 0.75rem 1rem; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   EMPTY STATE
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-empty-state { text-align: center; padding: 2.5rem 1rem; color: #94a3b8; }
+.pd-empty-state i { font-size: 2.5rem; margin-bottom: 0.75rem; opacity: 0.5; }
+.pd-empty-state p { font-size: 0.9375rem; margin: 0; }
+.pd-empty-state .pd-empty-sub { font-size: 0.75rem; margin-top: 0.5rem; opacity: 0.7; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   ANIMATIONS
+   ═══════════════════════════════════════════════════════════════════ */
+@keyframes pdItemAppear {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes pdShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   REMOVE BUTTON — X button in card header (like venta_rapida)
+   ═══════════════════════════════════════════════════════════════════ */
+.pd-item-row .btn-remove-item {
+  margin-left: auto;
+  color: #f87171;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-sm);
+  height: var(--touch-sm);
+  border-radius: 9999px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 1rem;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  flex-shrink: 0;
+  transition: all var(--t-fast);
+}
+.pd-item-row .btn-remove-item:hover { color: #dc2626; background: rgba(220,38,38,0.08); }
+.pd-item-row .btn-remove-item:active { background: rgba(220,38,38,0.15); }
+
+/* ═══════════════════════════════════════════════════════════════════
+   DARK MODE
+   ═══════════════════════════════════════════════════════════════════ */
+html.dark {
+  --pd-panel-bg: #1e293b;
+  --pd-panel-border: #334155;
+  --pd-input-bg: #1e293b;
+  --pd-input-border: #475569;
+  --pd-input-text: #e2e8f0;
+  --pd-input-placeholder: #64748b;
+  --pd-surface: #0f172a;
+  --pd-divider: #334155;
+  --pd-type-stock-bg: #1e1b4b;
+  --pd-type-custom-bg: #422006;
+  --pd-type-producir-bg: #2e1065;
+  --pd-type-arreglo-bg: #4c0519;
+  color-scheme: dark;
+}
+
+/* Layout backgrounds */
+html.dark .bg-white { background: #1e293b !important; }
+html.dark .border-slate-200, html.dark .border-slate-100 { border-color: var(--pd-divider) !important; }
+html.dark .text-slate-800, html.dark h1 { color: var(--color-slate-800, #e2e8f0); }
+html.dark .text-slate-500, html.dark .text-slate-400, html.dark .text-slate-600 { color: var(--color-slate-400, #94a3b8) !important; }
+html.dark .text-slate-700 { color: var(--color-slate-700, #cbd5e1) !important; }
+
+/* Inputs */
+html.dark .pd-input, html.dark .pd-client-field, html.dark input.border-slate-300 {
+  background: var(--pd-input-bg);
+  border-color: var(--pd-input-border);
+  color: var(--pd-input-text);
+}
+html.dark .pd-input::placeholder { color: var(--pd-input-placeholder); }
+html.dark .pd-select, html.dark select.border-slate-300 {
+  background: var(--pd-input-bg);
+  border-color: var(--pd-input-border);
+  color: var(--pd-input-text);
+}
+html.dark .pd-select { background: var(--pd-input-bg) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right 0.5rem center/12px; }
+
+/* Items edit fields */
+html.dark input.w-24, html.dark select.max-w-\[8rem\], html.dark select[name="moneda"] {
+  background: var(--pd-input-bg);
+  border-color: var(--pd-input-border);
+  color: var(--pd-input-text);
+}
+
+/* Cards & Items */
+html.dark .pd-panel { background: var(--pd-panel-bg); border-color: var(--pd-panel-border); }
+html.dark .pd-panel-header { color: #94a3b8; border-bottom-color: var(--pd-divider); }
+html.dark .pd-panel-header:hover { background: var(--pd-surface); }
+html.dark .pd-item-row.type-stock { background: var(--pd-panel-bg); border-color: #312e81; }
+html.dark .pd-item-row.type-custom { background: var(--pd-panel-bg); border-color: #78350f; }
+html.dark .pd-item-row.type-producir { background: var(--pd-panel-bg); border-color: #581c87; }
+html.dark .pd-item-row.type-arreglo { background: var(--pd-panel-bg); border-color: #881337; }
+
+html.dark .pd-item-row.type-stock .pd-card-header {
+  background: var(--pd-type-stock-bg);
+  color: #a5b4fc;
+  border-bottom-color: #312e81;
+}
+html.dark .pd-item-row.type-custom .pd-card-header {
+  background: var(--pd-type-custom-bg);
+  color: #fde68a;
+  border-bottom-color: #78350f;
+}
+html.dark .pd-item-row.type-producir .pd-card-header {
+  background: var(--pd-type-producir-bg);
+  color: #e9d5ff;
+  border-bottom-color: #581c87;
+}
+html.dark .pd-item-row.type-arreglo .pd-card-header {
+  background: var(--pd-type-arreglo-bg);
+  color: #fecdd3;
+  border-bottom-color: #881337;
+}
+html.dark .pd-item-row .pd-card-footer, html.dark .border-t.border-slate-100 { border-top-color: var(--pd-divider) !important; }
+
+/* Price */
+html.dark .pd-price { color: #7dd3fc; }
+html.dark .pd-price-usd { color: #6ee7b7; }
+
+/* Chips */
+html.dark .pd-chip, html.dark span.bg-slate-100 { background: #334155; color: #cbd5e1; }
+
+/* Metodo chips */
+html.dark .pd-metodo-chip {
+  background: #1e293b;
+  border-color: #475569;
+  color: #94a3b8;
+}
+html.dark .pd-metodo-chip:hover {
+  border-color: #6366f1;
+  background: #1e1b4b;
+}
+html.dark .pd-metodo-chip.active {
+  border-color: #6366f1;
+  background: #4f46e5;
+  color: #fff;
+}
+
+/* Add buttons — colorful filled style in dark mode */
+html.dark .pd-add-btn-stock {
+  background: var(--pd-type-stock-bg);
+  color: #a5b4fc;
+  border-color: #312e81;
+}
+html.dark .pd-add-btn-stock:hover {
+  background: #232262;
+  border-color: #4338ca;
+}
+html.dark .pd-add-btn-stock:active {
+  background: #312e81;
+}
+
+html.dark .pd-add-btn-custom {
+  background: var(--pd-type-custom-bg);
+  color: #fde68a;
+  border-color: #78350f;
+}
+html.dark .pd-add-btn-custom:hover {
+  background: #542907;
+  border-color: #92400e;
+}
+html.dark .pd-add-btn-custom:active {
+  background: #78350f;
+}
+
+html.dark .pd-add-btn-producir {
+  background: var(--pd-type-producir-bg);
+  color: #e9d5ff;
+  border-color: #581c87;
+}
+html.dark .pd-add-btn-producir:hover {
+  background: #3c1680;
+  border-color: #7e22ce;
+}
+html.dark .pd-add-btn-producir:active {
+  background: #581c87;
+}
+
+html.dark .pd-add-btn-arreglo {
+  background: var(--pd-type-arreglo-bg);
+  color: #fecdd3;
+  border-color: #881337;
+}
+html.dark .pd-add-btn-arreglo:hover {
+  background: #5f0824;
+  border-color: #be123c;
+}
+html.dark .pd-add-btn-arreglo:active {
+  background: #881337;
+}
+
+/* Bottom bar */
+@media (max-width: 640px) {
+  html.dark .pd-bottom-bar { background: linear-gradient(135deg, #047857, #065f46); }
+}
+
+/* Correo tracking */
+html.dark .pd-correo-card { background: var(--pd-surface); border-color: var(--pd-divider); }
+html.dark .pd-correo-tracking { background: #1e1b4b; color: #a5b4fc; border-color: #3730a3; }
+
+/* History */
+html.dark .pd-history-entry, html.dark .pd-history-meta { border-color: var(--pd-divider); }
+html.dark .pd-history-meta { background: var(--pd-surface); border-bottom-color: var(--pd-divider); }
+html.dark .pd-history-changes { background: var(--pd-panel-bg); }
+
+/* Modals */
+html.dark .pd-modal-content { background: var(--pd-panel-bg); }
+html.dark .pd-modal-header { border-bottom-color: var(--pd-divider); }
+html.dark .pd-modal-header h3 { color: #e2e8f0; }
+html.dark .pd-modal-footer { border-top-color: var(--pd-divider) !important; }
+html.dark .pd-modal-close:hover { background: #334155; color: #cbd5e1; }
+html.dark .pd-modal-body { background: var(--pd-panel-bg); }
+
+/* Images */
+html.dark .pd-img-item { background: var(--pd-surface); border-color: var(--pd-divider); }
+
+/* Empty state */
+html.dark .pd-empty-state i { color: #334155; }
+html.dark .pd-empty-state p { color: #64748b; }
+
+/* Timeline */
+html.dark .pd-timeline-label { color: #94a3b8; }
+html.dark .pd-timeline-date { color: #64748b; }
+html.dark .pd-timeline-connector .pd-timeline-line { background: #334155; }
+
+/* Next step cards */
+html.dark .pd-next-step-card input, html.dark .pd-next-step-card select { background: var(--pd-input-bg); border-color: var(--pd-input-border); color: var(--pd-input-text); }
+
+/* Pagos section */
+html.dark .bg-purple-50 { background: #3b0764 !important; border-color: #581c87 !important; }
+html.dark .text-purple-700, html.dark .text-purple-600 { color: var(--color-purple-400, #c084fc) !important; }
+html.dark .text-amber-700, html.dark .text-amber-600 { color: var(--color-amber-400, #fbbf24) !important; }
+html.dark .text-indigo-700, html.dark .text-indigo-600 { color: var(--color-indigo-400, #a5b4fc) !important; }
+html.dark .text-emerald-700, html.dark .text-emerald-600 { color: var(--color-emerald-400, #6ee7b7) !important; }
+html.dark .bg-indigo-50 { background: #1e1b4b !important; border-color: #3730a3 !important; }
+html.dark .bg-amber-50 { background: #422006 !important; border-color: #78350f !important; }
+html.dark .bg-emerald-50 { background: #064e3b !important; border-color: #065f46 !important; }
+html.dark .bg-slate-50 { background: var(--pd-surface) !important; }
+
+/* Item action buttons */
+html.dark .pd-item-action-btn[style*="background:#fef3c7"] { background: #422006 !important; color: #fbbf24 !important; border-color: #78350f !important; }
+html.dark .pd-item-action-btn[style*="background:#f3e8ff"] { background: #2e1065 !important; color: #c084fc !important; border-color: #581c87 !important; }
+html.dark .pd-item-action-btn[style*="background:#fce7f3"] { background: #4c0519 !important; color: #fda4af !important; border-color: #881337 !important; }
+html.dark .pd-item-action-btn[style*="background:#fef2f2"] { background: #4c0519 !important; color: #fca5a5 !important; border-color: #881337 !important; }
+html.dark .pd-item-action-btn[style*="background:#d1fae5"] { background: #064e3b !important; color: #6ee7b7 !important; border-color: #065f46 !important; }
+
+/* BADGES - Production status badges in item cards */
+html.dark .bg-amber-100.text-amber-700 { background: #78350f !important; color: var(--color-amber-400, #fbbf24) !important; }
+html.dark .bg-yellow-100.text-yellow-700 { background: #713f12 !important; color: var(--color-yellow-400, #fde047) !important; }
+html.dark .bg-blue-100.text-blue-700 { background: #1e3a5f !important; color: var(--color-blue-400, #93c5fd) !important; }
+html.dark .bg-emerald-100.text-emerald-700 { background: #064e3b !important; color: var(--color-emerald-400, #6ee7b7) !important; }
+html.dark .bg-green-100.text-green-700 { background: #064e3b !important; color: var(--color-emerald-400, #6ee7b7) !important; }
+
+/* Labels inline */
+html.dark label.text-\[11px\] { color: #94a3b8 !important; }
+
+/* Details/Summary */
+html.dark details summary .text-slate-700 { color: #94a3b8 !important; }
+html.dark details summary:hover { background: rgba(51,65,85,0.7) !important; }
+
+/* Production notes */
+html.dark .bg-purple-50 { background: #2e1065 !important; border-color: #581c87 !important; }
+html.dark .text-purple-900 { color: var(--color-purple-300, #c084fc) !important; }
+html.dark .border-purple-100 { border-color: #581c87 !important; }
+html.dark .text-purple-700 { color: var(--color-purple-400, #c084fc) !important; }
+
+/* Links */
+html.dark a.text-indigo-600 { color: var(--color-indigo-400, #a5b4fc) !important; }
+html.dark a.text-indigo-600:hover { color: var(--color-indigo-300, #c7d2fe) !important; }
+html.dark a.text-purple-600 { color: var(--color-purple-400, #c084fc) !important; }
+html.dark a.text-purple-600:hover { color: var(--color-purple-300, #d8b4fe) !important; }
+
+/* Cambio & Camperas cambiadas items — panels with inline amber/orange styles */
+html.dark #pedido-cambio.pd-panel { border-color: #78350f !important; }
+html.dark #pedido-cambio .pd-panel-header { background: #422006 !important; border-bottom-color: #78350f !important; }
+html.dark #pedido-cambio .pd-panel-header i { color: #fbbf24 !important; }
+html.dark #pedido-cambio .pd-panel-header span { color: #fde68a !important; }
+html.dark .border-orange-100, html.dark .border-orange-200 { border-color: #78350f !important; }
+html.dark .bg-orange-50 { background: #422006 !important; }
+html.dark .text-orange-800, html.dark .text-orange-500 { color: #fbbf24 !important; }
+html.dark .bg-orange-100 { background: #78350f !important; }
+
+/* Timeline step dots */
+html.dark .pd-timeline-dot.bg-yellow-50 { background: #713f12 !important; }
+html.dark .pd-timeline-dot.bg-blue-50 { background: #1e3a5f !important; }
+html.dark .pd-timeline-dot.bg-green-50 { background: #064e3b !important; }
+html.dark .pd-timeline-dot.bg-orange-50 { background: #78350f !important; }
+html.dark .pd-timeline-dot.bg-purple-50 { background: #2e1065 !important; }
+html.dark .pd-timeline-dot.bg-emerald-50 { background: #064e3b !important; }
+html.dark .pd-timeline-dot.bg-amber-50 { background: #78350f !important; }
+html.dark .pd-timeline-dot.bg-cyan-50 { background: #164e63 !important; }
+
+/* Timeline dot icons */
+html.dark .pd-timeline-dot i.text-yellow-600 { color: #fbbf24 !important; }
+html.dark .pd-timeline-dot i.text-blue-600 { color: #93c5fd !important; }
+html.dark .pd-timeline-dot i.text-green-600 { color: #6ee7b7 !important; }
+html.dark .pd-timeline-dot i.text-orange-600 { color: #fb923c !important; }
+html.dark .pd-timeline-dot i.text-purple-600 { color: #c084fc !important; }
+html.dark .pd-timeline-dot i.text-emerald-600 { color: #6ee7b7 !important; }
+html.dark .pd-timeline-dot i.text-amber-600 { color: #fbbf24 !important; }
+
+/* Next step cards */
+html.dark .bg-green-50.border-green-200 { background: #064e3b !important; border-color: #065f46 !important; }
+html.dark .text-green-800 { color: var(--color-emerald-400, #6ee7b7) !important; }
+html.dark .bg-blue-50.border-blue-200 { background: #1e3a5f !important; border-color: #1e40af !important; }
+html.dark .text-blue-800 { color: var(--color-blue-400, #93c5fd) !important; }
+html.dark .bg-amber-50.border-amber-200 { background: #78350f !important; border-color: #92400e !important; }
+html.dark .text-amber-800 { color: var(--color-amber-400, #fbbf24) !important; }
+html.dark .bg-slate-50.border-slate-200 { background: var(--pd-surface) !important; border-color: var(--pd-divider) !important; }
+
+/* Envio state header */
+html.dark .bg-yellow-50, html.dark .bg-cyan-50 { background: #713f12 !important; }
+html.dark .text-yellow-600 { color: var(--color-amber-400, #fbbf24) !important; }
+
+/* General backgrounds for specific sections */
+html.dark .bg-slate-100 { background: var(--pd-surface) !important; }
+html.dark .text-slate-300 { color: var(--color-slate-600, #475569) !important; }
+html.dark .text-slate-400 { color: var(--color-slate-400, #94a3b8) !important; }
+html.dark .text-slate-800 { color: var(--color-slate-800, #e2e8f0) !important; }
+
+/* Tooltips */
+html.dark [title] { color: inherit; }
+
+/* Focus rings for dark mode */
+html.dark .focus\:ring-emerald-500:focus { --tw-ring-color: #10b981 !important; }
+html.dark .focus\:ring-indigo-500:focus { --tw-ring-color: #6366f1 !important; }
+html.dark .focus\:ring-purple-500:focus { --tw-ring-color: #a855f7 !important; }
+html.dark .focus\:border-emerald-500:focus { border-color: #10b981 !important; }
+html.dark .focus\:border-indigo-500:focus { border-color: #6366f1 !important; }
+html.dark .focus\:border-purple-500:focus { border-color: #a855f7 !important; }
+
+/* Correo tracking inner elements */
+html.dark .pd-correo-card .text-rose-700 { color: #fca5a5 !important; }
+html.dark .pd-correo-card .bg-rose-50 { background: #4c0519 !important; border-color: #881337 !important; }
+html.dark .pd-correo-card .border-rose-200 { border-color: #881337 !important; }
+
+/* Calendar and cliente pills (inline styles) */
+html.dark span.pd-pill[style*="background:#f1f5f9"] { background: #1e293b !important; color: #94a3b8 !important; border-color: #334155 !important; }
+
+/* Fiscal section */
+html.dark .border-b.border-slate-100 { border-bottom-color: var(--pd-divider) !important; }
+
+/* Historial price table */
+html.dark .bg-slate-50.table-header, html.dark thead.bg-slate-50 { background: var(--pd-surface) !important; }
+html.dark thead.bg-slate-50 tr th { color: #94a3b8 !important; }
+html.dark .divide-y.divide-slate-100 > * { border-color: var(--pd-divider) !important; }
+
+/* Select option backgrounds */
+html.dark select option { background: #1e293b; color: #e2e8f0; }
+
+/* Correo eventos table */
+html.dark .bg-slate-100.text-\[10px\] { background: var(--pd-surface) !important; }
+
+/* Chart colors and dividers */
+html.dark hr, html.dark .divide-slate-100 > * { border-color: var(--pd-divider) !important; }
+
+/* ML Claims */
+html.dark .bg-amber-50.rounded-lg.px-4.py-3.border.border-amber-200 { background: #422006 !important; border-color: #78350f !important; }
+
+/* Labels on costo inputs */
+html.dark label[class*="text-slate-600"] { color: #94a3b8 !important; }
+
+/* Sena input area */
+html.dark .border-purple-300 { border-color: #581c87 !important; }
+html.dark .text-purple-600 { color: #c084fc !important; }
+
+/* Border colors for section separators */
+html.dark .border-slate-200 { border-color: var(--pd-divider) !important; }
+html.dark .border-t.border-slate-100 { border-top-color: var(--pd-divider) !important; }
+/* ── DELETE MODAL (moved to body to avoid contain:layout conflicts) ── */
+.delete-modal-overlay {
+  position: fixed; inset: 0; z-index: 9998;
+  background: rgba(0,0,0,0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.delete-modal-box {
+  position: fixed; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 9999;
+  background: #fff;
+  border-radius: var(--r-card, 0.875rem);
+  box-shadow: 0 25px 60px rgba(0,0,0,0.3);
+  width: calc(100% - 2rem); max-width: 22rem;
+  padding: 2rem 1.5rem 1.5rem;
+  text-align: center;
+  animation: deleteModalIn 0.2s ease-out;
+}
+@keyframes deleteModalIn {
+  from { opacity: 0; transform: translate(-50%,-50%) scale(0.92); }
+  to { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+}
+.delete-modal-icon-wrap {
+  width: 3.5rem; height: 3.5rem;
+  border-radius: 1rem;
+  background: #fef2f2;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 1rem;
+}
+.delete-modal-icon-wrap i { font-size: 1.375rem; color: #dc2626; }
+.delete-modal-title {
+  font-size: 1.125rem; font-weight: 800; color: #1e293b;
+  margin-bottom: 0.5rem;
+}
+.delete-modal-desc {
+  font-size: 0.875rem; color: #64748b; line-height: 1.5;
+  margin-bottom: 1.25rem;
+}
+.delete-modal-input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 2px solid #e2e8f0;
+  border-radius: 0.75rem;
+  font-size: 1.25rem; font-weight: 800; text-align: center;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  -webkit-appearance: none; appearance: none;
+  letter-spacing: 0.1em;
+  color: #1e293b; background: #fff;
+}
+.delete-modal-input:focus {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239,68,68,0.12);
+}
+.delete-modal-input::placeholder { color: #cbd5e1; font-weight: 600; }
+.delete-modal-input.error-shake { animation: pdShake 0.4s ease-in-out; }
+.delete-modal-buttons {
+  display: flex; gap: 0.75rem; margin-top: 1.5rem;
+}
+.delete-btn-cancel, .delete-btn-confirm {
+  flex: 1;
+  min-height: var(--touch-md, 48px);
+  border-radius: 0.75rem;
+  font-weight: 700; font-size: 0.875rem;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.delete-btn-cancel {
+  background: #f1f5f9; color: #475569; border-color: #e2e8f0;
+}
+.delete-btn-cancel:hover { background: #e2e8f0; }
+.delete-btn-cancel:active { transform: scale(0.97); }
+.delete-btn-confirm {
+  background: #dc2626; color: #fff; border-color: #dc2626;
+}
+.delete-btn-confirm:hover:not(:disabled) { background: #b91c1c; }
+.delete-btn-confirm:active:not(:disabled) { transform: scale(0.97); }
+.delete-btn-confirm:disabled {
+  opacity: 0.4; cursor: not-allowed; pointer-events: none;
+}
+
+/* Dark mode */
+html.dark .delete-modal-box {
+  background: #1e293b;
+  box-shadow: 0 25px 60px rgba(0,0,0,0.6);
+}
+html.dark .delete-modal-title { color: #e2e8f0; }
+html.dark .delete-modal-desc { color: #94a3b8; }
+html.dark .delete-modal-icon-wrap { background: #4c0519; }
+html.dark .delete-modal-icon-wrap i { color: #fca5a5; }
+html.dark .delete-modal-input {
+  background: #0f172a; border-color: #475569; color: #e2e8f0;
+}
+html.dark .delete-modal-input:focus {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239,68,68,0.2);
+}
+html.dark .delete-modal-input::placeholder { color: #475569; }
+html.dark .delete-btn-cancel {
+  background: #334155; color: #cbd5e1; border-color: #475569;
+}
+html.dark .delete-btn-cancel:hover { background: #475569; }
+
+/* ── Autocomplete & Bottom Sheet Modal (Stock Search) ── */
+.vr-autocomplete-wrapper {
+  position: relative;
+}
+.vr-autocomplete-wrapper .vr-ac-input {
+  width: 100%;
+  min-height: var(--touch-md);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--r-input);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+  outline: none;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+  background: #fff;
+  -webkit-appearance: none;
+}
+.vr-autocomplete-wrapper .vr-ac-input:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+}
+
+.vr-autocomplete-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 999;
+  max-height: 280px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--r-input);
+  box-shadow: 0 8px 28px rgba(0,0,0,0.12);
+  display: none;
+  margin-top: 2px;
+}
+.vr-autocomplete-dropdown.open { display: block; }
+
+.vr-autocomplete-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  border-bottom: 1px solid #f1f5f9;
+  transition: background 0.1s;
+  min-height: var(--touch-sm);
+}
+.vr-autocomplete-option:last-child { border-bottom: none; }
+.vr-autocomplete-option:hover,
+.vr-autocomplete-option.highlighted { background: #f0f0ff; }
+.vr-autocomplete-option .ac-name { font-weight: 600; color: #1e293b; }
+.vr-autocomplete-option .ac-detail { font-size: 0.75rem; color: #64748b; }
+.vr-autocomplete-option .ac-stock {
+  margin-left: auto;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+.vr-autocomplete-option .ac-gender-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.vr-bottom-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0,0,0,0.45);
+  opacity: 0;
+  transition: opacity var(--t-normal);
+  pointer-events: none;
+}
+.vr-bottom-sheet-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.vr-bottom-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10000;
+  background: #fff;
+  border-radius: 1.25rem 1.25rem 0 0;
+  max-height: 85vh;
+  max-height: 85dvh;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(100%);
+  transition: transform var(--t-slow);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+  overscroll-behavior: contain;
+}
+.vr-bottom-sheet.open {
+  transform: translateY(0);
+}
+.vr-bottom-sheet-handle {
+  display: flex;
+  justify-content: center;
+  padding: 0.75rem 1rem 0.5rem;
+  touch-action: none;
+  cursor: grab;
+}
+.vr-bottom-sheet-handle::after {
+  content: '';
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: #cbd5e1;
+}
+.vr-bottom-sheet-header {
+  padding: 0 1rem 0.75rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  touch-action: none;
+}
+.vr-bottom-sheet-search {
+  padding: 0 1rem 0.75rem;
+}
+.vr-bottom-sheet-search input {
+  width: 100%;
+  min-height: var(--touch-md);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--r-input);
+  padding: 0.625rem 0.75rem;
+  font-size: 16px;
+  outline: none;
+  background: #f8fafc;
+  -webkit-appearance: none;
+}
+.vr-bottom-sheet-search input:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
+}
+.vr-bottom-sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 1rem 1rem;
+  overscroll-behavior: contain;
+}
+.vr-bottom-sheet-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-radius: var(--r-input);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition: background var(--t-fast);
+  min-height: var(--touch-lg);
+  border-bottom: 1px solid #f1f5f9;
+}
+.vr-bottom-sheet-option:active { background: #f0f0ff; }
+.vr-bottom-sheet-option:last-child { border-bottom: none; }
+.vr-bottom-sheet-option .bs-name { font-weight: 600; color: #1e293b; font-size: 0.9375rem; }
+.vr-bottom-sheet-option .bs-detail { font-size: 0.75rem; color: #64748b; }
+.vr-bottom-sheet-option .bs-stock {
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+@media (min-width: 768px) {
+  .vr-bottom-sheet-overlay { display: none !important; }
+  .vr-bottom-sheet { display: none !important; }
+}
+@media (max-width: 767px) {
+  .vr-autocomplete-dropdown { display: none !important; }
+}
+
+html.dark .vr-autocomplete-wrapper .vr-ac-input {
+  background: var(--pd-panel-bg);
+  border-color: var(--pd-divider);
+  color: #e2e8f0;
+}
+html.dark .vr-autocomplete-dropdown {
+  background: var(--pd-panel-bg);
+  border-color: var(--pd-divider);
+}
+html.dark .vr-autocomplete-option {
+  border-bottom-color: var(--pd-divider);
+}
+html.dark .vr-autocomplete-option:hover,
+html.dark .vr-autocomplete-option.highlighted {
+  background: #1e1b4b;
+}
+html.dark .vr-autocomplete-option .ac-name { color: #e2e8f0; }
+html.dark .vr-autocomplete-option .ac-detail { color: #94a3b8; }
+html.dark .vr-autocomplete-option .ac-stock {
+  background: #334155;
+  color: #94a3b8;
+}
+
+html.dark .vr-bottom-sheet {
+  background: var(--pd-panel-bg);
+}
+html.dark .vr-bottom-sheet-handle::after { background: #475569; }
+html.dark .vr-bottom-sheet-header { color: #e2e8f0; }
+html.dark .vr-bottom-sheet-search input {
+  background: var(--pd-panel-bg);
+  border-color: var(--pd-divider);
+  color: #e2e8f0;
+}
+html.dark .vr-bottom-sheet-option {
+  border-bottom-color: var(--pd-divider);
+}
+html.dark .vr-bottom-sheet-option:active { background: #1e1b4b; }
+html.dark .vr-bottom-sheet-option .bs-name { color: #e2e8f0; }
+html.dark .vr-bottom-sheet-option .bs-detail { color: #94a3b8; }
+html.dark .vr-bottom-sheet-option .bs-stock {
+  background: #334155;
+  color: #94a3b8;
+}
+</style>
+<form method="post" action="/ui/pedidos/{{ pedido.pk }}" id="pedidoEditForm"><input type="hidden" name="edit_pedido" value="1"></form>
+<div class="pd-page"><div class="pd-grid"><div class="space-y-3">
+{% if pedido.estado_envio %}<div id="pedido-envio" class="pd-panel"><div class="pd-panel-header open" onclick="this.classList.toggle('open');var b=this.nextElementSibling;b.classList.toggle('open');"><i class="fas fa-shipping-fast text-sky-600 dark:text-sky-400"></i><span>Flujo de Envio</span><span class="pd-panel-badge">{{ pedido.get_estado_envio_display }}</span><i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner space-y-4">
+<div class="rounded-xl p-4 text-sm font-bold {% if pedido.estado_envio == 'ENTREGADO' or pedido.estado_envio == 'CAMBIO_ENTREGADO' %}bg-green-50 text-green-800 dark:text-green-300 border border-green-200{% elif pedido.estado_envio == 'EN_CAMINO' or pedido.estado_envio == 'CAMBIO_EN_CAMINO' %}bg-blue-50 text-blue-800 dark:text-blue-300 border border-blue-200{% elif pedido.estado_envio == 'DEVOLUCION' or pedido.estado_envio == 'CAMBIO' %}bg-orange-50 text-orange-800 dark:text-orange-300 border border-orange-200{% elif pedido.estado_envio == 'ENVIAR' or pedido.estado_envio == 'CAMBIO_ENVIAR' %}bg-amber-50 text-amber-800 dark:text-amber-300 border border-amber-200{% else %}bg-slate-50 text-slate-700 dark:text-slate-200 border border-slate-200{% endif %}"><i class="fas fa-info-circle mr-1.5"></i> Estado actual: <strong>{{ pedido.get_estado_envio_display }}</strong>{% if movimientos %}<span class="ml-2 text-xs opacity-60 font-normal">({{ movimientos|length }} movimiento{% if movimientos|length != 1 %}s{% endif %})</span>{% endif %}</div>
+{% if movimientos %}<div class="pd-timeline">{% for m in movimientos %}<div class="pd-timeline-step"><div class="pd-timeline-dot {% if m.estado == 'ENVIAR' %}bg-yellow-50 border-yellow-400{% elif m.estado == 'EN_CAMINO' %}bg-blue-50 border-blue-400{% elif m.estado == 'ENTREGADO' %}bg-green-50 border-green-500{% elif m.estado == 'DEVOLUCION' %}bg-orange-50 border-orange-400{% elif m.estado == 'CAMBIO' %}bg-orange-50 border-orange-400{% elif m.estado == 'ENVIO_KOUX' %}bg-purple-50 border-purple-400{% elif m.estado == 'RECIBIDO_KOUX' %}bg-emerald-50 border-emerald-400{% elif m.estado == 'CAMBIO_ENVIAR' %}bg-amber-50 border-amber-400{% elif m.estado == 'CAMBIO_EN_CAMINO' %}bg-cyan-50 border-cyan-400{% elif m.estado == 'CAMBIO_ENTREGADO' %}bg-green-50 border-green-500{% else %}bg-slate-50 border-slate-300{% endif %}">{% if m.estado == 'ENVIAR' %}<i class="fas fa-box-open text-yellow-600 text-sm"></i>{% elif m.estado == 'EN_CAMINO' %}<i class="fas fa-truck text-blue-600 text-sm"></i>{% elif m.estado == 'ENTREGADO' %}<i class="fas fa-check-circle text-green-600 text-sm"></i>{% elif m.estado == 'DEVOLUCION' %}<i class="fas fa-undo text-orange-600 text-sm"></i>{% elif m.estado == 'CAMBIO' %}<i class="fas fa-exchange-alt text-orange-600 text-sm"></i>{% elif m.estado == 'ENVIO_KOUX' %}<i class="fas fa-truck text-purple-600 text-sm"></i>{% elif m.estado == 'RECIBIDO_KOUX' %}<i class="fas fa-store text-emerald-600 text-sm"></i>{% elif m.estado == 'CAMBIO_ENVIAR' %}<i class="fas fa-box-open text-amber-600 text-sm"></i>{% elif m.estado == 'CAMBIO_EN_CAMINO' %}<i class="fas fa-shipping-fast text-cyan-600 text-sm"></i>{% elif m.estado == 'CAMBIO_ENTREGADO' %}<i class="fas fa-check-double text-green-600 text-sm"></i>{% else %}<i class="fas fa-circle text-slate-400 dark:text-slate-500 text-sm"></i>{% endif %}</div><span class="pd-timeline-label">{{ m.get_estado_display }}</span><span class="pd-timeline-date">{{ m.fecha }}</span>{% if m.costo > 0 %}<span class="pd-timeline-cost">${{ m.costo|pesos }}</span>{% endif %}</div>{% if not loop.last %}<div class="pd-timeline-connector"><div class="pd-timeline-line"></div><i class="fas fa-chevron-right"></i></div>{% endif %}{% endfor %}</div>{% endif %}
+{% if movimientos_con_seguimiento %}<div class="border-t border-slate-200 pt-4 space-y-3"><h4 class="text-sm font-bold text-slate-700 flex items-center gap-2"><i class="fas fa-mail-bulk text-amber-500"></i> Seguimiento Correo Argentino</h4>{% for m in movimientos_con_seguimiento %}<div class="pd-correo-card correo-movimiento-card" data-movimiento-id="{{ m.pk }}"><div class="flex items-start justify-between gap-3 flex-wrap"><div class="min-w-0 flex-1"><div class="flex items-center gap-2 flex-wrap"><span class="pd-correo-tracking">{{ m.numero_seguimiento }}</span><form method="post" action="/ui/pedidos/{{ pedido.pk }}" class="inline"><input type="hidden" name="next" value="/ui/pedidos/{{ pedido.pk }}#pedido-envio"><button type="submit" class="pd-item-action-btn bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"><i class="fas fa-sync-alt"></i> Refrescar</button></form></div><p class="mt-1.5 text-[11px] text-slate-500 correo-consulta-display">{% if m.correo_consultado_en %}Ultima consulta: <span class="font-semibold text-slate-700">{{ m.correo_consultado_en }}</span>{% else %}<span class="italic text-slate-400">Aun no se consulto.</span>{% endif %}</p></div><div class="correo-estado-display text-right shrink-0">{% if m.correo_estado %}<div class="text-[10px] font-semibold text-emerald-600 uppercase tracking-wide">Ultimo estado</div><div class="text-sm font-bold text-emerald-700 max-w-[16rem]">{{ m.correo_estado }}</div>{% endif %}</div></div><div class="correo-error-display">{% if m.correo_error %}<div class="mt-2 text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-lg px-3 py-2"><i class="fas fa-exclamation-triangle mr-1"></i> {{ m.correo_error }}</div>{% endif %}</div><div class="correo-eventos-display mt-2">{% if m.correo_eventos_json %}<details><summary class="cursor-pointer text-xs font-bold text-slate-600 hover:text-slate-800"><i class="fas fa-list-ul mr-1"></i> Ver eventos ({{ m.correo_eventos_json|length }})</summary><div class="mt-2 overflow-hidden rounded-lg border border-slate-200"><table class="w-full text-xs"><thead class="bg-slate-100 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2 text-left">Fecha</th><th class="px-3 py-2 text-left">Estado</th><th class="px-3 py-2 text-left">Ubicacion</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800 bg-white">{% for ev in m.correo_eventos_json %}<tr><td class="px-3 py-1.5 text-slate-600 whitespace-nowrap">{{ ev.fecha|default("--") }}</td><td class="px-3 py-1.5 text-slate-800 font-semibold">{{ ev.estado|default("--") }}</td><td class="px-3 py-1.5 text-slate-500">{{ ev.sucursal|default("--") }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}</div><div class="correo-acciones-display mt-2"></div>{% if m.correo_etiqueta_pdf %}<div class="mt-2"><a href="{{ m.correo_etiqueta_pdf.url }}" target="_blank" class="pd-item-action-btn bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"><i class="fas fa-download"></i> Descargar etiqueta PDF</a></div>{% endif %}</div>{% endfor %}</div>{% endif %}
+{% if transiciones_posibles %}<div class="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2"><h4 class="text-sm font-bold text-slate-700 flex items-center gap-2"><i class="fas fa-forward text-indigo-500"></i> Siguiente paso</h4>{% for t in transiciones_posibles %}<form method="post" action="/ui/pedidos/{{ pedido.pk }}/envio-avanzar" class="pd-next-step-card {% if t.key == 'ENTREGADO' or t.key == 'CAMBIO_ENTREGADO' %}border-green-200 bg-green-50/50 hover:border-green-300{% elif t.key == 'DEVOLUCION' or t.key == 'CAMBIO' %}border-orange-200 bg-orange-50/50 hover:border-orange-300{% elif t.key == 'RECIBIDO_KOUX' %}border-emerald-200 bg-emerald-50/50 hover:border-emerald-300{% elif t.key == 'ENVIO_KOUX' %}border-purple-200 bg-purple-50/50 hover:border-purple-300{% elif t.key == 'CAMBIO_ENVIAR' %}border-amber-200 bg-amber-50/50 hover:border-amber-300{% else %}border-slate-200 bg-slate-50/50 hover:border-indigo-300{% endif %}"><input type="hidden" name="nuevo_estado" value="{{ t.key }}"><div class="flex items-center gap-3 flex-wrap"><div class="flex items-center gap-2 shrink-0"><div class="w-8 h-8 rounded-lg flex items-center justify-center {% if t.key == 'ENTREGADO' or t.key == 'CAMBIO_ENTREGADO' %}bg-green-100{% elif t.key == 'DEVOLUCION' or t.key == 'CAMBIO' %}bg-orange-100{% elif t.key == 'RECIBIDO_KOUX' %}bg-emerald-100{% elif t.key == 'ENVIO_KOUX' %}bg-purple-100{% elif t.key == 'CAMBIO_ENVIAR' %}bg-amber-100{% else %}bg-slate-100{% endif %}">{% if t.key == 'EN_CAMINO' %}<i class="fas fa-truck text-blue-600 text-sm"></i>{% elif t.key == 'ENTREGADO' %}<i class="fas fa-check-circle text-green-600 text-sm"></i>{% elif t.key == 'DEVOLUCION' %}<i class="fas fa-undo text-orange-600 text-sm"></i>{% elif t.key == 'CAMBIO' %}<i class="fas fa-exchange-alt text-orange-600 text-sm"></i>{% elif t.key == 'ENVIO_KOUX' %}<i class="fas fa-truck text-purple-600 text-sm"></i>{% elif t.key == 'RECIBIDO_KOUX' %}<i class="fas fa-store text-emerald-600 text-sm"></i>{% elif t.key == 'CAMBIO_ENVIAR' %}<i class="fas fa-box-open text-amber-600 text-sm"></i>{% elif t.key == 'CAMBIO_EN_CAMINO' %}<i class="fas fa-shipping-fast text-cyan-600 text-sm"></i>{% elif t.key == 'CAMBIO_ENTREGADO' %}<i class="fas fa-check-double text-green-600 text-sm"></i>{% else %}<i class="fas fa-arrow-right text-slate-500 text-sm"></i>{% endif %}</div><span class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ t.label }}</span></div>{% if t.tramo %}<div class="w-24"><div class="relative"><span class="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-slate-400">$</span><input type="text" inputmode="numeric" name="costo" value="{{ t.costo_std }}" data-pf class="w-full border border-slate-300 rounded-lg pl-5 pr-2 py-1.5 text-sm font-bold text-right outline-none bg-white dark:bg-slate-900"></div></div>{% endif %}{% if t.key == 'EN_CAMINO' or t.key == 'ENVIO_KOUX' or t.key == 'CAMBIO_EN_CAMINO' %}<div class="flex-1 min-w-36"><div class="relative"><span class="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400"><i class="fas fa-barcode text-xs"></i></span><input type="text" name="numero_seguimiento" placeholder="N° de seguimiento..." class="w-full border border-slate-300 rounded-lg pl-7 pr-2 py-1.5 text-sm font-bold outline-none bg-white dark:bg-slate-900"></div></div>{% endif %}<button type="submit" class="pd-btn ml-auto btn-action-indigo"><i class="fas fa-arrow-right"></i> {{ t.label }}</button></div></form>{% endfor %}</div>{% endif %}
+</div></div></div>{% endif %}
+<div class="pd-add-row">
+  <button type="button" class="pd-add-btn pd-add-btn-stock" onclick="handleAddStockBtn()"><i class="fas fa-box"></i> Stock</button>
+  <button type="button" class="pd-add-btn pd-add-btn-custom" onclick="handleAddCustomBtn()"><i class="fas fa-edit"></i> Libre</button>
+  <button type="button" class="pd-add-btn pd-add-btn-producir" onclick="handleAddProducirBtn()"><i class="fas fa-industry"></i> Producir</button>
+  <button type="button" class="pd-add-btn pd-add-btn-arreglo" onclick="handleAddArregloBtn()"><i class="fas fa-tools"></i> Arreglo</button>
+</div>
+<div class="space-y-2.5" id="itemsContainer">
+{% if detalles %}
+{% for d in detalles %}{% set u = d.unidad_fisica %}
+{% if u and u.modelo %}
+<div class="pd-item-row type-stock">
+  <div class="pd-card-header"><i class="fas fa-box"></i> Stock {% if u %}<span class="text-[10px] font-normal opacity-70 ml-1">#{{ u.pk }}</span>{% endif %}{% if u.es_arreglo %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300"><i class="fas fa-tools text-[8px]"></i> Arreglo</span>{% endif %}{% if u.fecha_corte %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300" title="Cortada: {{ u.fecha_corte }}"><i class="fas fa-cut text-[8px]"></i> {{ u.fecha_corte }}</span>{% endif %}{% if u.fecha_confeccion %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300" title="Confeccionada: {{ u.fecha_confeccion }}"><i class="fas fa-tshirt text-[8px]"></i> {{ u.fecha_confeccion }}</span>{% endif %}{% if u.fecha_stock %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300" title="Stock: {{ u.fecha_stock }}"><i class="fas fa-warehouse text-[8px]"></i> {{ u.fecha_stock }}</span>{% endif %}{% if u.fecha_vendido %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300" title="Vendida: {{ u.fecha_vendido }}"><i class="fas fa-check-circle text-[8px]"></i> {{ u.fecha_vendido }}</span>{% endif %}<button type="button" class="btn-remove-item" onclick="eliminarItem(this, {{ d.pk }})" title="Quitar ítem"><i class="fas fa-times"></i></button></div>
+  <div class="pd-card-body">
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+      <div class="min-w-0 flex-1"><a href="/ui/unidades/{{ u.pk }}" class="font-bold text-sm text-indigo-600 hover:text-indigo-800 hover:underline">{{ u.modelo.label }}</a><div class="pd-chips mt-1"><span class="pd-chip">{{ u.modelo.talle|default("--") }}</span><span class="pd-chip">{{ u.modelo.color }}</span>{% if u.modelo.genero %}<span class="pd-chip">{% if u.modelo.genero == 'M' %}Hombre{% elif u.modelo.genero == 'F' %}Mujer{% else %}Unisex{% endif %}</span>{% endif %}</div>{% if u.notas_produccion %}<div class="mt-2 text-xs text-purple-900 bg-purple-50 dark:bg-purple-950/40 border border-purple-100 rounded-lg px-3 py-1.5"><span class="font-bold text-purple-700 dark:text-purple-300">Notas:</span> {{ u.notas_produccion }}</div>{% endif %}</div>
+      <div class="text-right shrink-0"><div class="pd-price {% if d.moneda_pago == 'USD' %}pd-price-usd{% endif %}">{% if d.moneda_pago == 'USD' %}U$S{% else %}${% endif %}{{ d.precio_final_cobrado|pesos }}</div>{% if d.moneda_pago == 'USD' and tipo_cambio %}<div class="text-[10px] text-slate-400 dark:text-slate-500">~${{ d.precio_ars|pesos }}</div>{% endif %}</div>
+    </div>
+    {% if 'ventas.editar' in user_permisos %}<div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Precio Cobrado</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-sm">$</span>
+            <input form="pedidoEditForm" name="detalle_{{ d.pk }}_precio_final_cobrado" value="{{ d.precio_final_cobrado }}" type="text" inputmode="decimal" class="pd-input pl-7 text-right font-bold" data-pf required>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Método de Pago</label>
+            <select form="pedidoEditForm" name="detalle_{{ d.pk }}_metodo_pago" class="pd-select hidden" required>
+              {% for m in metodos_pago %}
+                <option value="{{ m.pk }}" {% if d.metodo_pago and d.metodo_pago.pk == m.pk %}selected{% endif %}>{{ m.nombre }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Moneda</label>
+            <select form="pedidoEditForm" name="detalle_{{ d.pk }}_moneda_pago" class="pd-select" required>
+              <option value="ARS" {% if d.moneda_pago == 'ARS' %}selected{% endif %}>ARS</option>
+              <option value="USD" {% if d.moneda_pago == 'USD' %}selected{% endif %}>USD</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-1">Se guardan con <strong>Guardar pedido</strong> abajo.</p>
+    </div>
+    <details class="mt-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 overflow-hidden"><summary class="cursor-pointer list-none flex items-center gap-2 px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100/70 transition select-none [&::-webkit-details-marker]:hidden"><i class="fas fa-chevron-right text-[10px] text-indigo-500 transition-transform duration-200 [details[open]_&]:rotate-90"></i> Costos para reportes</summary>
+      <div class="px-3 pb-3 pt-0 border-t border-slate-100 dark:border-slate-800"><div class="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+        <div><label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Insumos</label><input form="pedidoEditForm" name="detalle_{{ d.pk }}_costo_insumos_manual" value="{{ d.costo_insumos_manual }}" inputmode="decimal" class="w-full border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm font-semibold text-right focus:ring-2 focus:ring-indigo-500 outline-none"></div>
+        <div><label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Corte</label><input form="pedidoEditForm" name="detalle_{{ d.pk }}_costo_corte_manual" value="{{ d.costo_corte_manual }}" inputmode="decimal" class="w-full border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm font-semibold text-right focus:ring-2 focus:ring-indigo-500 outline-none"></div>
+        <div><label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Confeccion</label><input form="pedidoEditForm" name="detalle_{{ d.pk }}_costo_confeccion_manual" value="{{ d.costo_confeccion_manual }}" inputmode="decimal" class="w-full border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-1.5 text-sm font-semibold text-right focus:ring-2 focus:ring-indigo-500 outline-none"></div>
+      </div></div>
+    </details>{% endif %}
+    {% if u and u.historial_list %}
+    <details class="mt-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 overflow-hidden text-left">
+      <summary class="cursor-pointer list-none flex items-center justify-between px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 transition select-none [&::-webkit-details-marker]:hidden">
+        <div class="flex items-center gap-2">
+          <i class="fas fa-history text-indigo-500 text-[11px]"></i>
+          <span>Historial de producción</span>
+          <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-200/80 px-1.5 py-0.5 rounded-full">{{ u.historial_list|length }} eventos</span>
+        </div>
+        <i class="fas fa-chevron-right text-[10px] text-slate-400 dark:text-slate-500 transition-transform duration-200 [details[open]_&]:rotate-90"></i>
+      </summary>
+      <div class="px-3 pb-3 pt-2.5 border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900">
+        <div class="relative pl-4 space-y-2 border-l-2 border-slate-200 dark:border-slate-800 ml-1.5 my-1">
+          {% for h in u.historial_list %}
+          <div class="relative text-xs">
+            <div class="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full border-2 border-white {% if h.estado_code == 'VENDIDO' %}bg-green-500{% elif h.estado_code == 'STOCK' %}bg-emerald-500{% elif h.estado_code == 'CONFECCION' %}bg-blue-500{% elif h.estado_code == 'CORTE' or h.estado_code == 'CORTE_LISTO' %}bg-amber-500{% else %}bg-slate-400{% endif %}"></div>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span class="font-bold text-slate-800 dark:text-slate-100">{{ h.estado_label }}</span>
+              {% if h.taller %}
+                <span class="inline-flex items-center gap-1 text-[11px] font-medium bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 px-1.5 py-0.5 rounded-md">
+                  <i class="fas fa-building text-[9px]"></i> Taller: {{ h.taller }}
+                </span>
+              {% endif %}
+            </div>
+            <div class="flex items-center gap-2 text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+              <span><i class="far fa-clock text-[9px] mr-0.5"></i>{{ h.date }}</span>
+              <span>&bull;</span>
+              <span><i class="far fa-user text-[9px] mr-0.5"></i>{{ h.user }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+  <div class="pd-card-footer"><div class="pd-item-actions justify-end">
+    {% if d.metodo_pago or d.moneda_pago %}<span class="text-[10px] text-slate-500 dark:text-slate-400 mr-1 self-center">{% if d.metodo_pago %}{{ d.metodo_pago.nombre }}{% endif %}{% if d.metodo_pago and d.moneda_pago %} &middot; {% endif %}{% if d.moneda_pago %}{{ d.moneda_pago }}{% endif %}</span>{% endif %}
+    {% if u and u.estado_produccion == 'VENDIDO' and 'ventas.editar' in user_permisos %}<button type="button" onclick="openArregloModal({{ d.pk }}, {{ u.pk }})" class="pd-item-action-btn bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"><i class="fas fa-tools"></i> Arreglo</button>{% endif %}
+    {% if u and u.estado_produccion == 'PENDIENTE' and not u.taller_corte_id and 'ventas.editar' in user_permisos %}<button type="button" onclick="openEnviarCorteModal({{ d.pk }}, {{ u.pk }})" class="pd-item-action-btn bg-purple-50 text-purple-800 border border-purple-200 hover:bg-purple-100 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800"><i class="fas fa-cut"></i> Corte</button>{% endif %}
+    {% if d.tipo_item == 'ARREGLO' and u and 'ventas.editar' in user_permisos %}<button type="button" onclick="openReasignarTallerModal({{ d.pk }}, {{ u.pk }})" class="pd-item-action-btn bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"><i class="fas fa-exchange-alt"></i> Taller</button>{% endif %}
+  </div></div>
+</div>
+{% elif u and not u.modelo %}
+<div class="pd-item-row {% if u.es_arreglo %}type-arreglo{% else %}type-producir{% endif %}">
+  <div class="pd-card-header"><i class="fas {% if u.es_arreglo %}fa-tools{% else %}fa-industry{% endif %}"></i> {% if u.es_arreglo %}Arreglo{% else %}Personalizado{% endif %}{% if u.es_arreglo %}<span class="inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 ml-1"><i class="fas fa-tools text-[8px]"></i> Arreglo</span>{% endif %}<span class="text-[10px] font-normal opacity-70 ml-1">#{{ u.pk }}</span><button type="button" class="btn-remove-item" onclick="eliminarItem(this, {{ d.pk }})" title="Quitar ítem"><i class="fas fa-times"></i></button></div>
+  <div class="pd-card-body">
+    <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+      <div class="min-w-0 flex-1">
+        <a href="/ui/unidades/{{ u.pk }}" class="font-bold text-sm text-purple-600 hover:text-purple-800 hover:underline">{{ d.descripcion or (u.notas_medidas if u else "") or "Personalizada" }}</a>
+        {% if u.notas_produccion %}<div class="mt-2 text-xs text-purple-900 bg-purple-50 dark:bg-purple-950/40 border border-purple-100 rounded-lg px-3 py-1.5"><span class="font-bold text-purple-700 dark:text-purple-300">Notas:</span> {{ u.notas_produccion }}</div>{% endif %}
+      </div>
+      <div class="text-right shrink-0"><div class="pd-price">${{ d.precio_final_cobrado|pesos }}</div></div>
+    </div>
+    {% if u and u.historial_list %}
+    <details class="mt-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 overflow-hidden text-left">
+      <summary class="cursor-pointer list-none flex items-center justify-between px-3 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100/80 transition select-none [&::-webkit-details-marker]:hidden">
+        <div class="flex items-center gap-2">
+          <i class="fas fa-history text-indigo-500 text-[11px]"></i>
+          <span>Historial de producción</span>
+          <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-200/80 px-1.5 py-0.5 rounded-full">{{ u.historial_list|length }} eventos</span>
+        </div>
+        <i class="fas fa-chevron-right text-[10px] text-slate-400 dark:text-slate-500 transition-transform duration-200 [details[open]_&]:rotate-90"></i>
+      </summary>
+      <div class="px-3 pb-3 pt-2.5 border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900">
+        <div class="relative pl-4 space-y-2 border-l-2 border-slate-200 dark:border-slate-800 ml-1.5 my-1">
+          {% for h in u.historial_list %}
+          <div class="relative text-xs">
+            <div class="absolute -left-[21px] top-1 w-2.5 h-2.5 rounded-full border-2 border-white {% if h.estado_code == 'VENDIDO' %}bg-green-500{% elif h.estado_code == 'STOCK' %}bg-emerald-500{% elif h.estado_code == 'CONFECCION' %}bg-blue-500{% elif h.estado_code == 'CORTE' or h.estado_code == 'CORTE_LISTO' %}bg-amber-500{% else %}bg-slate-400{% endif %}"></div>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span class="font-bold text-slate-800 dark:text-slate-100">{{ h.estado_label }}</span>
+              {% if h.taller %}
+                <span class="inline-flex items-center gap-1 text-[11px] font-medium bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 px-1.5 py-0.5 rounded-md">
+                  <i class="fas fa-building text-[9px]"></i> Taller: {{ h.taller }}
+                </span>
+              {% endif %}
+            </div>
+            <div class="flex items-center gap-2 text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+              <span><i class="far fa-clock text-[9px] mr-0.5"></i>{{ h.date }}</span>
+              <span>&bull;</span>
+              <span><i class="far fa-user text-[9px] mr-0.5"></i>{{ h.user }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+  <div class="pd-card-footer"><div class="pd-item-actions justify-end">{% if d.metodo_pago %}<span class="text-[10px] text-slate-500 dark:text-slate-400 mr-1 self-center">{{ d.metodo_pago.nombre }}</span>{% endif %}</div></div>
+</div>
+{% else %}
+<div class="pd-item-row type-custom"><div class="pd-card-header"><i class="fas fa-edit"></i> Libre<button type="button" class="btn-remove-item" onclick="eliminarItem(this, {{ d.pk }})" title="Quitar ítem"><i class="fas fa-times"></i></button></div><div class="pd-card-body"><div class="flex items-center justify-between gap-2"><span class="font-bold text-sm text-slate-800 dark:text-slate-100">{{ d.descripcion|default("Item libre") }}</span><div class="pd-price pd-price-sm">${{ d.precio_final_cobrado|pesos }}</div></div></div></div>
+{% endif %}{% endfor %}
+{% else %}
+<div id="itemsEmptyState" class="pd-empty-state"><i class="fas fa-box-open"></i><p>Este pedido aun no tiene items.</p><p class="mt-1 text-xs text-slate-400 dark:text-slate-500">Agregue unidades desde los botones de arriba.</p></div>
+{% endif %}
+</div>{% if items_cambiados %}<div class="pd-panel border-orange-200 dark:border-orange-900/50"><div class="pd-panel-header bg-orange-50 border-b border-orange-200 dark:bg-orange-950/30 dark:border-orange-900/50 cursor-default"><i class="fas fa-exchange-alt text-orange-600 dark:text-orange-400"></i><span class="text-orange-900 dark:text-orange-200 font-bold">Camperas cambiadas</span><span class="pd-panel-badge">{{ items_cambiados|length }}</span></div><div class="p-3 space-y-2">{% for d in items_cambiados %}<div class="flex items-center justify-between bg-white dark:bg-slate-800 rounded-lg border border-orange-100 dark:border-orange-900/40 px-4 py-2.5 text-sm"><div><span class="font-bold text-slate-500 dark:text-slate-400">#{{ d.unidad_fisica.pk }}</span><span class="text-slate-600 dark:text-slate-300 ml-2">{% if d.unidad_fisica and d.unidad_fisica.modelo %}{{ d.unidad_fisica.modelo.nombre }} &middot; {{ d.unidad_fisica.modelo.talle }} &middot; {{ d.unidad_fisica.modelo.color }}{% else %}{{ d.descripcion|default("Personalizada") }}{% endif %}</span></div><span class="font-bold text-slate-400">{% if d.moneda_pago == 'USD' %}<span class="text-amber-600">U$S</span>{% else %}${% endif %}{{ d.precio_final_cobrado|pesos }}</span></div>{% endfor %}</div></div>{% endif %}
+<div id="pedido-cambio" class="pd-panel border-amber-200 dark:border-amber-900/50">
+  <div class="pd-panel-header cursor-pointer bg-amber-50 border-b border-amber-200 dark:bg-amber-950/30 dark:border-amber-900/50" onclick="togglePanel(this)">
+    <i class="fas fa-exchange-alt text-amber-600 dark:text-amber-400"></i>
+    <span class="text-amber-900 dark:text-amber-200 font-bold">Cambio</span>
+    <span class="text-xs text-slate-500 font-normal ml-1 dark:text-slate-400">Reemplazar unidades una por una</span>
+    <i class="fas fa-chevron-down pd-panel-chevron"></i>
+  </div>
+  <div class="pd-panel-body">
+    <div class="pd-panel-body-inner p-4">
+      {% if unidades_disponibles_cambio and items_activos %}
+        <form method="post" action="/ui/pedidos/{{ pedido.pk }}/envio-avanzar">
+          
+          <input type="hidden" name="nuevo_estado" value="CAMBIO_ENVIAR">
+          <input type="hidden" name="next" value="/ui/pedidos/{{ pedido.pk }}#pedido-cambio">
+          <div class="space-y-3">
+            {% for detalle in items_activos %}
+              <div class="flex flex-col sm:flex-row sm:items-center gap-2 p-3 rounded-lg border {% if detalle.unidad_fisica %}border-amber-200 bg-amber-50/40{% else %}border-slate-200 bg-slate-50/60{% endif %}">
+                <input type="hidden" name="item_id" value="{{ detalle.pk }}">
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    {% if detalle.unidad_fisica and detalle.unidad_fisica.modelo %}
+                      <span class="font-mono font-bold text-amber-700 dark:text-amber-300">#{{ detalle.unidad_fisica.pk }}</span> {{ detalle.unidad_fisica.modelo.nombre }} <span class="text-slate-400 dark:text-slate-500">&middot;</span> {{ detalle.unidad_fisica.modelo.talle }} <span class="text-slate-400 dark:text-slate-500">&middot;</span> {{ detalle.unidad_fisica.modelo.color }}
+                    {% elif detalle.unidad_fisica %}
+                      <span class="font-mono font-bold text-amber-700 dark:text-amber-300">#{{ detalle.unidad_fisica.pk }}</span> {{ detalle.descripcion|default("Personalizada") }}
+                    {% else %}
+                      <span class="text-slate-500 dark:text-slate-400 italic">{{ detalle.descripcion|default("Item libre") }}</span>
+                    {% endif %}
+                  </div>
+                  <div class="text-xs font-bold {% if detalle.moneda_pago == 'USD' %}text-amber-600{% else %}text-emerald-600{% endif %}">
+                    {% if detalle.moneda_pago == 'USD' %}U$S{% else %}${% endif %}{{ detalle.precio_final_cobrado|pesos }}
+                  </div>
+                </div>
+                <div class="shrink-0 sm:min-w-[220px]">
+                  {% if detalle.unidad_fisica %}
+                    <select name="reemplazo_{{ detalle.pk }}" class="pd-select text-xs">
+                      <option value="">— No reemplazar —</option>
+                      {% for u in unidades_disponibles_cambio %}
+                        <option value="{{ u.pk }}">#{{ u.pk }} {{ u.modelo.nombre }} {{ u.modelo.talle }} {{ u.modelo.color }}</option>
+                      {% endfor %}
+                    </select>
+                  {% else %}
+                    <span class="text-xs text-slate-400 dark:text-slate-500 italic px-2">Item personalizado, no reemplazable</span>
+                  {% endif %}
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+          <div class="mt-3 flex flex-col sm:flex-row gap-3 items-start sm:items-end">
+            <div class="flex-1">
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Notas (opcional)</label>
+              <input type="text" name="notas" class="pd-input" placeholder="Ej: cambio por talle">
+            </div>
+            <button type="submit" class="pd-btn shrink-0 btn-action-amber"><i class="fas fa-exchange-alt"></i> Hacer cambios</button>
+          </div>
+        </form>
+      {% elif not items_activos %}
+        <div class="text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl p-4 text-center">El pedido no tiene items activos para reemplazar.</div>
+      {% else %}
+        <div class="text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl p-4 text-center">No hay unidades disponibles en stock para asignar como reemplazo.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+  <div class="pd-panel" id="pdPanelImagenes"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-image text-sky-400"></i> Imagenes<span class="pd-panel-badge">{{ imagenes|length }}</span><i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner">{% if imagenes %}<div class="pd-img-grid">{% for img in imagenes %}<div class="pd-img-item group"><a href="{{ img.imagen.url }}" target="_blank"><img src="{{ img.imagen.url }}" alt="{{ img.descripcion|default('Imagen del pedido') }}" loading="lazy"></a>{% if 'ventas.editar' in user_permisos %}<form method="post" action="/ui/pedidos/{{ pedido.pk }}/imagenes/{{ img.pk }}/eliminar" class="inline" onsubmit="return confirm('Eliminar esta imagen?')"><button type="submit" class="pd-img-delete" title="Eliminar imagen"><i class="fas fa-times"></i></button></form>{% endif %}</div>{% endfor %}</div>{% else %}<div class="flex flex-col items-center justify-center py-6 text-slate-400"><i class="fas fa-camera text-2xl mb-2"></i><p class="text-sm">Sin imagenes.</p></div>{% endif %}{% if 'ventas.editar' in user_permisos %}<div class="mt-3"><form method="post" action="/ui/pedidos/{{ pedido.pk }}/imagenes" enctype="multipart/form-data"><label class="flex items-center justify-center gap-2 w-full min-h-[var(--touch-md)] rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 hover:border-indigo-400 transition cursor-pointer text-sm font-semibold text-slate-600 dark:text-slate-300"><i class="fas fa-cloud-upload-alt text-indigo-400"></i><span>Subir imagenes</span><input type="file" name="imagenes" multiple accept="image/*" class="hidden" onchange="this.form.submit()"></label></form></div>{% endif %}</div></div></div>
+  <div class="pd-panel" id="pdPanelNotas"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-sticky-note text-amber-400"></i> Notas<i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner">{% if 'ventas.editar' in user_permisos %}<textarea form="pedidoEditForm" name="notas" rows="4" placeholder="Notas internas..." class="pd-input resize-y min-h-[5rem]">{{ pedido.notas|default('') }}</textarea>{% elif pedido.notas %}<p class="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-wrap">{{ pedido.notas|default('')|replace('\n', '<br>')|safe }}</p>{% else %}<p class="text-sm text-slate-400 italic">Sin notas.</p>{% endif %}</div></div></div>
+</div>
+</div><div class="space-y-3">
+<div class="pd-panel" id="pdPanelDatos"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-user text-indigo-500"></i> Datos del Pedido<i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner space-y-3">{% set modo = pedido_canal_modo_cliente %}{% if 'ventas.editar' in user_permisos %}<div><label class="block text-xs font-semibold text-slate-600 mb-1">Canal</label><select name="canal" id="id_canal" form="pedidoEditForm" class="pd-select"><option value="">---------</option>{% for c in canales %}<option value="{{ c.pk }}" {% if pedido.canal and pedido.canal.pk == c.pk %}selected{% endif %}>{{ c.nombre }}</option>{% endfor %}</select></div><div id="bloque-uruguay-pedido" class="{% if modo != 'uruguay' %}hidden{% endif %}"><span class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 px-3 py-1.5 text-sm font-bold text-indigo-700 dark:text-indigo-300"><i class="fas fa-globe-americas"></i> Uruguay</span></div><div id="bloque-select-mayorista-pedido" class="{% if modo != 'mayorista' %}hidden{% endif %}"><label class="block text-xs font-semibold text-slate-600 mb-1">Mayorista</label><select name="cliente" id="id_cliente" form="pedidoEditForm" class="pd-select"><option value="">---------</option>{% for cl in clientes_mayoristas %}<option value="{{ cl.pk }}" {% if pedido.cliente and pedido.cliente.pk == cl.pk %}selected{% endif %}>{{ cl.nombre }}</option>{% endfor %}</select></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Nombre comprador</label><input type="text" name="nombre_comprador" id="id_nombre_comprador" value="{{ pedido.nombre_comprador|default('') }}" form="pedidoEditForm" class="pd-input" placeholder="Nombre del comprador..."></div><div class="grid grid-cols-2 gap-2"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Telefono</label><input type="text" name="telefono_envio" id="id_telefono_envio" value="{{ pedido.telefono_envio|default('') }}" form="pedidoEditForm" class="pd-input" placeholder="Telefono..."></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Email</label><input type="email" name="email_envio" id="id_email_envio" value="{{ pedido.email_envio|default('') }}" form="pedidoEditForm" class="pd-input" placeholder="Email..."></div></div><div class="grid grid-cols-2 gap-2"><div><label class="block text-xs font-semibold text-slate-600 mb-1">Localidad</label><input type="text" name="localidad_envio" id="id_localidad_envio" value="{{ pedido.localidad_envio|default('') }}" form="pedidoEditForm" class="pd-input" placeholder="Localidad..."></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">Direccion</label><input type="text" name="direccion_envio" id="id_direccion_envio" value="{{ pedido.direccion_envio|default('') }}" form="pedidoEditForm" class="pd-input" placeholder="Direccion..."></div></div><div class="flex items-center gap-3"><label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="requiere_envio" id="id_requiere_envio" form="pedidoEditForm" class="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-indigo-600" {% if pedido.requiere_envio %}checked{% endif %}><span class="text-sm font-semibold text-slate-700 dark:text-slate-200"><i class="fas fa-truck text-slate-500 mr-1"></i>Requiere envio</span></label></div>{% else %}<div class="space-y-2 text-sm">{% if pedido.canal %}<div class="flex justify-between"><span class="text-slate-500">Canal:</span><span class="font-semibold">{{ pedido.canal.nombre }}</span></div>{% endif %}{% if pedido.cliente %}<div class="flex justify-between"><span class="text-slate-500">Mayorista:</span><span class="font-semibold">{{ pedido.cliente.nombre }}</span></div>{% endif %}{% if pedido.nombre_comprador %}<div class="flex justify-between"><span class="text-slate-500">Comprador:</span><span class="font-semibold">{{ pedido.nombre_comprador }}</span></div>{% endif %}{% if pedido.telefono_envio %}<div class="flex justify-between"><span class="text-slate-500">Telefono:</span><span class="font-semibold">{{ pedido.telefono_envio }}</span></div>{% endif %}{% if pedido.email_envio %}<div class="flex justify-between"><span class="text-slate-500">Email:</span><span class="font-semibold">{{ pedido.email_envio }}</span></div>{% endif %}{% if pedido.localidad_envio %}<div class="flex justify-between"><span class="text-slate-500">Localidad:</span><span class="font-semibold">{{ pedido.localidad_envio }}</span></div>{% endif %}{% if pedido.direccion_envio %}<div class="flex justify-between"><span class="text-slate-500">Direccion:</span><span class="font-semibold">{{ pedido.direccion_envio }}</span></div>{% endif %}<div class="flex justify-between"><span class="text-slate-500">Requiere envio:</span><span class="font-semibold">{% if pedido.requiere_envio %}Si{% else %}No{% endif %}</span></div></div>{% endif %}</div></div></div>
+<div class="pd-panel" id="pdPanelPagos"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-money-bill-wave text-indigo-400"></i> Pagos<span class="pd-panel-badge">{{ pagos_pedido|length }}</span><i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner space-y-3">{% if pedido.monto_sena or pagos_pedido %}<div class="space-y-2">{% if pedido.monto_sena %}<div class="flex items-center justify-between bg-purple-50 dark:bg-purple-950/40 rounded-lg px-4 py-2.5 border border-purple-200 dark:border-purple-800"><div><span class="text-sm font-bold text-purple-700 dark:text-purple-300">{% if pedido.moneda_sena == 'USD' %}U$S{% else %}${% endif %}{{ pedido.monto_sena|pesos }}</span><span class="text-xs text-purple-500 ml-2">Sena original</span></div><span class="text-xs text-slate-400">{{ pedido.fecha_creacion }}</span></div>{% endif %}{% for pago in pagos_pedido %}<div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800 rounded-lg px-4 py-2.5 border border-slate-200 dark:border-slate-800"><div><span class="text-sm font-bold text-indigo-700 dark:text-indigo-300">{% if pago.moneda == 'USD' %}<span class="text-amber-600">U$S</span>{% else %}${% endif %}{{ pago.monto|pesos }}</span>{% if pago.metodo_pago %}<span class="text-xs text-slate-500 ml-2">{{ pago.metodo_pago.nombre }}</span>{% endif %}{% if pago.notas %}<span class="text-xs text-slate-400 ml-2"> &middot; {{ pago.notas }}</span>{% endif %}</div><div class="flex items-center gap-2"><span class="text-xs text-slate-400">{{ pago.fecha }}</span><form method="post" action="/ui/pedidos/{{ pedido.pk }}/pagos/{{ pago.pk }}/eliminar" class="inline" onsubmit="return confirm('Eliminar este pago?')"><button type="submit" class="text-red-400 hover:text-red-600 cursor-pointer" title="Eliminar pago"><i class="fas fa-times text-xs"></i></button></form></div></div>{% endfor %}</div>{% else %}<p class="text-sm text-slate-400 italic">Sin pagos registrados</p>{% endif %}<form method="post" action="/ui/pedidos/{{ pedido.pk }}/pagos/agregar" class="space-y-2 pt-2 border-t border-slate-100"><div class="grid grid-cols-2 gap-2"><div><label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Monto</label><input type="text" name="monto" required inputmode="numeric" data-pf placeholder="0" class="pd-input"></div><div><label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Metodo</label><select name="metodo_pago" class="pd-select"><option value="">--</option>{% for mp in metodos_pago %}<option value="{{ mp.pk }}">{{ mp.nombre }}</option>{% endfor %}</select></div></div><div class="grid grid-cols-2 gap-2"><div><label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Moneda</label><select name="moneda" class="pd-select"><option value="ARS">ARS</option><option value="USD">USD</option></select></div><div><label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Nota</label><input type="text" name="notas" placeholder="Ej: Sena, Saldo..." maxlength="255" class="pd-input"></div></div><button type="submit" class="pd-btn w-full btn-action-indigo"><i class="fas fa-plus"></i> Agregar pago</button></form></div></div></div>
+</div>
+<div class="space-y-4 mt-4">
+<div class="pd-panel" id="pdPanelFiscal"><div class="pd-panel-header open" onclick="togglePanel(this)" style="cursor:default;"><i class="fas fa-file-invoice-dollar text-orange-500"></i> Comprobante Fiscal<i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner">{% if comprobante_fiscal %}<div class="space-y-3"><div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800"><span class="text-sm text-slate-500">Comprobante</span><span class="font-mono font-bold text-slate-800 dark:text-slate-100">{{ comprobante_fiscal.label }}</span></div><div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800"><span class="text-sm text-slate-500">CAE</span><span class="font-mono font-bold text-orange-700 dark:text-orange-300">{{ comprobante_fiscal.cae }}</span></div><div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800"><span class="text-sm text-slate-500">Vencimiento CAE</span><span class="text-sm font-semibold text-slate-700">{{ comprobante_fiscal.vencimiento_cae }}</span></div><div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800"><span class="text-sm text-slate-500">Estado</span>{% if comprobante_fiscal.esta_aprobado %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300"><i class="fas fa-check-circle"></i> Aprobado</span>{% elif comprobante_fiscal.resultado == 'R' %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300"><i class="fas fa-times-circle"></i> Rechazado</span>{% else %}<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300"><i class="fas fa-clock"></i> Pendiente</span>{% endif %}</div><div class="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-800"><span class="text-sm text-slate-500">Total</span><span class="text-lg font-black text-emerald-600">${{ comprobante_fiscal.total|pesos }}</span></div><div class="flex items-center gap-2 pt-1"><a href="/ui/fiscal/comprobantes-venta/{{ comprobante_fiscal.pk }}/imprimir" target="_blank" class="pd-btn flex-1 justify-center btn-action-slate"><i class="fas fa-print"></i> Imprimir</a><a href="/ui/fiscal/comprobantes-venta/{{ comprobante_fiscal.pk }}/imprimir?download=1" class="pd-btn flex-1 justify-center btn-action-purple"><i class="fas fa-file-pdf"></i> PDF</a></div></div>{% else %}<div class="text-center py-4"><p class="text-sm text-slate-500 mb-3">Este pedido no tiene comprobante fiscal.</p><a href="/ui/fiscal/facturar/{{ pedido.pk }}" class="pd-btn btn-action-orange"><i class="fas fa-paper-plane"></i> Facturar</a></div>{% endif %}</div></div></div>
+
+<div class="pd-panel" id="pdPanelHistorial"><div class="pd-panel-header open" onclick="togglePanel(this)"><i class="fas fa-history text-slate-400"></i> Historial<i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="pd-panel-body-inner space-y-6"><div><div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">Movimientos y cambios del pedido</div>{% if pedido_historial_diff %}<ol class="space-y-3">{% for h in pedido_historial_diff %}<li class="pd-history-entry"><div class="pd-history-meta"><span class="font-mono text-slate-500">{{ h.history_date }}</span><span class="text-slate-300">&middot;</span><span class="text-slate-700 font-semibold">{% if h.history_user %}{{ h.history_user.display_name }}{% else %}<span class="text-slate-400 italic">Sistema</span>{% endif %}</span><span class="text-slate-300">&middot;</span>{% if h.badge %}<span class="{{ h.badge_class }}"><i class="fas {{ h.icon }} text-[9px]"></i> {{ h.badge }}</span>{% elif h.history_type == '+' %}<span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/30 px-2 py-0.5 rounded-full"><i class="fas fa-plus text-[9px]"></i> Creado</span>{% elif h.history_type == '~' %}<span class="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-100 dark:bg-indigo-900/30 px-2 py-0.5 rounded-full"><i class="fas fa-pen text-[9px]"></i> Editado</span>{% else %}<span class="inline-flex items-center gap-1 text-[11px] font-bold text-red-700 dark:text-red-300 bg-red-100 px-2 py-0.5 rounded-full"><i class="fas fa-trash text-[9px]"></i> Eliminado</span>{% endif %}</div><div class="pd-history-changes">{% if h.description %}<p class="text-sm font-medium text-slate-800 dark:text-slate-200">{{ h.description }}</p>{% endif %}{% if h.changes %}<ul class="space-y-1.5 text-sm {% if h.description %}mt-1.5{% endif %}">{% for c in h.changes %}<li class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5"><span class="text-xs font-bold text-slate-600 min-w-[8rem]">{{ c.label }}:</span><span class="line-through text-rose-600 break-words">{{ c.old_display }}</span><i class="fas fa-arrow-right text-[10px] text-slate-400"></i><span class="font-semibold text-emerald-700 dark:text-emerald-300 break-words">{{ c.new_display }}</span></li>{% endfor %}</ul>{% endif %}</div></li>{% endfor %}</ol>{% else %}<p class="text-sm text-slate-500">Sin movimientos registrados aún.</p>{% endif %}</div></div></div></div>
+
+<div class="pd-panel" id="pdPanelIntegraciones">
+  <div class="pd-panel-header open" onclick="togglePanel(this)">
+    <i class="fas fa-plug text-sky-500"></i> Integraciones y Vínculos Externos
+    <span class="pd-panel-badge">{{ vinculos_externos|length }}</span>
+    <i class="fas fa-chevron-down pd-panel-chevron"></i>
+  </div>
+  <div class="pd-panel-body open">
+    <div class="pd-panel-body-inner space-y-4">
+      
+      <!-- Listado de vínculos actuales -->
+      <div>
+        <div class="text-xs font-bold text-slate-500 uppercase tracking-wide mb-2 flex items-center justify-between">
+          <span>Órdenes externas vinculadas</span>
+          <span class="text-[11px] font-normal text-slate-400">Trazabilidad con WooCommerce / Mercado Libre</span>
+        </div>
+        
+        {% if vinculos_externos %}
+        <div class="space-y-2">
+          {% for v in vinculos_externos %}
+          <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
+            <div class="flex items-center gap-3">
+              {% if v.source == 'woocommerce' %}
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-[#96588a]/15 text-[#96588a] border border-[#96588a]/30">
+                  <i class="fab fa-wordpress text-sm"></i> WooCommerce
+                </span>
+              {% elif v.source == 'mercadolibre' %}
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
+                  <i class="fas fa-handshake text-sm"></i> Mercado Libre
+                </span>
+              {% else %}
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-700 border border-slate-300">
+                  <i class="fas fa-link text-sm"></i> {{ v.get_source_display }}
+                </span>
+              {% endif %}
+              
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-mono font-bold text-slate-800 dark:text-slate-100 text-sm">#{{ v.external_id }}</span>
+                  {% if v.admin_url %}
+                  <a href="{{ v.admin_url }}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-sky-600 hover:text-sky-700 dark:text-sky-400 inline-flex items-center gap-1 transition" title="Abrir en WooCommerce Admin">
+                    <i class="fas fa-external-link-alt text-[10px]"></i> Ver en WooCommerce
+                  </a>
+                  {% endif %}
+                  {% if v.source == 'mercadolibre' and pedido.requiere_envio %}
+                  <a href="/ui/pedidos/{{ pedido.pk }}" target="_blank" class="text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 inline-flex items-center gap-1 transition" title="Descargar Etiqueta ML">
+                    <i class="fas fa-file-pdf text-[10px]"></i> Etiqueta
+                  </a>
+                  {% endif %}
+                </div>
+                <div class="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5">
+                  <span><i class="far fa-calendar-alt mr-1"></i>{{ v.created_at }}</span>
+                  {% if v.ml_last_status %}
+                  <span>&middot;</span>
+                  <span class="font-medium text-slate-500">Status ML: {{ v.ml_last_status }}</span>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+
+            {% if 'ventas.editar' in user_permisos %}
+            <form method="post" action="/ui/pedidos/{{ pedido.pk }}/desvincular-externo/{{ v.pk }}" onsubmit="return confirm('¿Desvincular la orden {{ v.get_source_display }} #{{ v.external_id }} de este pedido? Podrá volver a importarse o vincularse.');" class="inline">
+              
+              <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/40 border border-rose-200 dark:border-rose-800 rounded-lg transition" title="Desvincular orden">
+                <i class="fas fa-unlink text-[11px]"></i> Desvincular
+              </button>
+            </form>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-sm text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/40 rounded-xl p-4 border border-dashed border-slate-200 dark:border-slate-800 text-center flex flex-col items-center justify-center">
+          <i class="fas fa-link-slash text-2xl text-slate-300 dark:text-slate-600 mb-1.5"></i>
+          <span>Este pedido no tiene ninguna orden externa vinculada.</span>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Formulario para vincular / linkear -->
+      {% if 'ventas.editar' in user_permisos %}
+      <div class="pt-4 border-t border-slate-200 dark:border-slate-800">
+        <div class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide mb-3 flex items-center gap-1.5">
+          <i class="fas fa-link text-indigo-500"></i> Linkear con Orden de WooCommerce / Mercado Libre
+        </div>
+        
+        <form method="post" action="/ui/pedidos/{{ pedido.pk }}/vincular-externo" class="space-y-3 bg-slate-50/70 dark:bg-slate-800/40 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
+          
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                Plataforma / Canal
+              </label>
+              <select name="source" id="vinculoSelectSource" class="pd-select w-full" onchange="actualizarOpcionesOrdenesExternas()">
+                <option value="woocommerce" {% if pedido.canal.nombre|lower == 'web' or 'woo' in pedido.canal.nombre|lower %}selected{% endif %}>WooCommerce (Tienda Web)</option>
+                <option value="mercadolibre" {% if 'mercadolibre' in pedido.canal.nombre|lower or 'libre' in pedido.canal.nombre|lower %}selected{% endif %}>Mercado Libre</option>
+              </select>
+            </div>
+            
+            <div class="md:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1 flex items-center justify-between">
+                <span>Seleccionar de órdenes pendientes</span>
+                <span class="text-[10px] text-slate-400 font-normal">O ingresar ID abajo</span>
+              </label>
+              <select id="vinculoSelectCandidate" class="pd-select w-full" onchange="seleccionarOrdenCandidata(this)">
+                <option value="">-- Seleccionar orden pendiente o ingresar ID manual --</option>
+                <optgroup label="Órdenes WooCommerce recientes" id="optgroupWoo">
+                  {% for o in unlinked_woo_orders %}
+                  <option value="{{ o.id }}" data-source="woocommerce">{{ o.label }}</option>
+                  {% else %}
+                  <option value="" disabled>(No hay órdenes pendientes en WooCommerce)</option>
+                  {% endfor %}
+                </optgroup>
+                <optgroup label="Órdenes Mercado Libre recientes" id="optgroupML">
+                  {% for o in unlinked_ml_orders %}
+                  <option value="{{ o.id }}" data-source="mercadolibre">{{ o.label }}</option>
+                  {% else %}
+                  <option value="" disabled>(No hay órdenes pendientes en Mercado Libre)</option>
+                  {% endfor %}
+                </optgroup>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-center gap-3 pt-1">
+            <div class="w-full sm:flex-1">
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                ID Externo a vincular
+              </label>
+              <div class="relative">
+                <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400 font-mono text-sm">#</span>
+                <input type="text" name="external_id" id="vinculoInputExternalId" required placeholder="Ej: 23216 o 2000018..." class="pd-input pl-7 font-mono font-semibold" autocomplete="off">
+              </div>
+            </div>
+            <div class="w-full sm:w-auto sm:self-end">
+              <button type="submit" class="pd-btn w-full btn-action-indigo flex items-center justify-center gap-2 py-2 px-4 shadow-sm">
+                <i class="fas fa-link"></i>
+                <span>Vincular con este Pedido</span>
+              </button>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">
+            <i class="fas fa-info-circle text-indigo-400 mr-1"></i>
+            Al vincularlo, la orden externa quedará asociada a este pedido, evitando importaciones duplicadas y auditando el cambio en el historial.
+          </p>
+        </form>
+      </div>
+      {% endif %}
+
+    </div>
+  </div>
+</div>
+{% if ml_claims %}<div class="pd-panel border-amber-300 dark:border-amber-800"><div class="pd-panel-header open" onclick="togglePanel(this)" style="cursor:default;"><i class="fas fa-exclamation-triangle text-amber-500"></i> Reclamos de Mercado Libre<span class="pd-panel-badge">{{ ml_claims|length }}</span><i class="fas fa-chevron-down pd-panel-chevron"></i></div><div class="pd-panel-body open"><div class="p-3 space-y-2">{% for claim in ml_claims %}<div class="flex items-center justify-between bg-amber-50 dark:bg-amber-950/40 rounded-lg px-4 py-3 border border-amber-200"><div class="flex items-center gap-3"><span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold {% if claim.status == 'open' or claim.status == 'under_review' %}bg-red-100 text-red-700{% elif claim.status == 'resolved' %}bg-green-100 text-green-700{% else %}bg-slate-100 text-slate-700{% endif %}">{{ claim.status_display|default(claim.status) }}</span><span class="text-sm font-medium text-slate-800 dark:text-slate-100">{% if claim.claim_type == 'cancel_order' %}Cancelacion{% elif claim.claim_type == 'return' %}Devolucion{% elif claim.claim_type == 'exchange' %}Cambio{% else %}{{ claim.claim_type }}{% endif %}</span></div><span class="text-xs text-slate-500">ML Claim #{{ claim.ml_claim_id }}</span></div>{% endfor %}</div></div></div>{% endif %}
+</div></div>
+{% if pedido.estado_logistico.nombre != 'Cancelado' and pedido.estado_logistico.nombre != 'Finalizado' and 'ventas.editar' in user_permisos %}
+<form method="post" action="/ui/pedidos/{{ pedido.pk }}/entregar" id="pedidoMarcarEntregadoForm" onsubmit="return confirm('{% if not pedido.esta_abonado %}¿Confirmar entrega? Se registrará un pago automático de ${{ pedido.saldo_pendiente|pesos }} por el saldo restante, el cual se marcará como abonado.{% else %}¿Confirmar entrega?{% endif %}');" class="hidden">
+  
+</form>
+{% endif %}
+
+<div class="pd-bottom-bar" id="pdBottomBar">
+  <div class="pd-total-section flex items-center gap-6">
+    <div>
+      <div class="pd-bar-label flex items-center gap-1.5">
+        Pedido #{{ pedido.pk }}
+        {% if pedido.esta_abonado %}
+        <span class="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider"><i class="fas fa-check-circle text-[8px]"></i> Abonado</span>
+        {% endif %}
+      </div>
+      <div class="pd-bar-amount" id="pdBarAmount">${{ pedido.monto_total|pesos }}</div>
+    </div>
+    {% if not pedido.esta_abonado %}
+    <div class="flex gap-4 border-l border-white/20 pl-4">
+      <div>
+        <div class="pd-bar-label">Pagado</div>
+        <div class="font-bold text-base text-emerald-300">${{ pedido.total_pagado|pesos }}</div>
+      </div>
+      <div>
+        <div class="pd-bar-label">Restante</div>
+        <div class="font-bold text-base text-amber-200">${{ pedido.saldo_pendiente|pesos }}</div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="pd-bar-actions flex items-center gap-2">
+    <button type="button" onclick="openDeleteModal()" class="pd-bar-btn flex items-center justify-center gap-1.5 btn-action-red"><i class="fas fa-trash"></i> Eliminar</button>
+    <a href="#pedido-cambio" onclick="expandPedidoCambio()" class="pd-bar-btn flex items-center justify-center gap-1.5 btn-action-yellow"><i class="fas fa-exchange-alt"></i> Cambio</a>
+    
+    {% if pedido.estado_logistico.nombre != 'Cancelado' %}
+      {% if pedido.estado_logistico.nombre == 'Finalizado' %}
+        <span class="pd-bar-btn flex items-center justify-center gap-1.5 opacity-75 cursor-not-allowed bg-emerald-500/10 border border-emerald-400/25 text-emerald-300"><i class="fas fa-check-circle"></i> Entregado</span>
+      {% elif 'ventas.editar' in user_permisos %}
+        {% if pedido.canal.nombre == 'MercadoLibre' and pedido.requiere_envio %}
+        <a href="/ui/pedidos/{{ pedido.pk }}" target="_blank" class="pd-bar-btn flex items-center justify-center gap-1.5 btn-action-blue"><i class="fas fa-file-pdf"></i> Imprimir ML</a>
+        {% endif %}
+        <button type="submit" form="pedidoMarcarEntregadoForm" class="pd-bar-btn flex items-center justify-center gap-1.5 btn-action-green"><i class="fas fa-handshake"></i> {% if pedido.esta_abonado %}Entregar{% else %}Entregar y Pagar{% endif %}</button>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+<script>
+/* ── Panel accordion toggle with max-height animation ── */
+function togglePanel(h) {
+  h.classList.toggle('open');
+  var b = h.nextElementSibling;
+  if (b) b.classList.toggle('open');
+}
+
+/* ── Integraciones y Vínculos Externos ── */
+function actualizarOpcionesOrdenesExternas() {
+  var sel = document.getElementById('vinculoSelectSource');
+  if (!sel) return;
+  var src = sel.value;
+  var grpWoo = document.getElementById('optgroupWoo');
+  var grpML = document.getElementById('optgroupML');
+  if (grpWoo && grpML) {
+    if (src === 'woocommerce') {
+      grpWoo.style.display = '';
+      grpML.style.display = 'none';
+    } else {
+      grpWoo.style.display = 'none';
+      grpML.style.display = '';
+    }
+  }
+}
+
+function seleccionarOrdenCandidata(sel) {
+  var val = sel.value;
+  if (!val) return;
+  var opt = sel.options[sel.selectedIndex];
+  var extInput = document.getElementById('vinculoInputExternalId');
+  if (extInput) {
+    extInput.value = val;
+  }
+  var src = opt.getAttribute('data-source');
+  var srcSelect = document.getElementById('vinculoSelectSource');
+  if (src && srcSelect) {
+    srcSelect.value = src;
+    actualizarOpcionesOrdenesExternas();
+  }
+}
+
+kouxReady(function() {
+  actualizarOpcionesOrdenesExternas();
+});
+
+function expandPedidoCambio() {
+  var panel = document.getElementById('pedido-cambio');
+  if (panel) {
+    var header = panel.querySelector('.pd-panel-header');
+    var body = panel.querySelector('.pd-panel-body');
+    if (header && body) {
+      header.classList.add('open');
+      body.classList.add('open');
+    }
+  }
+}
+
+/* ── Inline Add Item Logic ── */
+const todosModelos = {{ todos_modelos_json|safe }};
+const modelosConStock = {{ modelos_con_stock_json|safe }};
+const metodosPago = {{ metodos_pago_json|safe }};
+const clientesContacto = {{ clientes_contacto_json|safe }};
+const GENERO_COLORS = { M: '#4f46e5', F: '#ec4899', U: '#64748b' };
+
+function initMayoristaAutofill() {
+  const clienteSelect = document.getElementById('id_cliente');
+  const telefonoInput = document.getElementById('id_telefono_cliente');
+  const emailInput = document.getElementById('id_email_cliente');
+  const direccionInput = document.getElementById('id_direccion_cliente');
+  if (clienteSelect && clientesContacto) {
+    clienteSelect.addEventListener('change', function() {
+      const data = clientesContacto[this.value];
+      if (data) {
+        if (telefonoInput) telefonoInput.value = data.telefono || '';
+        if (emailInput) emailInput.value = data.email || '';
+        if (direccionInput) direccionInput.value = data.direccion || '';
+      }
+    });
+  }
+}
+
+let itemIndex = 0;
+let producirIndex = 0;
+let customIndex = 0;
+let arregloIndex = 0;
+
+function isMobile() { return window.innerWidth < 768; }
+
+function getCommittedQtyByModeloPk() {
+  const committed = new Map();
+  document.querySelectorAll('#itemsContainer > .pd-item-row.type-stock').forEach(function(row) {
+    const pkInput = row.querySelector('.item-modelo-pk-input');
+    if (!pkInput || !String(pkInput.value || '').trim()) return;
+    const pk = String(pkInput.value).trim();
+    const qty = parseInt(row.querySelector('.item-cantidad')?.value || '1', 10);
+    if (!Number.isFinite(qty) || qty < 1) return;
+    committed.set(pk, (committed.get(pk) || 0) + qty);
+  });
+  return committed;
+}
+
+function getUniqueModelos(data) {
+  const seen = new Set(), result = [];
+  (data || []).forEach(m => {
+    const nom = (m.nombre || '').trim();
+    if (!nom) return;
+    const gen = m.genero || 'U';
+    const key = nom.toLowerCase() + '|' + gen;
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push({ nombre: nom, genero: gen });
+    }
+  });
+  return result.sort((a, b) => a.nombre.localeCompare(b.nombre));
+}
+
+function getColorsForModelo(dataArray, nombre, genero) {
+  const gen = genero || 'U';
+  const normNombre = (nombre || '').trim().toLowerCase();
+  const colors = [...new Set((dataArray || []).filter(m => (m.nombre || '').trim().toLowerCase() === normNombre && (m.genero || 'U') === gen).map(m => m.color).filter(Boolean))];
+  return colors.sort();
+}
+
+function getTallesForModeloColor(dataArray, nombre, genero, color) {
+  const gen = genero || 'U';
+  const normNombre = (nombre || '').trim().toLowerCase();
+  return (dataArray || []).filter(m => 
+    (m.nombre || '').trim().toLowerCase() === normNombre && 
+    (m.genero || 'U') === gen && 
+    m.color === color
+  );
+}
+
+function getDefaultMetodo() {
+  const firstMetodo = document.querySelector('select[name$="_metodo_pago"]');
+  if (firstMetodo) return firstMetodo.value;
+  return metodosPago.length > 0 ? String(metodosPago[0].pk) : '';
+}
+
+function createModeloAutocomplete(input, dataArray, onModeloSelect) {
+  const wrapper = input.parentElement;
+  wrapper.classList.add('vr-autocomplete-wrapper');
+  let dropdown = wrapper.querySelector('.vr-autocomplete-dropdown');
+  if (!dropdown) {
+    dropdown = document.createElement('div');
+    dropdown.className = 'vr-autocomplete-dropdown';
+    wrapper.appendChild(dropdown);
+  }
+  let highlightedIdx = -1;
+  let currentResults = [];
+
+  function getUniqueWithStock() {
+    const seen = new Set();
+    const committed = getCommittedQtyByModeloPk();
+    const isStockData = dataArray.some(x => x.stock_disponible !== undefined && x.stock_disponible !== 9999);
+    return dataArray.filter(m => {
+      const nom = (m.nombre || '').trim();
+      if (!nom) return false;
+      const gen = m.genero || 'U';
+      const key = nom.toLowerCase() + '|' + gen;
+      if (seen.has(key)) return false;
+      if (isStockData) {
+        const totalStock = dataArray
+          .filter(x => (x.nombre || '').trim().toLowerCase() === nom.toLowerCase() && (x.genero || 'U') === gen)
+          .reduce((sum, x) => sum + Math.max(0, (x.stock_disponible || 0) - (committed.get(String(x.pk)) || 0)), 0);
+        if (totalStock <= 0) return false;
+      }
+      seen.add(key);
+      return true;
+    });
+  }
+
+  function filterResults(query) {
+    const all = getUniqueWithStock();
+    if (!query || query.length < 1) return all.slice(0, 30);
+    const q = normalizeSearchStr(query);
+    return all.filter(o => normalizeSearchStr(o.nombre).includes(q)).slice(0, 30);
+  }
+
+  function renderDropdown(results) {
+    currentResults = results;
+    highlightedIdx = results.length > 0 ? 0 : -1;
+    if (!results.length) { dropdown.classList.remove('open'); dropdown.innerHTML = ''; return; }
+    dropdown.classList.add('open');
+    const committed = getCommittedQtyByModeloPk();
+    const isStockData = dataArray.some(x => x.stock_disponible !== undefined && x.stock_disponible !== 9999);
+    dropdown.innerHTML = results.map((r, i) => {
+      const rNom = (r.nombre || '').trim().toLowerCase();
+      const rGen = r.genero || 'U';
+      const genderColor = GENERO_COLORS[r.genero] || GENERO_COLORS.U;
+      const generoLabel = r.genero === 'M' ? 'Hombre' : r.genero === 'F' ? 'Mujer' : r.genero === 'A' ? 'Niñx' : 'Unisex';
+      let stockBadge = '';
+      if (isStockData) {
+        const totalStock = dataArray
+          .filter(m => (m.nombre || '').trim().toLowerCase() === rNom && (m.genero || 'U') === rGen)
+          .reduce((sum, m) => sum + Math.max(0, (m.stock_disponible || 0) - (committed.get(String(m.pk)) || 0)), 0);
+        stockBadge = '<span class="ac-stock">' + totalStock + ' disp.</span>';
+      }
+      const cls = i === 0 ? 'vr-autocomplete-option vr-modelo-ac-option highlighted' : 'vr-autocomplete-option vr-modelo-ac-option';
+      return '<div class="' + cls + '" data-index="' + i + '">'
+        + '<span class="ac-gender-dot" style="background:' + genderColor + '"></span>'
+        + '<span><span class="ac-name">' + r.nombre + '</span>'
+        + ' <span class="ac-detail">· ' + generoLabel + '</span></span>'
+        + stockBadge
+        + '</div>';
+    }).join('');
+
+    dropdown.querySelectorAll('.vr-modelo-ac-option').forEach(el => {
+      el.addEventListener('mousedown', function(e) {
+        e.preventDefault();
+        const idx = parseInt(this.dataset.index);
+        if (currentResults[idx]) onModeloSelect(currentResults[idx]);
+        dropdown.classList.remove('open');
+      });
+      el.addEventListener('mouseenter', function() {
+        highlightedIdx = parseInt(this.dataset.index);
+        dropdown.querySelectorAll('.highlighted').forEach(h => h.classList.remove('highlighted'));
+        this.classList.add('highlighted');
+      });
+    });
+  }
+
+  let _acOpening = false;
+  function triggerAutocompleteMobile(e) {
+    if (isMobile()) {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      input.blur();
+      if (_acOpening) return;
+      _acOpening = true;
+      setTimeout(function() { _acOpening = false; }, 400);
+      openBottomSheetModelos(dataArray, onModeloSelect);
+      return;
+    }
+  }
+
+  input.addEventListener('focus', function(e) {
+    if (isMobile()) {
+      triggerAutocompleteMobile(e);
+      return;
+    }
+    this.select();
+    const results = filterResults(this.value);
+    renderDropdown(results);
+  });
+
+  input.addEventListener('click', function(e) {
+    if (isMobile()) {
+      triggerAutocompleteMobile(e);
+      return;
+    }
+    this.select();
+    const results = filterResults(this.value);
+    renderDropdown(results);
+  });
+
+  input.addEventListener('input', function() {
+    if (isMobile()) return;
+    const results = filterResults(this.value);
+    renderDropdown(results);
+  });
+
+  input.addEventListener('keydown', function(e) {
+    const items = dropdown.querySelectorAll('.vr-autocomplete-option');
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      highlightedIdx = Math.min(highlightedIdx + 1, items.length - 1);
+      items.forEach((el, i) => el.classList.toggle('highlighted', i === highlightedIdx));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      highlightedIdx = Math.max(highlightedIdx - 1, -1);
+      items.forEach((el, i) => el.classList.toggle('highlighted', i === highlightedIdx));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (highlightedIdx >= 0 && currentResults[highlightedIdx]) {
+        onModeloSelect(currentResults[highlightedIdx]);
+        dropdown.classList.remove('open');
+      }
+    } else if (e.key === 'Escape') {
+      dropdown.classList.remove('open');
+    }
+  });
+
+  document.addEventListener('click', function(e) {
+    if (!wrapper.contains(e.target)) {
+      dropdown.classList.remove('open');
+    }
+  });
+}
+
+/* ── Bottom Sheet (mobile model search) ── */
+let _sheetOnSelect = null;
+let _sheetOptions = [];
+let _sheetCurrentResults = [];
+
+function normalizeSearchStr(str) {
+  return (str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function openBottomSheetModelos(dataArray, onSelect) {
+  _sheetOnSelect = function(m) { onSelect({ nombre: m.nombre, genero: m.genero }); };
+  const unique = getUniqueModelos(dataArray);
+  const committed = getCommittedQtyByModeloPk();
+  const isStockData = dataArray.some(x => x.stock_disponible !== undefined && x.stock_disponible !== 9999);
+
+  _sheetOptions = unique.map(m => {
+    let totalStock = 0;
+    const mNom = (m.nombre || '').trim().toLowerCase();
+    const mGen = m.genero || 'U';
+    if (isStockData) {
+      totalStock = dataArray
+        .filter(x => (x.nombre || '').trim().toLowerCase() === mNom && (x.genero || 'U') === mGen)
+        .reduce((sum, x) => sum + Math.max(0, (x.stock_disponible || 0) - (committed.get(String(x.pk)) || 0)), 0);
+    } else {
+      totalStock = 9999;
+    }
+    const modelItems = dataArray.filter(x => (x.nombre || '').trim().toLowerCase() === mNom && (x.genero || 'U') === mGen);
+    const colors = [...new Set(modelItems.map(x => x.color).filter(Boolean))];
+    const talles = [...new Set(modelItems.map(x => x.talle).filter(Boolean))];
+    const generoLabel = m.genero === 'M' ? 'hombre masculino' : m.genero === 'F' ? 'mujer femenino' : m.genero === 'A' ? 'ninx accesorio ninos ninas' : 'unisex';
+    return {
+      ...m,
+      stock_disponible: totalStock,
+      isStock: isStockData,
+      colors: colors,
+      talles: talles,
+      searchIndex: normalizeSearchStr(m.nombre + ' ' + generoLabel + ' ' + colors.join(' ') + ' ' + talles.join(' '))
+    };
+  }).filter(m => !m.isStock || m.stock_disponible > 0);
+
+  const overlay = document.getElementById('vrSheetOverlay');
+  const sheet = document.getElementById('vrBottomSheet');
+  const searchInput = document.getElementById('vrSheetSearchInput');
+  const clearBtn = document.getElementById('vrSheetSearchClear');
+  if (!overlay || !sheet || !searchInput) return;
+
+  searchInput.value = '';
+  if (clearBtn) clearBtn.classList.add('hidden');
+  renderSheetModelos(_sheetOptions);
+  overlay.classList.add('open');
+  sheet.classList.add('open');
+  sheet.style.transform = '';
+  document.body.style.overflow = 'hidden';
+  setTimeout(function() { searchInput.focus(); }, 120);
+}
+
+function closeBottomSheet() {
+  const overlay = document.getElementById('vrSheetOverlay');
+  const sheet = document.getElementById('vrBottomSheet');
+  const searchInput = document.getElementById('vrSheetSearchInput');
+  if (searchInput) searchInput.blur();
+  if (!overlay || !sheet) return;
+  overlay.classList.remove('open');
+  sheet.classList.remove('open');
+  sheet.style.transform = '';
+  document.body.style.overflow = '';
+  _sheetOnSelect = null;
+}
+
+function renderSheetModelos(results) {
+  _sheetCurrentResults = results;
+  const listEl = document.getElementById('vrSheetList') || document.getElementById('vrSheetBody');
+  const emptyText = document.getElementById('vrSheetEmpty');
+  if (!listEl) return;
+
+  if (!results.length) {
+    if (emptyText) emptyText.classList.remove('hidden');
+    listEl.innerHTML = '';
+    return;
+  }
+
+  if (emptyText) emptyText.classList.add('hidden');
+  listEl.innerHTML = results.map((r, i) => {
+    const genderColor = GENERO_COLORS[r.genero] || GENERO_COLORS.U;
+    const generoLabel = r.genero === 'M' ? 'Hombre' : r.genero === 'F' ? 'Mujer' : r.genero === 'A' ? 'Niñx' : 'Unisex';
+    const colorPreview = r.colors && r.colors.length ? ' · ' + r.colors.slice(0, 3).join(', ') + (r.colors.length > 3 ? '...' : '') : '';
+    const stockBadge = r.isStock
+      ? '<span class="bs-stock">' + r.stock_disponible + ' disp.</span>'
+      : '<span class="bs-stock font-bold text-purple-600 bg-purple-50 dark:bg-purple-950/50 dark:text-purple-300">A fabricar</span>';
+
+    return '<div class="vr-bottom-sheet-option" data-index="' + i + '">'
+      + '<span class="ac-gender-dot" style="background:' + genderColor + '; width:12px;height:12px;"></span>'
+      + '<div style="flex:1;min-width:0">'
+      + '<div class="bs-name">' + r.nombre + '</div>'
+      + '<div class="bs-detail">' + generoLabel + colorPreview + '</div></div>'
+      + stockBadge
+      + '</div>';
+  }).join('');
+
+  listEl.querySelectorAll('.vr-bottom-sheet-option').forEach(el => {
+    el.addEventListener('click', function() {
+      const idx = parseInt(this.dataset.index);
+      if (_sheetCurrentResults[idx] && _sheetOnSelect) {
+        _sheetOnSelect(_sheetCurrentResults[idx]);
+      }
+      closeBottomSheet();
+    });
+  });
+}
+
+function doSheetFilter() {
+  const searchInput = document.getElementById('vrSheetSearchInput');
+  const clearBtn = document.getElementById('vrSheetSearchClear');
+  if (!searchInput) return;
+  const rawQ = searchInput.value;
+  const q = normalizeSearchStr(rawQ);
+  if (clearBtn) clearBtn.classList.toggle('hidden', !rawQ);
+
+  if (!q) {
+    renderSheetModelos(_sheetOptions);
+    return;
+  }
+
+  const words = q.split(/\s+/).filter(Boolean);
+  const filtered = _sheetOptions.filter(o => {
+    return words.every(w => o.searchIndex.includes(w));
+  }).slice(0, 60);
+
+  renderSheetModelos(filtered);
+}
+
+document.getElementById('vrSheetOverlay')?.addEventListener('click', closeBottomSheet);
+
+const pdSearchInputEl = document.getElementById('vrSheetSearchInput');
+if (pdSearchInputEl) {
+  pdSearchInputEl.addEventListener('input', doSheetFilter);
+  pdSearchInputEl.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (_sheetCurrentResults && _sheetCurrentResults.length === 1 && _sheetOnSelect) {
+        _sheetOnSelect(_sheetCurrentResults[0]);
+        closeBottomSheet();
+      } else {
+        pdSearchInputEl.blur();
+      }
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      closeBottomSheet();
+    }
+  });
+}
+
+document.getElementById('vrSheetSearchClear')?.addEventListener('click', function() {
+  const searchInput = document.getElementById('vrSheetSearchInput');
+  if (searchInput) {
+    searchInput.value = '';
+    searchInput.focus();
+    doSheetFilter();
+  }
+});
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    const sheet = document.getElementById('vrBottomSheet');
+    if (sheet && sheet.classList.contains('open')) {
+      closeBottomSheet();
+    }
+  }
+});
+
+// Swipe-down to dismiss gesture
+(function initSheetGestures() {
+  const sheet = document.getElementById('vrBottomSheet');
+  if (!sheet) return;
+  let startY = 0;
+  let currentY = 0;
+  let isDragging = false;
+  const handle = sheet.querySelector('.vr-bottom-sheet-handle') || sheet.querySelector('.vr-bottom-sheet-header');
+
+  if (handle) {
+    handle.addEventListener('touchstart', function(e) {
+      if (!e.touches || e.touches.length === 0) return;
+      startY = e.touches[0].clientY;
+      isDragging = true;
+    }, { passive: true });
+
+    handle.addEventListener('touchmove', function(e) {
+      if (!isDragging || !e.touches || e.touches.length === 0) return;
+      currentY = e.touches[0].clientY;
+      const diff = currentY - startY;
+      if (diff > 0) {
+        sheet.style.transform = 'translateY(' + diff + 'px)';
+        sheet.style.transition = 'none';
+      }
+    }, { passive: true });
+
+    handle.addEventListener('touchend', function() {
+      if (!isDragging) return;
+      isDragging = false;
+      sheet.style.transition = '';
+      const diff = currentY - startY;
+      sheet.style.transform = '';
+      if (diff > 70) {
+        closeBottomSheet();
+      }
+      startY = 0;
+      currentY = 0;
+    }, { passive: true });
+  }
+})();
+
+function updateColorChips(container, dataArray, nombre, genero, onColorClick) {
+  container.innerHTML = '';
+  getColorsForModelo(dataArray, nombre, genero).forEach(c => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'vr-color-chip px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg hover:border-indigo-500 font-bold bg-white dark:bg-slate-900 text-slate-700 transition active:scale-95';
+    btn.dataset.color = c;
+    btn.textContent = c;
+    btn.addEventListener('click', function() {
+      container.querySelectorAll('.vr-color-chip').forEach(x => {
+        x.classList.remove('active');
+        x.className = 'vr-color-chip px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg hover:border-indigo-500 font-bold bg-white dark:bg-slate-900 text-slate-700 transition active:scale-95';
+      });
+      this.classList.add('active');
+      this.className = 'vr-color-chip active px-3 py-1.5 text-xs border border-indigo-600 rounded-lg font-bold bg-indigo-600 text-white transition active:scale-95';
+      if (onColorClick) onColorClick(c);
+    });
+    container.appendChild(btn);
+  });
+  container.style.display = '';
+  const firstColor = container.querySelector('.vr-color-chip');
+  if (firstColor) firstColor.click();
+}
+
+function updateTalleChips(container, dataArray, nombre, genero, color, onTalleClick) {
+  container.innerHTML = '';
+  getTallesForModeloColor(dataArray, nombre, genero, color).forEach(t => {
+    const used = getCommittedQtyByModeloPk().get(String(t.pk)) || 0;
+    const eff = t.stock_disponible - used;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'vr-talle-chip px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg hover:border-indigo-500 font-bold bg-white dark:bg-slate-900 text-slate-700 transition active:scale-95' + (eff <= 0 ? ' opacity-40 cursor-not-allowed disabled' : '');
+    btn.dataset.pk = t.pk;
+    btn.dataset.precio = t.precio_lista;
+    btn.dataset.talle = t.talle;
+    btn.disabled = eff <= 0;
+    btn.innerHTML = t.talle + ' <span class="text-[10px] font-normal">(' + eff + ')</span>';
+    btn.addEventListener('click', function() {
+      container.querySelectorAll('.vr-talle-chip').forEach(c => {
+        c.classList.remove('active');
+        if (c.disabled) {
+          c.className = 'vr-talle-chip px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg hover:border-indigo-500 font-bold bg-white dark:bg-slate-900 text-slate-700 transition active:scale-95 opacity-40 cursor-not-allowed disabled';
+        } else {
+          c.className = 'vr-talle-chip px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg hover:border-indigo-500 font-bold bg-white dark:bg-slate-900 text-slate-700 transition active:scale-95';
+        }
+      });
+      this.classList.add('active');
+      this.className = 'vr-talle-chip active px-3 py-1.5 text-xs border border-indigo-600 rounded-lg font-bold bg-indigo-600 text-white transition active:scale-95';
+      if (onTalleClick) onTalleClick(t.pk, t.precio_lista, t.talle);
+    });
+    container.appendChild(btn);
+  });
+  container.style.display = '';
+  const firstAvail = container.querySelector('.vr-talle-chip:not(.disabled)');
+  if (firstAvail) firstAvail.click();
+}
+
+function setupStepper(row) {
+  const stepper = row.querySelector('.vr-stepper');
+  if (!stepper) return;
+  const decBtn = stepper.querySelector('.stepper-dec');
+  const incBtn = stepper.querySelector('.stepper-inc');
+  const valueEl = stepper.querySelector('.stepper-value');
+  const hiddenInput = row.querySelector('.item-cantidad');
+  if (!decBtn || !incBtn || !valueEl || !hiddenInput) return;
+
+  function getVal() { return parseInt(hiddenInput.value || '1', 10); }
+
+  function setVal(v) {
+    const val = Math.max(1, v);
+    hiddenInput.value = val;
+    valueEl.textContent = val;
+    recalcTotal();
+  }
+
+  decBtn.addEventListener('click', function(e) {
+    e.preventDefault();
+    setVal(getVal() - 1);
+  });
+  incBtn.addEventListener('click', function(e) {
+    e.preventDefault();
+    setVal(getVal() + 1);
+  });
+}
+
+function removeEmptyStateIfNeeded() {
+  const es = document.getElementById('itemsEmptyState');
+  if (es) es.remove();
+}
+
+function addStockItem() {
+  removeEmptyStateIfNeeded();
+  const idx = itemIndex++;
+  const defMetodo = getDefaultMetodo();
+  const metodoOpts = metodosPago.map((m) =>
+    `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
+  ).join('');
+
+  const row = document.createElement('div');
+  row.className = 'pd-item-row type-stock';
+  row.innerHTML = `
+    <div class="pd-card-header">
+      <i class="fas fa-box"></i> Stock (Nuevo)
+      <button type="button" class="btn-remove-item" onclick="this.closest('.pd-item-row').remove(); recalcTotal();" title="Quitar"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="pd-card-body space-y-3">
+      <input type="hidden" name="items[${idx}][modelo_pk]" class="item-modelo-pk-input" form="pedidoEditForm" required>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Buscar Modelo</label>
+        <div class="relative">
+          <input type="text" class="pd-input w-full vr-modelo-ac" placeholder="Escribí para buscar modelo…" autocomplete="off" required>
+        </div>
+      </div>
+      <div class="vr-cascade-row space-y-3" style="display:none">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Color</label>
+          <div class="vr-color-chips flex flex-wrap gap-1.5"></div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Talle</label>
+          <div class="vr-talle-chips flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Precio Cobrado</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-sm">$</span>
+            <input type="text" inputmode="decimal" name="items[${idx}][precio]" value="" placeholder="0" class="pd-input w-full pl-7 text-right font-bold item-precio" data-pf form="pedidoEditForm" required>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Cantidad</label>
+          <div class="flex items-center gap-1 mt-1 vr-stepper">
+            <button type="button" class="stepper-dec w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100">−</button>
+            <span class="stepper-value w-10 text-center font-bold">1</span>
+            <button type="button" class="stepper-inc w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100">+</button>
+            <input type="hidden" name="items[${idx}][cantidad]" value="1" class="item-cantidad" form="pedidoEditForm">
+          </div>
+        </div>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Método de Pago</label>
+          <select name="items[${idx}][metodo_pago]" class="pd-select w-full item-metodo" form="pedidoEditForm" required>${metodoOpts}</select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Moneda</label>
+          <select name="items[${idx}][moneda]" class="pd-select w-full item-moneda" form="pedidoEditForm" required>
+            <option value="ARS" selected>ARS</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('itemsContainer').appendChild(row);
+  setupStepper(row);
+  if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.init(row);
+
+  const priceInput = row.querySelector('.item-precio');
+  priceInput.addEventListener('input', recalcTotal);
+
+  const acInput = row.querySelector('.vr-modelo-ac');
+  const cascadeRow = row.querySelector('.vr-cascade-row');
+  const colorContainer = row.querySelector('.vr-color-chips');
+  const talleContainer = row.querySelector('.vr-talle-chips');
+  const pkInput = row.querySelector('.item-modelo-pk-input');
+
+  function onModeloSelected(nombre, genero) {
+    acInput.value = nombre;
+    cascadeRow.style.display = 'block';
+    colorContainer.innerHTML = '';
+    talleContainer.innerHTML = '';
+    pkInput.value = '';
+
+    updateColorChips(colorContainer, modelosConStock, nombre, genero, function(color) {
+      updateTalleChips(talleContainer, modelosConStock, nombre, genero, color, function(pk, precioLista, talle) {
+        pkInput.value = pk;
+        if (typeof PrecioFormatter !== 'undefined') {
+          PrecioFormatter.set(priceInput, precioLista);
+        } else {
+          priceInput.value = precioLista;
+        }
+        recalcTotal();
+      });
+    });
+  }
+
+  row.__onModeloSelected = onModeloSelected;
+
+  createModeloAutocomplete(acInput, modelosConStock, function(mSelected) {
+    onModeloSelected(mSelected.nombre, mSelected.genero);
+  });
+
+  return row;
+}
+
+function addProducirItem() {
+  removeEmptyStateIfNeeded();
+  const idx = producirIndex++;
+  const defMetodo = getDefaultMetodo();
+  const metodoOpts = metodosPago.map((m) =>
+    `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
+  ).join('');
+
+  const row = document.createElement('div');
+  row.className = 'pd-item-row type-producir';
+  row.innerHTML = `
+    <div class="pd-card-header">
+      <i class="fas fa-industry"></i> A Producir (Nuevo)
+      <button type="button" class="btn-remove-item" onclick="this.closest('.pd-item-row').remove(); recalcTotal();" title="Quitar"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="pd-card-body space-y-3">
+      <input type="hidden" name="producir[${idx}][modelo_pk]" class="item-modelo-pk-input" form="pedidoEditForm">
+      <input type="hidden" name="producir[${idx}][ref_modelo_pk]" class="item-ref-modelo-pk-input" form="pedidoEditForm">
+      <input type="hidden" name="producir[${idx}][talle_override]" class="item-talle-override-input" form="pedidoEditForm">
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Buscar Modelo</label>
+        <div class="relative">
+          <input type="text" class="pd-input w-full vr-modelo-ac" placeholder="Escribí para buscar modelo…" autocomplete="off" required>
+        </div>
+      </div>
+      <div class="vr-cascade-row space-y-3" style="display:none">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Color</label>
+          <div class="vr-color-chips flex flex-wrap gap-1.5"></div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Talle</label>
+          <div class="vr-talle-chips flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Precio Cobrado</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-sm">$</span>
+            <input type="text" inputmode="decimal" name="producir[${idx}][precio]" value="" placeholder="0" class="pd-input w-full pl-7 text-right font-bold item-precio" data-pf form="pedidoEditForm" required>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Cantidad</label>
+          <div class="flex items-center gap-1 mt-1 vr-stepper">
+            <button type="button" class="stepper-dec w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100">−</button>
+            <span class="stepper-value w-10 text-center font-bold">1</span>
+            <button type="button" class="stepper-inc w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100">+</button>
+            <input type="hidden" name="producir[${idx}][cantidad]" value="1" class="item-cantidad" form="pedidoEditForm">
+          </div>
+        </div>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Método de Pago</label>
+          <select name="producir[${idx}][metodo_pago]" class="pd-select w-full item-metodo" form="pedidoEditForm" required>${metodoOpts}</select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Moneda</label>
+          <select name="producir[${idx}][moneda]" class="pd-select w-full item-moneda" form="pedidoEditForm" required>
+            <option value="ARS" selected>ARS</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Notas de producción (opcional)</label>
+        <input type="text" name="producir[${idx}][notas]" placeholder="Ej: Bordado personalizado..." class="pd-input w-full" form="pedidoEditForm">
+      </div>
+    </div>
+  `;
+
+  document.getElementById('itemsContainer').appendChild(row);
+  setupStepper(row);
+  if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.init(row);
+
+  const priceInput = row.querySelector('.item-precio');
+  priceInput.addEventListener('input', recalcTotal);
+
+  const acInput = row.querySelector('.vr-modelo-ac');
+  const cascadeRow = row.querySelector('.vr-cascade-row');
+  const colorContainer = row.querySelector('.vr-color-chips');
+  const talleContainer = row.querySelector('.vr-talle-chips');
+  const pkInput = row.querySelector('.item-modelo-pk-input');
+  const refPkInput = row.querySelector('.item-ref-modelo-pk-input');
+  const overrideInput = row.querySelector('.item-talle-override-input');
+
+  function onProducirModeloSelected(nombre, genero) {
+    acInput.value = nombre;
+    cascadeRow.style.display = 'block';
+    colorContainer.innerHTML = '';
+    talleContainer.innerHTML = '';
+    pkInput.value = '';
+    refPkInput.value = '';
+    overrideInput.value = '';
+
+    const colors = getColorsForModelo(todosModelos, nombre, genero);
+    colors.forEach(col => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'vr-color-chip px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg hover:border-indigo-500 font-bold bg-white dark:bg-slate-900 text-slate-700 transition active:scale-95';
+      btn.textContent = col;
+      btn.addEventListener('click', function() {
+        colorContainer.querySelectorAll('.vr-color-chip').forEach(b => { b.classList.remove('active'); b.className = 'vr-color-chip px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg hover:border-indigo-500 font-bold bg-white dark:bg-slate-900 text-slate-700 transition active:scale-95'; });
+        this.classList.add('active');
+        this.className = 'vr-color-chip active px-3 py-1.5 text-xs border border-indigo-600 rounded-lg font-bold bg-indigo-600 text-white transition active:scale-95';
+
+        talleContainer.innerHTML = '';
+        const talles = getTallesForModeloColor(todosModelos, nombre, genero, col);
+        
+        let talleList = [...talles];
+        const standardTalles = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+        const existingTalles = talles.map(t => t.talle);
+        standardTalles.forEach(st => {
+          if (!existingTalles.includes(st)) {
+            talleList.push({
+              pk: '',
+              talle: st,
+              color: col,
+              nombre: nombre,
+              genero: genero,
+              precio_lista: talles.length > 0 ? talles[0].precio_lista : 0,
+              is_override: true
+            });
+          }
+        });
+
+        talleList.forEach(t => {
+          const tBtn = document.createElement('button');
+          tBtn.type = 'button';
+          tBtn.className = 'vr-talle-chip px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg hover:border-indigo-500 font-bold bg-white dark:bg-slate-900 text-slate-700 transition active:scale-95';
+          tBtn.innerHTML = t.talle;
+          tBtn.addEventListener('click', function() {
+            talleContainer.querySelectorAll('.vr-talle-chip').forEach(b => { b.classList.remove('active'); b.className = 'vr-talle-chip px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg hover:border-indigo-500 font-bold bg-white dark:bg-slate-900 text-slate-700 transition active:scale-95'; });
+            this.classList.add('active');
+            this.className = 'vr-talle-chip active px-3 py-1.5 text-xs border border-indigo-600 rounded-lg font-bold bg-indigo-600 text-white transition active:scale-95';
+
+            if (t.is_override) {
+              pkInput.value = '';
+              const ref = talles.find(x => !x.is_override);
+              refPkInput.value = ref ? ref.pk : '';
+              overrideInput.value = t.talle;
+            } else {
+              pkInput.value = t.pk;
+              refPkInput.value = '';
+              overrideInput.value = '';
+            }
+
+            if (typeof PrecioFormatter !== 'undefined') {
+              PrecioFormatter.set(priceInput, t.precio_lista);
+            } else {
+              priceInput.value = t.precio_lista;
+            }
+            recalcTotal();
+          });
+          talleContainer.appendChild(tBtn);
+        });
+
+        const firstTalle = talleContainer.querySelector('.vr-talle-chip');
+        if (firstTalle) firstTalle.click();
+      });
+      colorContainer.appendChild(btn);
+    });
+
+    const firstColor = colorContainer.querySelector('.vr-color-chip');
+    if (firstColor) firstColor.click();
+  }
+
+  row.__onModeloSelected = onProducirModeloSelected;
+
+  createModeloAutocomplete(acInput, todosModelos, function(mSelected) {
+    onProducirModeloSelected(mSelected.nombre, mSelected.genero);
+  });
+
+  return row;
+}
+
+function handleAddStockBtn() {
+  const row = addStockItem();
+  if (isMobile() && row) {
+    openBottomSheetModelos(modelosConStock, function(m) {
+      if (row.__onModeloSelected) row.__onModeloSelected(m.nombre, m.genero);
+    });
+  }
+}
+
+function handleAddProducirBtn() {
+  const row = addProducirItem();
+  if (isMobile() && row) {
+    openBottomSheetModelos(todosModelos, function(m) {
+      if (row.__onModeloSelected) row.__onModeloSelected(m.nombre, m.genero);
+    });
+  }
+}
+
+function handleAddCustomBtn() {
+  const row = addCustomItem();
+  if (isMobile() && row) {
+    const descInput = row.querySelector('input[name$="[descripcion]"]');
+    if (descInput) setTimeout(function() { descInput.focus(); }, 60);
+  }
+}
+
+function handleAddArregloBtn() {
+  const row = addArregloItem();
+  if (isMobile() && row) {
+    const descInput = row.querySelector('input[name$="[descripcion]"]');
+    if (descInput) setTimeout(function() { descInput.focus(); }, 60);
+  }
+}
+
+function addCustomItem() {
+  removeEmptyStateIfNeeded();
+  const idx = customIndex++;
+  const defMetodo = getDefaultMetodo();
+  const metodoOpts = metodosPago.map((m) =>
+    `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
+  ).join('');
+
+  const row = document.createElement('div');
+  row.className = 'pd-item-row type-custom';
+  row.innerHTML = `
+    <div class="pd-card-header">
+      <i class="fas fa-edit"></i> Pedido libre (Nuevo)
+      <button type="button" class="btn-remove-item" onclick="this.closest('.pd-item-row').remove(); recalcTotal();" title="Quitar"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="pd-card-body space-y-3">
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Descripción del Item</label>
+        <input type="text" name="custom[${idx}][descripcion]" placeholder="Nombre / descripción del artículo…" required class="pd-input w-full" form="pedidoEditForm">
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Precio Cobrado</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-sm">$</span>
+            <input type="text" inputmode="decimal" name="custom[${idx}][precio]" value="" placeholder="0" class="pd-input w-full pl-7 text-right font-bold item-precio" data-pf form="pedidoEditForm" required>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Cantidad</label>
+          <div class="flex items-center gap-1 mt-1 vr-stepper">
+            <button type="button" class="stepper-dec w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100">−</button>
+            <span class="stepper-value w-10 text-center font-bold">1</span>
+            <button type="button" class="stepper-inc w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100">+</button>
+            <input type="hidden" name="custom[${idx}][cantidad]" value="1" class="item-cantidad" form="pedidoEditForm">
+          </div>
+        </div>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Método de Pago</label>
+          <select name="custom[${idx}][metodo_pago]" class="pd-select w-full item-metodo" form="pedidoEditForm" required>${metodoOpts}</select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Moneda</label>
+          <select name="custom[${idx}][moneda]" class="pd-select w-full item-moneda" form="pedidoEditForm" required>
+            <option value="ARS" selected>ARS</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Notas de producción (opcional)</label>
+        <input type="text" name="custom[${idx}][notas]" placeholder="Notas de producción (opcional)…" class="pd-input w-full" form="pedidoEditForm">
+      </div>
+    </div>
+  `;
+
+  document.getElementById('itemsContainer').appendChild(row);
+  setupStepper(row);
+  if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.init(row);
+
+  const priceInput = row.querySelector('.item-precio');
+  priceInput.addEventListener('input', recalcTotal);
+}
+
+function addArregloItem() {
+  removeEmptyStateIfNeeded();
+  const idx = arregloIndex++;
+  const defMetodo = getDefaultMetodo();
+  const metodoOpts = metodosPago.map((m) =>
+    `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
+  ).join('');
+
+  const tallerOpts = [{% for tc in talleres_confeccion %}{pk: {{ tc.pk }}, nombre: "{{ tc.nombre|replace("'", "\\'") }}"},{% endfor %}].map(t => `<option value="${t.pk}">${t.nombre}</option>`).join('');
+
+  const row = document.createElement('div');
+  row.className = 'pd-item-row type-arreglo';
+  row.innerHTML = `
+    <div class="pd-card-header">
+      <i class="fas fa-tools"></i> Arreglo (Nuevo)
+      <button type="button" class="btn-remove-item" onclick="this.closest('.pd-item-row').remove(); recalcTotal();" title="Quitar"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="pd-card-body space-y-3">
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Descripción del Arreglo</label>
+        <input type="text" name="arreglo[${idx}][descripcion]" placeholder="Ej: Cambiar cierre…" required class="pd-input w-full" form="pedidoEditForm">
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Precio Cobrado</label>
+          <div class="relative">
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-sm">$</span>
+            <input type="text" inputmode="decimal" name="arreglo[${idx}][precio]" value="" placeholder="0" class="pd-input w-full pl-7 text-right font-bold item-precio" data-pf form="pedidoEditForm" required>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Cantidad</label>
+          <div class="flex items-center gap-1 mt-1 vr-stepper">
+            <button type="button" class="stepper-dec w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100">−</button>
+            <span class="stepper-value w-10 text-center font-bold">1</span>
+            <button type="button" class="stepper-inc w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-700 flex items-center justify-center font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100">+</button>
+            <input type="hidden" name="arreglo[${idx}][cantidad]" value="1" class="item-cantidad" form="pedidoEditForm">
+          </div>
+        </div>
+      </div>
+      
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Método de Pago</label>
+          <select name="arreglo[${idx}][metodo_pago]" class="pd-select w-full item-metodo" form="pedidoEditForm" required>${metodoOpts}</select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Moneda</label>
+          <select name="arreglo[${idx}][moneda]" class="pd-select w-full item-moneda" form="pedidoEditForm" required>
+            <option value="ARS" selected>ARS</option>
+            <option value="USD">USD</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Taller Confección</label>
+          <select name="arreglo[${idx}][taller_confeccion_id]" class="pd-select w-full" form="pedidoEditForm">
+            <option value="">— Sin taller —</option>
+            ${tallerOpts}
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Notas de producción (opcional)</label>
+          <input type="text" name="arreglo[${idx}][notas]" placeholder="Notas (opcional)…" class="pd-input w-full" form="pedidoEditForm">
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('itemsContainer').appendChild(row);
+  setupStepper(row);
+  if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.init(row);
+
+  const priceInput = row.querySelector('.item-precio');
+  priceInput.addEventListener('input', recalcTotal);
+}
+function openArregloModal(d,u){document.getElementById('arreglo-form').action='/ui/detalles/0/arreglo'.replace('/0/','/'+d+'/');document.getElementById('arreglo-modal').classList.remove('hidden');}
+function closeArregloModal(){document.getElementById('arreglo-modal').classList.add('hidden');}
+function openEnviarCorteModal(d,u){document.getElementById('enviar-corte-form').action='/ui/detalles/0/enviar-a-corte'.replace('/0/','/'+d+'/');document.getElementById('enviar-corte-modal').classList.remove('hidden');}
+function closeEnviarCorteModal(){document.getElementById('enviar-corte-modal').classList.add('hidden');}
+function openReasignarTallerModal(d,u){document.getElementById('reasignar-taller-form').action='/ui/detalles/0/reasignar-taller-arreglo'.replace('/0/','/'+d+'/');document.getElementById('reasignar-taller-modal').classList.remove('hidden');}
+function closeReasignarTallerModal(){document.getElementById('reasignar-taller-modal').classList.add('hidden');}
+function openConvertirArregloModal(p){document.getElementById('convertir-arreglo-form').action='/ui/pedidos/0/convertir-a-arreglo'.replace('/0/','/'+p+'/');document.getElementById('convertir-arreglo-modal').classList.remove('hidden');}
+function closeConvertirArregloModal(){document.getElementById('convertir-arreglo-modal').classList.add('hidden');}
+function openCorreoEtiquetaModal(){document.getElementById('correo-etiqueta-modal').classList.remove('hidden');if(typeof loadCorreoEtiquetaForm==='function')loadCorreoEtiquetaForm();}
+function closeCorreoEtiquetaModal(){document.getElementById('correo-etiqueta-modal').classList.add('hidden');}
+
+/* ── Metodo de pago chips ── */
+function initMetodoChips() {
+  var colorPalette = ['#059669','#2563eb','#d97706','#dc2626','#7c3aed','#0891b2','#be185d','#65a30d'];
+  function getColor(name) {
+    var hash = 0;
+    for (var i = 0; i < name.length; i++) { hash = ((hash << 5) - hash) + name.charCodeAt(i); hash |= 0; }
+    return colorPalette[Math.abs(hash) % colorPalette.length];
+  }
+  // Find each item edit section that has a metodo_pago select
+  document.querySelectorAll('select[name$="_metodo_pago"]').forEach(function(select) {
+    if (select.closest('.pd-metodo-chips')) return; // already initialized
+    var container = document.createElement('div');
+    container.className = 'pd-metodo-chips';
+    select.parentNode.insertBefore(container, select);
+    var options = select.querySelectorAll('option');
+    options.forEach(function(opt) {
+      if (!opt.value) return; // skip "-- Metodo --" placeholder
+      var chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'pd-metodo-chip';
+      chip.dataset.value = opt.value;
+      chip.textContent = opt.text;
+      var color = getColor(opt.text);
+      chip.style.setProperty('--chip-color', color);
+      chip.style.borderColor = color;
+      chip.style.color = color;
+      if (opt.selected) {
+        chip.classList.add('active');
+        chip.style.background = '#4f46e5';
+        chip.style.borderColor = '#4f46e5';
+        chip.style.color = '#fff';
+      }
+      chip.addEventListener('click', function() {
+        container.querySelectorAll('.pd-metodo-chip').forEach(function(c) {
+          c.classList.remove('active');
+          var cColor = c.style.getPropertyValue('--chip-color') || getColor(c.textContent);
+          c.style.borderColor = cColor;
+          c.style.color = cColor;
+          c.style.background = '';
+        });
+        this.classList.add('active');
+        this.style.background = '#4f46e5';
+        this.style.borderColor = '#4f46e5';
+        this.style.color = '#fff';
+        select.value = this.dataset.value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      container.appendChild(chip);
+    });
+  });
+}
+
+/* ── Move bottom bar to body (fix position:fixed inside contain:paint) ── */
+function moveBottomBarToBody() {
+  var bar = document.getElementById('pdBottomBar');
+  if (bar && bar.parentNode && bar.parentNode !== document.body) {
+    document.body.appendChild(bar);
+  }
+}
+
+/* ── Autoguardado ── */
+function initAutoguardado() {
+  var form = document.getElementById('pedidoEditForm');
+  if (!form) return;
+
+  var elements = Array.prototype.filter.call(
+    document.querySelectorAll('input, select, textarea'),
+    function(el) { return el.form === form || el.closest('#pedidoEditForm'); }
+  );
+
+  elements.forEach(function(el) {
+    if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio') {
+      el.addEventListener('change', function() {
+        form.submit();
+      });
+    } else {
+      el.addEventListener('blur', function() {
+        if (el.dataset.oldValue !== el.value) {
+          form.submit();
+        }
+      });
+      el.dataset.oldValue = el.value;
+      
+      if (el.tagName === 'INPUT' && (el.type === 'text' || el.type === 'number' || el.type === 'tel')) {
+        el.addEventListener('keydown', function(e) {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            if (el.dataset.oldValue !== el.value) {
+              form.submit();
+            }
+          }
+        });
+      }
+    }
+  });
+}
+
+/* ── Init on DOM ready ── */
+(function() {
+  function checkHash() {
+    if (window.location.hash === '#pedido-cambio') {
+      expandPedidoCambio();
+    }
+  }
+  if (document.readyState === 'loading') {
+    kouxReady(function() {
+      initMetodoChips();
+      moveBottomBarToBody();
+      initMayoristaAutofill();
+      initAutoguardado();
+      checkHash();
+    });
+  } else {
+    initMetodoChips();
+    moveBottomBarToBody();
+    initMayoristaAutofill();
+    initAutoguardado();
+    checkHash();
+  }
+})();
+
+/* ── Eliminar ítem inline con AJAX + animación (como venta_rapida) ── */
+function eliminarItem(btn, detallePk) {
+  if (!confirm('¿Quitar este ítem del pedido?')) return;
+
+  var row = btn.closest('.pd-item-row');
+  if (!row) return;
+
+  row.classList.add('removing');
+
+  fetch('/ui/detalles/' + detallePk + '/eliminar', {
+    method: 'POST',
+    headers: {
+      'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || '',
+      'X-Requested-With': 'XMLHttpRequest'
+    }
+  })
+  .then(function(r) { return r.json(); })
+  .then(function(data) {
+    if (data.ok) {
+      setTimeout(function() {
+        row.remove();
+        actualizarTotalPedido();
+      }, 450);
+    } else {
+      row.classList.remove('removing');
+      alert('Error al eliminar: ' + (data.msg || 'Error desconocido'));
+    }
+  })
+  .catch(function(err) {
+    row.classList.remove('removing');
+    alert('Error de conexión: ' + err.message);
+  });
+}
+
+/* ── Recargar página para actualizar total después de eliminar ── */
+function actualizarTotalPedido() {
+  location.reload();
+}
+
+/* ── Delete modal ── */
+function openDeleteModal() {
+  var modal = document.getElementById('delete-modal');
+  if (!modal) return;
+  // Move to body if not already there (avoids contain:layout issues)
+  if (modal.parentNode !== document.body) {
+    document.body.appendChild(modal);
+  }
+  modal.style.display = 'block';
+  var input = document.getElementById('delete-confirm-input');
+  if (input) {
+    input.value = '';
+    input.classList.remove('error-shake');
+    input.focus();
+    // Attach event listeners once
+    if (!input._deleteInit) {
+      input._deleteInit = true;
+      input.addEventListener('input', validateDeleteInput);
+      input.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          var btn = document.getElementById('delete-confirm-btn');
+          if (btn && !btn.disabled) {
+            document.getElementById('delete-form').submit();
+          }
+        }
+      });
+    }
+  }
+  var btn = document.getElementById('delete-confirm-btn');
+  if (btn) btn.disabled = true;
+}
+function closeDeleteModal() {
+  var modal = document.getElementById('delete-modal');
+  if (modal) modal.style.display = 'none';
+}
+function validateDeleteInput() {
+  var input = document.getElementById('delete-confirm-input');
+  var btn = document.getElementById('delete-confirm-btn');
+  if (!input || !btn) return;
+  var expected = input.getAttribute('data-pedido-pk') || '';
+  var match = input.value.trim() === expected;
+  btn.disabled = !match;
+  if (match) {
+    input.classList.remove('error-shake');
+  }
+}
+</script>
+<div id="delete-modal" style="display:none;">
+  <div class="delete-modal-overlay" onclick="closeDeleteModal()"></div>
+  <div class="delete-modal-box" role="dialog" aria-modal="true">
+    <div class="delete-modal-icon-wrap"><i class="fas fa-trash"></i></div>
+    <h3 class="delete-modal-title">Eliminar Pedido</h3>
+    <p class="delete-modal-desc">
+      Esta acci&oacute;n no se puede deshacer.<br>
+      Para confirmar, ingres&aacute; el n&uacute;mero de pedido
+      <strong>#{{ pedido.pk }}</strong>:
+    </p>
+    <input type="text" id="delete-confirm-input"
+           class="delete-modal-input"
+           placeholder="Ej: {{ pedido.pk }}"
+           data-pedido-pk="{{ pedido.pk }}"
+           autocomplete="off"
+           inputmode="numeric"
+           pattern="[0-9]*">
+    <div class="delete-modal-buttons">
+      <button type="button" onclick="closeDeleteModal()" class="delete-btn-cancel">Cancelar</button>
+      <form method="post" action="/ui/pedidos/{{ pedido.pk }}/eliminar" id="delete-form">
+        
+        <button type="submit" id="delete-confirm-btn" class="delete-btn-confirm" disabled>
+          <i class="fas fa-trash"></i> Eliminar
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+<div id="arreglo-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50"><div class="pd-modal-content max-w-lg"><div class="pd-modal-header"><h3><i class="fas fa-tools text-amber-500 mr-2"></i>Enviar a Arreglo</h3><button onclick="closeArregloModal()" class="pd-modal-close"><i class="fas fa-times"></i></button></div><form id="arreglo-form" method="post" action=""><div class="pd-modal-body space-y-4"><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Taller de confeccion</label><select name="taller_confeccion_id" required class="pd-select border-amber-500"><option value="">-- Seleccionar taller --</option>{% for tc in talleres_confeccion %}<option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_confeccion %} (${{ tc.precio_estandar_confeccion }}){% endif %}</option>{% endfor %}</select></div><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Notas de produccion (opcional)</label><textarea name="notas" rows="3" placeholder="Ej: Corregir costura..." class="pd-input resize-none"></textarea></div></div><div class="pd-modal-footer"><button type="button" onclick="closeArregloModal()" class="pd-btn bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:border-slate-600">Cancelar</button><button type="submit" class="pd-btn btn-action-amber"><i class="fas fa-tools"></i> Enviar a Arreglo</button></div></form></div></div>
+<div id="enviar-corte-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50"><div class="pd-modal-content max-w-lg"><div class="pd-modal-header"><h3><i class="fas fa-cut text-purple-500 mr-2"></i>Enviar a Corte</h3><button onclick="closeEnviarCorteModal()" class="pd-modal-close"><i class="fas fa-times"></i></button></div><form id="enviar-corte-form" method="post" action=""><div class="pd-modal-body"><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Taller de corte</label><select name="taller_corte_id" required class="pd-select border-purple-500"><option value="">-- Seleccionar taller --</option>{% for tc in talleres_corte %}<option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_corte %} (${{ tc.precio_estandar_corte }}){% endif %}</option>{% endfor %}</select></div></div><div class="pd-modal-footer"><button type="button" onclick="closeEnviarCorteModal()" class="pd-btn bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:border-slate-600">Cancelar</button><button type="submit" class="pd-btn btn-action-purple"><i class="fas fa-cut"></i> Enviar a Corte</button></div></form></div></div>
+<div id="reasignar-taller-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50"><div class="pd-modal-content max-w-lg"><div class="pd-modal-header"><h3><i class="fas fa-exchange-alt text-rose-500 mr-2"></i>Reasignar Taller</h3><button onclick="closeReasignarTallerModal()" class="pd-modal-close"><i class="fas fa-times"></i></button></div><form id="reasignar-taller-form" method="post" action=""><div class="pd-modal-body"><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Nuevo taller de confeccion</label><select name="taller_confeccion_id" required class="pd-select border-rose-500"><option value="">-- Seleccionar taller --</option>{% for tc in talleres_confeccion %}<option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_confeccion %} (${{ tc.precio_estandar_confeccion }}){% endif %}</option>{% endfor %}</select></div></div><div class="pd-modal-footer"><button type="button" onclick="closeReasignarTallerModal()" class="pd-btn bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:border-slate-600">Cancelar</button><button type="submit" class="pd-btn btn-action-rose"><i class="fas fa-exchange-alt"></i> Reasignar</button></div></form></div></div>
+<div id="convertir-arreglo-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50"><div class="pd-modal-content max-w-lg"><div class="pd-modal-header"><h3><i class="fas fa-exchange-alt text-amber-500 mr-2"></i>Convertir a Arreglo</h3><button onclick="closeConvertirArregloModal()" class="pd-modal-close"><i class="fas fa-times"></i></button></div><form id="convertir-arreglo-form" method="post" action=""><div class="pd-modal-body space-y-4"><div class="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg p-4 text-sm text-amber-800 dark:text-amber-300"><i class="fas fa-info-circle mr-1"></i> Esto va a convertir <strong>todos los items</strong> en arreglos.</div><div><label class="block text-xs font-semibold text-slate-600 mb-1.5">Taller de confeccion</label><select name="taller_confeccion_id" required class="pd-select border-amber-500"><option value="">-- Seleccionar taller --</option>{% for tc in talleres_confeccion %}<option value="{{ tc.pk }}">{{ tc.nombre }}{% if tc.precio_estandar_confeccion %} (${{ tc.precio_estandar_confeccion }}){% endif %}</option>{% endfor %}</select></div></div><div class="pd-modal-footer"><button type="button" onclick="closeConvertirArregloModal()" class="pd-btn bg-slate-100 text-slate-600 border border-slate-300 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200 dark:border-slate-600">Cancelar</button><button type="submit" class="pd-btn btn-action-amber"><i class="fas fa-exchange-alt"></i> Convertir</button></div></form></div></div>
+<div id="correo-etiqueta-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50"><div class="pd-modal-content" style="max-height:90vh;overflow-y:auto;"><div class="pd-modal-header"><h3><i class="fas fa-tag text-emerald-500 mr-2"></i>Generar etiqueta Correo Argentino</h3><button onclick="closeCorreoEtiquetaModal()" class="pd-modal-close"><i class="fas fa-times"></i></button></div><div class="pd-modal-body"><div id="correo-etiqueta-form-container"><p class="text-sm text-slate-500 dark:text-slate-400 text-center py-4">Cargando formulario...</p></div><div id="correo-etiqueta-result" class="hidden"></div></div></div></div>
+
+<!-- ═══════ BOTTOM SHEET (mobile model search) ═══════ -->
+<div class="vr-bottom-sheet-overlay" id="vrSheetOverlay"></div>
+<div class="vr-bottom-sheet" id="vrBottomSheet">
+  <div class="vr-bottom-sheet-handle"></div>
+  <div class="vr-bottom-sheet-header flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <i class="fas fa-search text-indigo-500"></i>
+      <span class="font-bold text-slate-800 dark:text-slate-100 text-sm">Buscar modelo</span>
+    </div>
+    <button type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 active:scale-90 transition-all touch-target-sm" onclick="closeBottomSheet()" aria-label="Cerrar">
+      <i class="fas fa-times"></i>
+    </button>
+  </div>
+  <div class="vr-bottom-sheet-search">
+    <div class="relative flex items-center">
+      <input type="text" id="vrSheetSearchInput" placeholder="Nombre, color o talle…" autocomplete="off" class="w-full pr-8">
+      <button type="button" id="vrSheetSearchClear" class="absolute right-2.5 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 hidden p-1 touch-target-sm" aria-label="Limpiar búsqueda">
+        <i class="fas fa-times-circle text-sm"></i>
+      </button>
+    </div>
+  </div>
+  <div class="vr-bottom-sheet-body" id="vrSheetBody">
+    <div id="vrSheetList"></div>
+    <div class="text-sm text-slate-400 dark:text-slate-500 text-center py-8 hidden" id="vrSheetEmpty">
+      <i class="fas fa-search text-slate-300 dark:text-slate-600 text-2xl mb-2 block"></i>
+      No se encontraron modelos disponibles
+    </div>
+  </div>
+</div>
+{% endblock %}

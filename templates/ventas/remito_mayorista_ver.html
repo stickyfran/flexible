@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Remito Mayorista #{{ r.id }} — {{ app_name }}</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; color: #0f172a; margin: 24px; font-size: 13px; }
+        .hdr { display: flex; justify-content: space-between; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 14px; }
+        .title { font-size: 18px; font-weight: 800; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td { border-bottom: 1px solid #cbd5e1; padding: 6px; text-align: left; }
+        th { background: #f8fafc; font-size: 11px; text-transform: uppercase; }
+        .right { text-align: right; font-family: monospace; }
+        @media print { .no-print { display: none; } body { margin: 0; } }
+    </style>
+</head>
+<body>
+    <div class="no-print" style="margin-bottom: 16px;">
+        <button onclick="window.print()" style="padding:6px 12px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;">Imprimir Remito</button>
+        <a href="/api/ventas/remito-mayorista-typst?id={{ r.id }}&format=pdf" target="_blank" style="margin-left:8px;color:#4f46e5;font-weight:600;">Descargar PDF</a>
+        <a href="/ui/ventas/mayoristas" style="margin-left:8px;color:#475569;">Volver</a>
+    </div>
+    <div class="hdr">
+        <div>
+            <div class="title">{{ app_name }} — Remito Mayorista #{{ r.id }}</div>
+            <div><strong>Cliente:</strong> {{ r.cliente }}</div>
+        </div>
+        <div class="right">
+            <div>Fecha: {{ r.fecha }}</div>
+            {% if r.anulado %}<div style="color:#dc2626;font-weight:800;">ANULADO</div>{% endif %}
+        </div>
+    </div>
+    {% if r.notas %}<p><strong>Notas:</strong> {{ r.notas }}</p>{% endif %}
+    <table>
+        <thead><tr><th>ID Unidad</th><th>Modelo</th><th>Talle</th><th>Color</th><th class="right">Precio</th></tr></thead>
+        <tbody>
+            {% for it in items %}
+            <tr>
+                <td style="font-family:monospace;">#{{ it.unidad_id }}</td>
+                <td>{{ it.modelo }}</td>
+                <td>{{ it.talle }}</td>
+                <td>{{ it.color }}</td>
+                <td class="right">${{ it.precio|pesos }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" style="text-align:center;color:#64748b;">Sin ítems registrados.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

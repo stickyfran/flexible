@@ -1,0 +1,196 @@
+<div id="pedido-card-{{ card_prefix }}{{ p.pk }}"
+     class="pl-3 pr-3 py-2.5 flex flex-col gap-1 transition-all duration-200 border-b border-slate-100 dark:border-slate-800 border-l-[4px] cursor-pointer select-none {% if not p.is_procesando %}bg-white dark:bg-slate-900{% endif %}"
+     onclick="toggleMobileCardDrawer('card-drawer-{{ card_prefix }}{{ p.pk }}')"
+     style="border-left-color: {{ p.progreso_info.fase_color|default('#cbd5e1') }}; {% if p.is_procesando %}background-color: {% if p.progreso_info.fase_label == 'Listo para Entregar' %}rgba(16, 185, 129, 0.08){% elif p.progreso_info.fase == 'ENVIO' %}rgba(14, 165, 233, 0.08){% elif p.progreso_info.fase == 'CAMBIO' or p.progreso_info.fase == 'DEVOLUCION' %}rgba(168, 85, 247, 0.08){% elif p.items and p.items[0].tipo_item == 'ARREGLO' %}rgba(244, 63, 94, 0.08){% else %}rgba(245, 158, 11, 0.08){% endif %};{% endif %}">
+    
+    <!-- 2 Líneas Principales -->
+    <div class="flex items-center justify-between gap-2.5">
+        
+        <!-- Área Izquierda: Número de pedido (Link a Ver Pedido) y Modelo -->
+        <div class="flex-1 min-w-0 flex flex-col gap-1 text-left select-none">
+            
+            <!-- Línea 1 Izquierda: #pedido - fecha Hora (+ Estado si is_procesando) -->
+            <div class="flex items-center gap-1.5 min-w-0 text-xs font-mono">
+                <a href="/ui/pedidos/{{ p.pk }}"
+                   onclick="event.stopPropagation()"
+                   class="font-black text-indigo-600 dark:text-indigo-400 hover:underline shrink-0 py-0.5"
+                   title="Ver pedido #{{ p.pk }}">#{{ p.pk }}</a>
+                <span class="text-slate-400 dark:text-slate-500 text-[11px] shrink-0 font-medium">- {{ p.fecha_corta }}</span>
+                {% if p.is_procesando %}
+                <span class="inline-flex items-center gap-1 rounded-full px-1.5 py-0.2 text-[9px] font-bold text-white shrink-0 shadow-2xs"
+                      style="background-color: {{ p.progreso_info.fase_color }};">
+                    <i class="fas {{ p.progreso_info.fase_icono }} text-[8px]"></i>
+                    <span>{{ p.progreso_info.fase_label }}</span>
+                </span>
+                {% endif %}
+                {% if p.cliente.nombre or p.nombre_comprador %}
+                <span class="text-slate-500 dark:text-slate-400 font-sans text-[11px] font-medium truncate">
+                    · {{ p.cliente.nombre|default(p.nombre_comprador) }}
+                </span>
+                {% endif %}
+            </div>
+
+            <!-- Línea 2 Izquierda: Modelo Talle Color -->
+            <div class="text-xs text-slate-700 dark:text-slate-200 truncate leading-snug">
+                {% for detalle in p.items %}
+                    {% if detalle.tipo_item == 'ARREGLO' %}
+                    <span class="font-bold text-rose-700 dark:text-rose-400"><i class="fas fa-tools text-rose-500 mr-0.5 text-[9px]"></i>{{ detalle.descripcion|default(detalle.unidad_fisica.notas_medidas)|default("Arreglo") }}</span>
+                    {% elif detalle.unidad_fisica and detalle.unidad_fisica.modelo %}
+                    <span class="font-bold text-slate-800 dark:text-slate-100">{{ detalle.unidad_fisica.modelo.nombre }}</span>
+                    <span class="text-slate-500 dark:text-slate-400 font-medium"> {{ detalle.unidad_fisica.modelo.talle }} {{ detalle.unidad_fisica.modelo.color }}</span>
+                    {% elif detalle.unidad_fisica %}
+                    <span class="font-bold text-purple-700 dark:text-purple-300">{{ detalle.descripcion|default(detalle.unidad_fisica.notas_medidas)|default("Personalizada") }}</span>
+                    {% else %}
+                    <span class="font-bold text-slate-800 dark:text-slate-100">{{ detalle.descripcion }}</span>
+                    {% endif %}
+                    {% if not loop.last %}<span class="text-slate-300 dark:text-slate-600 font-normal"> / </span>{% endif %}
+                {% else %}
+                <span class="text-slate-400">—</span>
+                {% endfor %}
+            </div>
+
+        </div>
+
+        <!-- Lado Derecho: Canal de venta arriba, Precio abajo (+ tap para desplegar acciones) -->
+        <div class="flex flex-col items-end gap-1 shrink-0 select-none pl-1">
+            
+            <!-- Línea 1 Derecha: Canal de venta + Chevron -->
+            <div class="flex items-center gap-1">
+                <span class="badge-dynamic rounded-full px-2 py-0.5 text-[9px] font-bold" style="--badge-c: {{ p.canal.color }};">
+                    {{ p.canal.nombre }}
+                </span>
+                {% set cbte = p.comprobante %}
+                {% if cbte and cbte.resultado == 'A' %}
+                <span class="inline-flex items-center rounded-full px-1 py-0.2 text-[8px] font-bold bg-green-50 text-green-700 border border-green-200 dark:bg-green-950/40 dark:text-green-300 dark:border-green-900/50">
+                    ✓
+                </span>
+                {% endif %}
+                
+                <button type="button" aria-label="Acciones" class="w-6 h-6 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 active:scale-90 transition-all ml-0.5">
+                    <i id="card-drawer-icon-{{ card_prefix }}{{ p.pk }}" class="fas fa-chevron-down text-[9px] transition-transform duration-300 ease-out"></i>
+                </button>
+            </div>
+
+            <!-- Línea 2 Derecha: Precio (+ Debe si hay saldo pendiente) -->
+            <div class="text-right">
+                <div class="text-xs font-black text-slate-900 dark:text-slate-100 tabular-nums">
+                    ${{ p.monto_total|pesos }}
+                </div>
+                {% if p.saldo_pendiente > 0 %}
+                <div class="text-[9px] font-bold text-rose-600 dark:text-rose-400 leading-none">
+                    Debe: ${{ p.saldo_pendiente|pesos }}
+                </div>
+                {% endif %}
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <!-- CAJÓN DESPLEGABLE DE ACCIONES RÁPIDAS MÓVIL                -->
+    <!-- ══════════════════════════════════════════════════════════ -->
+    <div id="card-drawer-{{ card_prefix }}{{ p.pk }}" onclick="event.stopPropagation()" class="hidden mt-2 pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+        
+        <!-- Tracking si existe -->
+        {% if p.progreso_info.tracking %}
+        <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/80 p-2 rounded-xl text-xs">
+            <span class="text-[10px] uppercase font-bold text-slate-400 dark:text-slate-500">Seguimiento</span>
+            <span class="font-mono font-bold text-indigo-600 dark:text-indigo-400 select-all">📦 {{ p.progreso_info.tracking }}</span>
+        </div>
+        {% endif %}
+
+        <!-- Etiqueta Mercado Libre si aplica -->
+        {% if p.canal.nombre == 'MercadoLibre' and p.requiere_envio %}
+        <a href="/ui/pedidos/{{ p.pk }}/etiqueta-ml" target="_blank" class="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all touch-target-sm">
+            <i class="fas fa-print"></i> Imprimir Etiqueta Mercado Libre
+        </a>
+        {% endif %}
+
+        <!-- Acciones de Avance de Envío -->
+        {% if p.transiciones_inline %}
+        <div class="space-y-1.5">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Avanzar Envío</span>
+            <div class="grid grid-cols-1 gap-1.5">
+                {% for t in p.transiciones_inline %}
+                <form method="post" action="/ventas/pedidos/{{ p.pk }}/envio/avanzar/" class="rounded-xl border border-slate-200 dark:border-slate-700 p-2.5 bg-slate-50/70 dark:bg-slate-800/50 space-y-1.5">
+                    
+                    <input type="hidden" name="nuevo_estado" value="{{ t.key }}">
+                    <input type="hidden" name="next" value="/ui/ventas">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">{{ t.label }}</span>
+                        <button type="submit" class="btn-action-indigo px-3 py-1.5 rounded-lg text-xs font-bold text-white shadow-xs flex items-center gap-1 active:scale-95 transition-all shrink-0">
+                            <span>Avanzar</span> <i class="fas fa-arrow-right text-[10px]"></i>
+                        </button>
+                    </div>
+                    {% if t.key == 'EN_CAMINO' or t.key == 'ENVIO_KOUX' or t.key == 'CAMBIO_EN_CAMINO' %}
+                    <input type="text" name="numero_seguimiento" placeholder="Número de tracking..." class="w-full text-xs font-mono px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 outline-none focus:ring-1 focus:ring-indigo-500">
+                    {% endif %}
+                </form>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Acción de Entrega de Pedido -->
+        {% if p.accion_entregar %}
+        <form method="post" action="/ui/pedidos/{{ p.pk }}/entregar"
+              onsubmit="return confirm('{% if not p.esta_abonado %}¿Confirmar entrega? Se registrará un pago automático de ${{ p.saldo_pendiente|pesos }} por el saldo restante, el cual se marcará como abonado.{% else %}¿Confirmar entrega?{% endif %}');"
+              class="w-full">
+            
+            <input type="hidden" name="next" value="/ui/ventas">
+            <button type="submit" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all touch-target-sm">
+                <i class="fas fa-check-circle text-sm"></i>
+                <span>{% if p.esta_abonado %}Marcar como Entregado{% else %}Entregar y Pagado (${{ p.saldo_pendiente|pesos }}){% endif %}</span>
+            </button>
+        </form>
+        {% endif %}
+
+        <!-- Acción de Cobro Rápido / Seña si hay saldo pendiente -->
+        {% if p.saldo_pendiente > 0 %}
+        <form method="post" action="/ventas/pedidos/{{ p.pk }}/pagos/agregar/" class="pago-rapido-form rounded-xl border border-emerald-200/80 dark:border-emerald-800/60 p-2.5 bg-emerald-50/50 dark:bg-emerald-950/20 space-y-2" data-pedido-pk="{{ p.pk }}">
+            
+            <div class="flex items-center justify-between text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                <span class="flex items-center gap-1.5"><i class="fas fa-hand-holding-usd text-emerald-600 dark:text-emerald-400"></i> Registrar Pago / Seña</span>
+                <span class="bg-emerald-100/80 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full text-[10px] font-bold">Resta: ${{ p.saldo_pendiente|pesos }}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div class="relative">
+                    <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 dark:text-slate-500">$</span>
+                    <input type="text" name="monto" value="{{ p.saldo_pendiente|pesos }}" data-pf inputmode="numeric" placeholder="Monto" class="w-full pl-6 pr-2 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 outline-none focus:ring-1 focus:ring-emerald-500">
+                </div>
+                <div class="min-w-0">
+                    <select name="metodo_pago" class="w-full px-2 py-2 text-xs font-semibold rounded-lg border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 outline-none focus:ring-1 focus:ring-emerald-500 truncate">
+                        {% for mp in metodos_pago %}
+                        <option value="{{ mp.pk }}">{{ mp.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <button type="submit" class="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 transition-all touch-target-sm">
+                <i class="fas fa-check"></i> Cobrar Monto
+            </button>
+        </form>
+        {% endif %}
+
+        <!-- Barra Inferior de Accesos Rápidos: WhatsApp, Detalle -->
+        <div class="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+            {% set tel = p.cliente.telefono|default(p.telefono_envio) %}
+            {% if tel %}
+            <a href="https://api.whatsapp.com/send?phone={{ tel|replace(" ", "")|replace("-", "")|replace("+", "") }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-white font-bold text-xs shadow-xs transition-all touch-target-sm">
+                <i class="fab fa-whatsapp text-sm"></i> WhatsApp
+            </a>
+            {% else %}
+            <div></div>
+            {% endif %}
+            
+
+            <div class="flex items-center gap-1.5">
+                <a href="/ui/pedidos/{{ p.pk }}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition-all touch-target-sm">
+                    <span>Ver Pedido</span> <i class="fas fa-arrow-right text-[10px]"></i>
+                </a>
+            </div>
+        </div>
+
+    </div>
+</div>

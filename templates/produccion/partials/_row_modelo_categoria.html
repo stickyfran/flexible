@@ -1,0 +1,73 @@
+<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition {% if r.genero == 'M' %}bg-blue-50/40 dark:bg-blue-950/20{% elif r.genero == 'F' %}bg-pink-50/40 dark:bg-pink-950/20{% else %}bg-slate-50/40 dark:bg-slate-900/40{% endif %}"
+    data-genero="{{ r.genero }}"
+    data-costo="{{ r.costo }}"
+    data-row-pk="{{ r.pk }}">
+    <td class="px-3 py-1.5 align-middle whitespace-nowrap">
+        <div class="flex items-center gap-2 flex-nowrap">
+            <input type="checkbox" class="bulk-checkbox w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 cursor-pointer" value="{{ r.pk }}">
+            <a href="/ui/admin/modelos/{{ r.pk }}" class="font-semibold text-slate-800 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline transition-colors">
+                {{ r.label }}
+            </a>
+            <span class="text-[11px] px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 bg-white/70 dark:bg-slate-800/70">
+                {{ r.genero_display }}
+            </span>
+            {% if r.woocommerce_product_id %}
+            <a href="https://www.koux.com.ar/?p={{ r.woocommerce_product_id }}" target="_blank" rel="noopener"
+               class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 hover:bg-sky-200 transition"
+               title="Ver en WooCommerce (ID {{ r.woocommerce_product_id }})">
+                <i class="fas fa-globe text-[9px]"></i> Woo #{{ r.woocommerce_product_id }}
+            </a>
+            {% endif %}
+            {% for ml in r.ml_links %}
+            <a href="/ui/ventas/ml/{{ ml.ml_item_id }}" target="_blank" rel="noopener"
+               class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border transition {% if ml.es_premium %}bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-200{% else %}bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300 border-yellow-300 dark:border-yellow-800 hover:bg-yellow-200{% endif %}"
+               title="Editar publicación ML {{ ml.ml_item_id }} ({% if ml.es_premium %}Premium{% else %}Clásica{% endif %})">
+                <i class="fas fa-shopping-bag text-[9px]"></i> ML {% if ml.es_premium %}Premium{% else %}Clásica{% endif %}
+            </a>
+            {% endfor %}
+        </div>
+    </td>
+    <td class="px-3 py-3 align-middle woo-id-col">
+        <input type="text"
+               inputmode="numeric"
+               pattern="[0-9]*"
+               value="{{ r.woocommerce_product_id }}"
+               placeholder="Woo ID"
+               class="w-24 px-2 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none woocommerce-product-id"
+               data-pk="{{ r.pk }}">
+    </td>
+    <td class="px-3 py-1.5 align-middle">
+        <select class="w-full max-w-[10rem] px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 text-xs focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none categoria-select"
+                data-pk="{{ r.pk }}" title="Mueve y sincroniza">
+            <option value="">— Sin categoría</option>
+            {% for cat in categorias %}
+                <option value="{{ cat.letra }}" {% if r.categoria == cat.letra %}selected{% endif %}>{{ cat.display_name }}</option>
+            {% endfor %}
+        </select>
+    </td>
+    <td class="px-3 py-1.5 align-middle whitespace-nowrap">
+        <span class="font-semibold text-slate-800 dark:text-slate-100" data-role="precio">${{ r.precio|pesos }}</span>
+    </td>
+    <td class="px-3 py-1.5 align-middle whitespace-nowrap text-slate-700 dark:text-slate-200 font-semibold">
+        ${{ r.costo|pesos }}
+    </td>
+    <td class="px-3 py-1.5 align-middle whitespace-nowrap">
+        <span class="font-bold text-green-700 dark:text-green-300" data-role="sugerido">${{ r.precio_sugerido|pesos }}</span>
+    </td>
+    <td class="px-3 py-1.5 align-middle whitespace-nowrap">
+        <span class="font-semibold {% if r.diferencia >= 0 %}text-emerald-600{% else %}text-red-500{% endif %}">
+            {% if r.diferencia >= 0 %}+{% endif %}${{ r.diferencia|pesos }}
+        </span>
+    </td>
+    <td class="px-3 py-1.5 align-middle whitespace-nowrap">
+        <span class="font-bold text-slate-800 dark:text-slate-100" data-role="margen">${{ r.margen|pesos }}</span>
+    </td>
+    <td class="px-3 py-1.5 align-middle text-center">
+        {% if r.precio_desactualizado %}
+        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 dark:bg-red-900/30 text-red-600"
+              title="Costo subió{% if r.aumento_costo_pct %} {{ r.aumento_costo_pct }}%{% endif %} desde último ajuste">
+            <i class="fas fa-exclamation-triangle"></i>
+        </span>
+        {% endif %}
+    </td>
+</tr>

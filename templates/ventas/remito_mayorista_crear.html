@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Nuevo Remito Mayorista — {{ app_name }}{% endblock %}
+{% block page_title %}Nuevo Remito Mayorista — {{ cl.nombre }}{% endblock %}
+{% block header_actions %}
+<a href="/ui/ventas/clientes/{{ cl.id }}" class="btn btn-xs btn-ghost">Volver al Cliente</a>
+{% endblock %}
+{% block content %}
+<div class="max-w-3xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
+    <div id="res-rem-may" class="text-xs"></div>
+    <form hx-post="/ui/ventas/clientes/{{ cl.id }}/remito/nuevo" hx-target="#res-rem-may" hx-swap="innerHTML" class="space-y-4 text-xs">
+        <div>
+            <label class="block text-slate-500 mb-1">Notas del Remito</label>
+            <input type="text" name="notas" placeholder="Entrega mayorista..." class="input input-bordered input-xs w-full" />
+        </div>
+        <div>
+            <label class="block text-slate-500 mb-1">Ítems de Pedidos Pendientes / En Stock para entregar ({{ items | length }})</label>
+            <div class="max-h-72 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
+                {% for it in items %}
+                <label class="p-2.5 flex items-center justify-between gap-2 hover:bg-slate-50 dark:hover:bg-slate-800/40 cursor-pointer">
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" name="detalle_ids" value="{{ it.id }}" class="checkbox checkbox-xs" />
+                        <span>Pedido #{{ it.pedido_id }} · <strong>{{ it.descripcion }}</strong></span>
+                    </div>
+                    <span class="font-mono">${{ it.precio|pesos }}</span>
+                </label>
+                {% else %}
+                <div class="p-4 text-center text-slate-400">No hay ítems pendientes de este cliente para remitir.</div>
+                {% endfor %}
+            </div>
+        </div>
+        <button type="submit" class="btn btn-xs btn-primary">Generar Remito Mayorista</button>
+    </form>
+</div>
+{% endblock %}

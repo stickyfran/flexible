@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}ML Reclamos y Preguntas — {{ app_name }}{% endblock %}
+{% block page_title %}ML Reclamos ({{ total_reclamos }}) y Preguntas ({{ total_preguntas }}){% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="flex justify-end gap-2">
+        <a href="/ui/ml" class="btn btn-xs btn-outline">Volver a ML</a>
+    </div>
+
+    <div id="res-ml-q" class="text-xs"></div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 font-bold text-sm">Preguntas de Compradores</div>
+        <div class="overflow-x-auto">
+            <table class="table table-xs w-full">
+                <thead>
+                    <tr class="text-xs uppercase text-slate-500">
+                        <th>Question ID</th>
+                        <th>Publicación</th>
+                        <th>Estado</th>
+                        <th>Respuesta</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for q in preguntas %}
+                    <tr class="hover">
+                        <td class="font-mono">{{ q.ml_question_id }}</td>
+                        <td><span class="font-mono text-slate-400">{{ q.ml_item_id }}</span> {{ q.ml_item_title }}</td>
+                        <td><span class="badge badge-xs {% if q.status == 'UNANSWERED' %}badge-warning{% else %}badge-success{% endif %}">{{ q.status }}</span></td>
+                        <td>
+                            <form hx-post="/ui/ml/preguntas/responder" hx-target="#res-ml-q" hx-swap="innerHTML" class="flex items-center gap-1">
+                                <input type="hidden" name="question_id" value="{{ q.id }}" />
+                                <input type="text" name="answer_text" placeholder="Escribir respuesta..." required class="input input-bordered input-xs w-56" />
+                                <button type="submit" class="btn btn-xs btn-primary">Responder</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="text-center py-4 text-slate-400">Sin preguntas registradas.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 font-bold text-sm">Reclamos</div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left" hx-get="/ui/ml/reclamos" hx-trigger="every 60s" hx-swap="outerHTML">
+                <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
+                    <tr><th class="px-4 py-3">Claim</th><th class="px-4 py-3">Order</th><th class="px-4 py-3">Tipo</th><th class="px-4 py-3">Estado</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                    {% for c in reclamos %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td class="px-4 py-3 font-mono text-xs">{{ c.ml_claim_id }}</td>
+                        <td class="px-4 py-3 font-mono text-xs">{{ c.ml_order_id }}</td>
+                        <td class="px-4 py-3">{{ c.claim_type }}</td>
+                        <td class="px-4 py-3">{{ c.status }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

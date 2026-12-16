@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Punto de Equilibrio — {{ app_name }}{% endblock %}
+{% block page_title %}Punto de Equilibrio ({{ periodo }}){% endblock %}
+{% block content %}
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4" hx-get="/ui/costos/equilibrio?periodo={{ periodo }}" hx-trigger="every 120s" hx-swap="outerHTML">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <div class="text-xs uppercase text-slate-500">Costos Fijos</div>
+        <div class="text-xl font-bold font-mono mt-1">${{ costos_fijos_mensuales_ars }}</div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <div class="text-xs uppercase text-slate-500">Ticket Promedio</div>
+        <div class="text-xl font-bold font-mono mt-1">${{ ticket_promedio_referencia_ars }}</div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <div class="text-xs uppercase text-slate-500">Prendas Equilibrio</div>
+        <div class="text-xl font-bold mt-1">{{ pedidos_minimos_al_mes }}</div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <div class="text-xs uppercase text-slate-500">Facturación Equilibrio</div>
+        <div class="text-xl font-bold font-mono mt-1 text-indigo-600">${{ facturacion_minima_equilibrio_ars }}</div>
+    </div>
+</div>
+{% endblock %}

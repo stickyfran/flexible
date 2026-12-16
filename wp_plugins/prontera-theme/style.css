@@ -1,0 +1,21 @@
+/*
+Theme Name: PronteraTheme (v1)
+Theme URI: https://koux.com.ar
+Description: Shell temático ultraligero para el ecosistema Koux. Fork de GeneratePress Free (GPLv2+). Diseñado para funcionar como capa visual mínima controlada 100% por el plugin Koux Flexible WooCommerce Price Sync.
+Author: Koux Argentina
+Author URI: https://koux.com.ar
+Version: 1.0.0
+Tested up to: 6.7
+Requires at least: 6.0
+Requires PHP: 8.0
+License: GNU General Public License v2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: prontera
+Tags: custom-background, custom-logo, custom-menu, featured-images, full-width-template, threaded-comments, translation-ready, woocommerce
+*/
+
+/* 
+ * Este archivo solo contiene metadata. 
+ * Todos los estilos están en assets/css/prontera-base.css
+ * y se inyectan inline en <head> para eliminar HTTP requests.
+ */

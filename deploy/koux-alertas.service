@@ -1,0 +1,10 @@
+[Unit]
+Description=Koux Flexible Alertas Operativas y Fiscales (Rust koux-cli)
+After=network.target mariadb.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/kouxinator
+EnvironmentFile=/home/ubuntu/kouxinator/rust/.env.prod
+ExecStart=/bin/bash -c '/home/ubuntu/kouxinator/rust/target/release/koux-cli generar-alertas --apply && /home/ubuntu/kouxinator/rust/target/release/koux-cli generar-alertas-fiscales --apply'

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Insumos Críticos — {{ app_name }}{% endblock %}
+{% block page_title %}Insumos Críticos ({{ total_insumos_criticos }}){% endblock %}
+{% block content %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left" hx-get="/ui/produccion/insumos-criticos" hx-trigger="every 120s" hx-swap="outerHTML">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
+                <tr><th class="px-4 py-3">Insumo</th><th class="px-4 py-3">Stock</th><th class="px-4 py-3">Mínimo</th><th class="px-4 py-3">Proveedor</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                {% for i in insumos %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td class="px-4 py-3 font-semibold">{{ i.insumo }}</td>
+                    <td class="px-4 py-3 font-mono">{{ i.stock_actual }}</td>
+                    <td class="px-4 py-3 font-mono">{{ i.stock_minimo }}</td>
+                    <td class="px-4 py-3">{{ i.proveedor }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

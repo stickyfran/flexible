@@ -1,0 +1,521 @@
+{% extends "base.html" %}
+
+{% block title %}Pedidos — {{ app_name }}{% endblock %}
+
+{% block header_filters %}
+<div class="flex items-center gap-3 flex-wrap flex-1 min-w-0">
+    <!-- Canal badges -->
+    <div class="flex items-center gap-1.5 flex-wrap">
+        <a href="/ui/pedidos{% if fase_actual %}?fase={{ fase_actual }}{% endif %}"
+           class="badge-tint rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not canal_actual %}bg-indigo-600 text-white border-indigo-600 dark:bg-indigo-500 dark:border-indigo-500{% else %}text-slate-500 hover:bg-slate-50 border-slate-200 dark:text-slate-400 dark:border-slate-700 dark:hover:bg-slate-800{% endif %}">Todos</a>
+        {% for c in canales %}
+        <a href="/ui/pedidos?canal={{ c.pk }}{% if fase_actual %}&fase={{ fase_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if canal_actual == c.pk_str %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
+           style="{% if canal_actual == c.pk_str %}--badge-c: {{ c.color }}; border-color: {{ c.color }};{% else %}color: {{ c.color }}; border-color: {{ c.color }};{% endif %}">
+            <span class="text-[9px] font-bold">{{ c.count }}</span> <i class="fas fa-satellite-dish mr-0.5"></i> {{ c.nombre }}
+        </a>
+        {% endfor %}
+    </div>
+    <!-- Fase badges -->
+    <div class="flex items-center gap-1.5 flex-wrap">
+        <a href="/ui/pedidos{% if canal_actual %}?canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not fase_actual %}bg-indigo-600 text-white border-indigo-600 dark:bg-indigo-500 dark:border-indigo-500{% else %}bg-white text-slate-500 hover:bg-slate-50 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 dark:hover:bg-slate-700{% endif %}">Todos</a>
+        
+        {% set fase = 'produccion' %}{% set fc = PROGRESO_FASES.PRODUCCION %}
+        <a href="/ui/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
+           style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+            <span class="text-[9px] font-bold">{{ fase_counts.produccion }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
+        </a>
+        
+        
+        {% set fase = 'envio' %}{% set fc = PROGRESO_FASES.ENVIO %}
+        <a href="/ui/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
+           style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+            <span class="text-[9px] font-bold">{{ fase_counts.envio }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
+        </a>
+        
+        
+        {% set fase = 'cambio' %}{% set fc = PROGRESO_FASES.CAMBIO %}
+        <a href="/ui/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
+           style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+            <span class="text-[9px] font-bold">{{ fase_counts.cambio }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
+        </a>
+        
+        
+        {% set fase = 'devolucion' %}{% set fc = PROGRESO_FASES.DEVOLUCION %}
+        <a href="/ui/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
+           style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+            <span class="text-[9px] font-bold">{{ fase_counts.devolucion }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
+        </a>
+        
+        
+        {% set fase = 'finalizados' %}{% set fc = PROGRESO_FASES.FINALIZADO %}
+        <a href="/ui/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
+           style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+            <span class="text-[9px] font-bold">{{ fase_counts.finalizados }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
+        </a>
+        
+        
+        {% set fase = 'cancelados' %}{% set fc = PROGRESO_FASES.CANCELADO %}
+        <a href="/ui/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+           class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
+           style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
+            <span class="text-[9px] font-bold">{{ fase_counts.cancelados }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
+        </a>
+        
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+
+{% if pedidos %}
+<!-- Mobile Card View (celulares <640px) -->
+<div class="sm:hidden flex flex-col gap-3">
+    {% for p in pedidos %}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm transition hover:border-slate-300 dark:hover:border-slate-700">
+        <!-- Top row: Fecha, Canal y Monto -->
+        <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+            <div class="flex items-center gap-2">
+                <span class="text-xs font-mono font-medium text-slate-500 dark:text-slate-400">
+                    {{ p.fecha_creacion }} <span class="text-[10px] text-slate-400 dark:text-slate-500">{{ p.hora_creacion }}</span>
+                </span>
+                <span class="badge-dynamic rounded-full px-2 py-0.5 text-[11px] font-semibold" style="--badge-c: {{ p.canal.color }};">
+                    <i class="fas fa-satellite-dish mr-0.5 text-[9px]"></i> {{ p.canal.nombre }}
+                </span>
+            </div>
+            <!-- Monto -->
+            <div class="text-right font-bold text-base text-emerald-600 dark:text-emerald-400">
+                {% set bd = p.moneda_breakdown %}
+                {% if bd.mixto %}
+                <div class="text-xs tabular-nums">
+                    ${{ p.monto_total|pesos }}
+                </div>
+                {% elif bd.solo_usd %}
+                <div class="tabular-nums text-sm">
+                    U$S {{ bd.USD|pesos }}
+                    {% if tipo_cambio %}
+                    <div class="text-[9px] text-slate-400 dark:text-slate-500 font-normal">~${{ bd.USD_ARS|pesos }}</div>
+                    {% endif %}
+                </div>
+                {% else %}
+                ${{ p.monto_total }}
+                {% endif %}
+                
+            </div>
+        </div>
+
+        <!-- Middle row: Cliente & Progreso/Fase -->
+        <div class="py-2.5 flex items-start justify-between gap-2">
+            <div class="min-w-0 flex-1">
+                <div class="text-[10px] uppercase font-semibold text-slate-400 dark:text-slate-500">Cliente</div>
+                <div class="font-bold text-sm text-slate-800 dark:text-slate-100 truncate">
+                    {{ p.cliente.nombre|default("Sin cliente asignado") }}
+                </div>
+            </div>
+            {% set prog = p.progreso_info %}
+            <div class="flex flex-col items-end gap-0.5 shrink-0">
+                <span class="badge-dynamic rounded-full px-2 py-0.5 text-[10px] font-semibold whitespace-nowrap" style="--badge-c: {{ prog.fase_color }};">
+                    <i class="fas {{ prog.fase_icono }} mr-1 text-[9px]"></i> {{ prog.fase_label }}
+                </span>
+                {% if prog.tracking %}
+                <span class="text-[9px] font-mono text-indigo-500 max-w-[120px] truncate" title="{{ prog.tracking }}">
+                    📦 {{ prog.tracking }}
+                </span>
+                {% endif %}
+            </div>
+            
+        </div>
+
+        <!-- Items vendidos -->
+        <div class="py-1.5">
+            <div class="flex flex-wrap gap-1">
+                {% for detalle in p.items %}
+                <span class="inline-flex items-center bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-md px-1.5 py-0.5 text-[10px] font-medium">
+                    {% if detalle.unidad_fisica and detalle.unidad_fisica.modelo %}
+                    {{ detalle.unidad_fisica.modelo.nombre }} <span class="text-slate-400 dark:text-slate-500 ml-0.5 font-bold">{{ detalle.unidad_fisica.modelo.talle }}</span>
+                    {% elif detalle.unidad_fisica %}
+                    {{ detalle.descripcion or (detalle.unidad_fisica.notas_medidas if detalle.unidad_fisica else "") or "Personalizada" }}
+                    {% else %}
+                    {{ detalle.descripcion }}
+                    {% endif %}
+                </span>
+                {% else %}
+                <span class="text-slate-400 dark:text-slate-500 text-xs italic">Sin items asignados</span>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Bottom row: Comprobante y Acciones táctiles -->
+        <div class="pt-2.5 mt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+            <!-- Comprobante / Facturar -->
+            <div>
+                {% set cbte = p.comprobante %}
+                {% if cbte %}
+                    {% if cbte.resultado == 'A' %}
+                    <a href="/ui/fiscal/comprobantes-venta?q={{ cbte.cae }}"
+                       class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-green-100 text-green-700 dark:bg-green-950/60 dark:text-green-300">
+                        <i class="fas fa-check-circle text-[8px]"></i> {{ cbte.get_tipo_display }}
+                    </a>
+                    {% elif cbte.resultado == 'R' %}
+                    <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-300">
+                        <i class="fas fa-times-circle text-[8px]"></i> Rechazado
+                    </span>
+                    {% else %}
+                    <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
+                        <i class="fas fa-clock text-[8px]"></i> Pendiente
+                    </span>
+                    {% endif %}
+                {% else %}
+                    <a href="/ui/fiscal/facturar/{{ p.pk }}"
+                       class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold bg-violet-100 text-violet-700 hover:bg-violet-200 dark:bg-violet-950/60 dark:text-violet-300 transition touch-target-sm">
+                        <i class="fas fa-file-invoice-dollar text-[9px]"></i> Facturar
+                    </a>
+                {% endif %}
+                
+            </div>
+
+            <!-- Botones de Acción (44px touch friendly) -->
+            <div class="flex items-center gap-2">
+                {% if p.movimientos_envio %}
+                <button type="button" onclick="toggleEnvioMobile('envio-mobile-{{ p.pk }}')"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 transition touch-target-sm"
+                        title="Ver envío">
+                    <i class="fas fa-truck text-xs text-indigo-500"></i>
+                    <span>Envío</span>
+                </button>
+                {% endif %}
+                <a href="/ui/pedidos/{{ p.pk }}"
+                   class="inline-flex items-center justify-center h-9 px-3 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100 transition touch-target-sm">
+                    <i class="fas fa-eye mr-1"></i> Ver
+                </a>
+                <a href="/ui/pedidos/{{ p.pk }}/eliminar"
+                   class="inline-flex items-center justify-center h-9 w-9 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition touch-target-sm"
+                   title="Eliminar pedido">
+                    <i class="fas fa-trash text-sm"></i>
+                </a>
+            </div>
+        </div>
+
+        <!-- Desplegable de envío mobile -->
+        {% if p.movimientos_envio %}
+        <div id="envio-mobile-{{ p.pk }}" class="hidden mt-3 pt-3 border-t border-dashed border-slate-200 dark:border-slate-800">
+            <div class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-2 flex items-center justify-between">
+                <span>Historial de envío</span>
+                <span class="text-indigo-500 font-mono">{{ p.movimientos_envio|length }} paso{% if p.movimientos_envio|length != 1 %}s{% endif %}</span>
+            </div>
+            <div class="flex flex-col gap-2">
+                {% for m in p.movimientos_envio %}
+                <div class="flex items-center justify-between text-xs py-1 border-b border-slate-50 dark:border-slate-800/50 last:border-none">
+                    <span class="font-semibold text-slate-700 dark:text-slate-300">{{ m.get_estado_display }}</span>
+                    <span class="text-[10px] text-slate-400 dark:text-slate-500 font-mono">{{ m.fecha }}</span>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Desktop Table View (pantallas >=640px) -->
+<div class="hidden sm:block overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+    <table class="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
+        <thead class="bg-slate-50 dark:bg-slate-850">
+            <tr>
+                <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Fecha</th>
+                <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Canal</th>
+                <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Progreso</th>
+                <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Cliente</th>
+                <th class="px-3 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Items Vendidos</th>
+                <th class="px-3 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Monto</th>
+                <th class="px-3 py-3 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Comprobante</th>
+                <th class="px-3 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Acciones</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for p in pedidos %}
+            <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition cursor-pointer" onclick="toggleEnvioRow(this)">
+                <td class="px-3 py-4 text-slate-500 dark:text-slate-400 font-mono">
+                    <div class="leading-tight">
+                        <div class="text-sm text-slate-700 dark:text-slate-300 font-semibold">{{ p.fecha_creacion }}</div>
+                        <div class="text-xs text-slate-400 dark:text-slate-500">{{ p.hora_creacion }}</div>
+                    </div>
+                </td>
+                <td class="px-3 py-4 text-sm">
+                    <span class="badge-dynamic rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap" style="--badge-c: {{ p.canal.color }};">
+                        <i class="fas fa-satellite-dish mr-0.5 text-[10px]"></i> {{ p.canal.nombre }}
+                    </span>
+                </td>
+                <td class="px-3 py-4 text-sm">
+                    {% set prog = p.progreso_info %}
+                    <div class="flex flex-col items-start gap-1">
+                        <span class="badge-dynamic rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap"
+                              style="--badge-c: {{ prog.fase_color }};">
+                            <i class="fas {{ prog.fase_icono }} mr-1 text-[10px]"></i>
+                            {{ prog.fase_label }}
+                        </span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400 leading-tight">
+                            {{ prog.detalle }}
+                        </span>
+                        {% if prog.tracking %}
+                        <span class="text-[10px] font-mono text-indigo-500 truncate max-w-28"
+                              title="{{ prog.tracking }}">
+                            📦 {{ prog.tracking }}
+                        </span>
+                        {% endif %}
+                    </div>
+                    
+                </td>
+                <td class="px-3 py-4 text-sm text-slate-700 dark:text-slate-300">{{ p.cliente.nombre|default("—") }}</td>
+                <td class="px-3 py-4 text-sm">
+                    <div class="flex flex-wrap gap-1">
+                        {% for detalle in p.items %}
+                        <span class="inline-flex items-center bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap">
+                            {% if detalle.unidad_fisica and detalle.unidad_fisica.modelo %}
+                            {{ detalle.unidad_fisica.modelo.nombre }} <span class="text-slate-400 dark:text-slate-500 ml-0.5">{{ detalle.unidad_fisica.modelo.talle }}</span>
+                            {% elif detalle.unidad_fisica %}
+                            {{ detalle.descripcion or (detalle.unidad_fisica.notas_medidas if detalle.unidad_fisica else "") or "Personalizada" }}
+                            {% else %}
+                            {{ detalle.descripcion }}
+                            {% endif %}
+                        </span>
+                        {% else %}
+                        <span class="text-slate-400 dark:text-slate-500 text-xs">—</span>
+                        {% endfor %}
+                    </div>
+                </td>
+                <td class="px-3 py-4 text-sm text-right font-bold text-emerald-600 dark:text-emerald-400">
+                    {% set bd = p.moneda_breakdown %}
+                    {% if bd.mixto %}
+                    <div class="tabular-nums">
+                        ${{ p.monto_total|pesos }}
+                    </div>
+                    {% elif bd.solo_usd %}
+                    <div class="tabular-nums">
+                        U$S {{ bd.USD|pesos }}
+                        {% if tipo_cambio %}
+                        <div class="text-[9px] text-slate-400 dark:text-slate-500 font-normal mt-0.5">~${{ bd.USD_ARS|pesos }}</div>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    ${{ p.monto_total }}
+                    {% endif %}
+                    
+                </td>
+                <td class="px-3 py-4 text-center text-sm" onclick="event.stopPropagation()">
+                    {% set cbte = p.comprobante %}
+                    {% if cbte %}
+                        {% if cbte.resultado == 'A' %}
+                        <a href="/ui/fiscal/comprobantes-venta?q={{ cbte.cae }}" title="CAE {{ cbte.cae }} — Vto. {{ cbte.cae_vto }}"
+                           class="inline-flex flex-col items-center gap-0.5 group">
+                            <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-green-100 text-green-700 dark:bg-green-950/60 dark:text-green-300 group-hover:bg-green-200 transition">
+                                <i class="fas fa-check-circle text-[8px]"></i> {{ cbte.get_tipo_display }}
+                            </span>
+                            <span class="text-[9px] font-mono text-slate-400 dark:text-slate-500">{{ cbte.punto_venta }}-{{ cbte.numero }}</span>
+                        </a>
+                        {% elif cbte.resultado == 'R' %}
+                        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-300" title="{{ cbte.obs_arca }}">
+                            <i class="fas fa-times-circle text-[8px]"></i> Rechazado
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
+                            <i class="fas fa-clock text-[8px]"></i> Pendiente
+                        </span>
+                        {% endif %}
+                    {% else %}
+                        <a href="/ui/fiscal/facturar/{{ p.pk }}"
+                           class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold bg-violet-100 text-violet-600 hover:bg-violet-200 dark:bg-violet-950/60 dark:text-violet-300 transition"
+                           title="Emitir comprobante fiscal">
+                            <i class="fas fa-file-invoice-dollar text-[8px]"></i> Facturar
+                        </a>
+                    {% endif %}
+                    
+                </td>
+                <td class="px-3 py-4 text-right text-sm space-x-3" onclick="event.stopPropagation()">
+                    <a href="/ui/pedidos/{{ p.pk }}" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold"><i class="fas fa-eye"></i></a>
+                    <a href="/ui/pedidos/{{ p.pk }}/eliminar" class="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-semibold"><i class="fas fa-trash"></i></a>
+                </td>
+            </tr>
+            <!-- Fila expandible: timeline horizontal compacta de envío -->
+            <tr class="envio-detail-row hidden">
+                <td colspan="8" class="px-0 py-0">
+                    <div class="bg-gradient-to-r from-slate-50 to-white dark:from-slate-900 dark:to-slate-850 border-t border-slate-200 dark:border-slate-800">
+                        {% set movs = p.movimientos_envio %}
+                        {% if movs %}
+                        <div class="px-5 py-6">
+                            <!-- Header inline: titulo + link -->
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="flex items-center gap-2">
+                                    <i class="fas fa-route text-indigo-400 text-xs"></i>
+                                    <span class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Historial de envío</span>
+                                    <span class="text-[9px] text-slate-400 dark:text-slate-500 font-medium">{{ movs|length }} paso{% if movs|length != 1 %}s{% endif %}</span>
+                                </div>
+                                <a href="/ui/pedidos/{{ p.pk }}" class="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-500 hover:text-indigo-700 transition" onclick="event.stopPropagation()">
+                                    <i class="fas fa-external-link-alt"></i> Detalle
+                                </a>
+                            </div>
+                            <!-- Stepper horizontal compacto -->
+                            <div class="overflow-x-auto pb-4">
+                                <div class="flex items-center min-w-max">
+                                    {% for m in movs %}
+                                    {# Step node #}
+                                    <div class="relative flex items-center">
+                                        <div class="flex flex-col items-center shrink-0" style="min-width: 7rem;">
+                                            {# Circle #}
+                                            <div class="h-7 w-7 rounded-full flex items-center justify-center border-2 shadow-sm
+                                                {% if m.estado == 'ENVIAR' %}bg-yellow-50 border-yellow-400 dark:bg-yellow-950/60 dark:border-yellow-500
+                                                {% elif m.estado == 'EN_CAMINO' %}bg-blue-50 border-blue-400 dark:bg-blue-950/60 dark:border-blue-500
+                                                {% elif m.estado == 'ENTREGADO' %}bg-green-50 border-green-500 dark:bg-green-950/60 dark:border-green-500
+                                                {% elif m.estado == 'DEVOLUCION' %}bg-orange-50 border-orange-400 dark:bg-orange-950/60 dark:border-orange-500
+                                                {% elif m.estado == 'CAMBIO' %}bg-orange-50 border-orange-400 dark:bg-orange-950/60 dark:border-orange-500
+                                                {% elif m.estado == 'ENVIO_KOUX' %}bg-purple-50 border-purple-400 dark:bg-purple-950/60 dark:border-purple-500
+                                                {% elif m.estado == 'RECIBIDO_KOUX' %}bg-emerald-50 border-emerald-400 dark:bg-emerald-950/60 dark:border-emerald-500
+                                                {% elif m.estado == 'CAMBIO_ENVIAR' %}bg-amber-50 border-amber-400 dark:bg-amber-950/60 dark:border-amber-500
+                                                {% elif m.estado == 'CAMBIO_EN_CAMINO' %}bg-cyan-50 border-cyan-400 dark:bg-cyan-950/60 dark:border-cyan-500
+                                                {% elif m.estado == 'CAMBIO_ENTREGADO' %}bg-green-50 border-green-500 dark:bg-green-950/60 dark:border-green-500
+                                                {% else %}bg-slate-50 border-slate-300 dark:bg-slate-800 dark:border-slate-700{% endif %}">
+                                                {% if m.estado == 'ENVIAR' %}<i class="fas fa-box-open text-yellow-600 text-[10px]"></i>
+                                                {% elif m.estado == 'EN_CAMINO' %}<i class="fas fa-truck text-blue-600 text-[10px]"></i>
+                                                {% elif m.estado == 'ENTREGADO' %}<i class="fas fa-check-circle text-green-600 text-[10px]"></i>
+                                                {% elif m.estado == 'DEVOLUCION' %}<i class="fas fa-undo text-orange-600 text-[10px]"></i>
+                                                {% elif m.estado == 'CAMBIO' %}<i class="fas fa-exchange-alt text-orange-600 text-[10px]"></i>
+                                                {% elif m.estado == 'ENVIO_KOUX' %}<i class="fas fa-truck text-purple-600 text-[10px]"></i>
+                                                {% elif m.estado == 'RECIBIDO_KOUX' %}<i class="fas fa-store text-emerald-600 text-[10px]"></i>
+                                                {% elif m.estado == 'CAMBIO_ENVIAR' %}<i class="fas fa-box-open text-amber-600 text-[10px]"></i>
+                                                {% elif m.estado == 'CAMBIO_EN_CAMINO' %}<i class="fas fa-shipping-fast text-cyan-600 text-[10px]"></i>
+                                                {% elif m.estado == 'CAMBIO_ENTREGADO' %}<i class="fas fa-check-double text-green-600 text-[10px]"></i>
+                                                {% else %}<i class="fas fa-circle text-slate-400 dark:text-slate-500 text-[10px]"></i>{% endif %}
+                                            </div>
+                                            {# Label + meta #}
+                                            <span class="mt-1 text-[9px] font-bold text-slate-700 dark:text-slate-300 leading-tight whitespace-nowrap">{{ m.get_estado_display }}</span>
+                                            <span class="text-[8px] text-slate-400 dark:text-slate-500 tabular-nums">{{ m.fecha }}</span>
+                                            {% if m.costo > 0 %}<span class="mt-0.5 text-[8px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 rounded px-1">${{ m.costo }}</span>{% endif %}
+                                            {% if m.numero_seguimiento %}<span class="mt-0.5 text-[8px] font-mono font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/60 rounded px-1.5 py-0.5 select-all text-center break-all">{{ m.numero_seguimiento }}</span>{% endif %}
+                                            {% if m.notas %}<span class="mt-1 text-[8px] text-slate-600 dark:text-slate-300 leading-snug text-center px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 rounded">{{ m.notas }}</span>{% endif %}
+                                        </div>
+                                    </div>
+                                    {# Connector #}
+                                    {% if not loop.last %}
+                                    <div class="flex items-start self-start mt-[0.6rem]">
+                                        <div class="w-3 h-[2px] bg-slate-300 dark:bg-slate-700 rounded-full"></div>
+                                        <i class="fas fa-chevron-right text-[6px] text-slate-300 dark:text-slate-600 -ml-0.5 -mt-[1px]"></i>
+                                    </div>
+                                    {% endif %}
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        {% else %}
+                        <div class="px-5 py-3 flex items-center justify-between">
+                            <div class="flex items-center gap-2 text-xs text-slate-400 dark:text-slate-500">
+                                <i class="fas fa-info-circle"></i>
+                                {% if p.requiere_envio %}Sin movimientos de envío registrados.
+                                {% else %}Este pedido no requiere envío.{% endif %}
+                            </div>
+                            <a href="/ui/pedidos/{{ p.pk }}" class="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-500 hover:text-indigo-700 transition" onclick="event.stopPropagation()">
+                                <i class="fas fa-external-link-alt"></i> Detalle
+                            </a>
+                        </div>
+                        {% endif %}
+                        
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+
+<!-- Filtros de Fecha -->
+<form method="get" class="mt-6 mb-6 flex flex-col sm:flex-row sm:items-center gap-3 justify-center">
+    {% if canal_actual %}<input type="hidden" name="canal" value="{{ canal_actual }}">{% endif %}
+    {% if fase_actual %}<input type="hidden" name="fase" value="{{ fase_actual }}">{% endif %}
+    {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+    <div class="flex items-center gap-2">
+        <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Desde</label>
+        <input type="date" name="fecha_desde" value="{{ fecha_desde }}"
+               class="border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition">
+    </div>
+    <div class="flex items-center gap-2">
+        <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">Hasta</label>
+        <input type="date" name="fecha_hasta" value="{{ fecha_hasta }}"
+               class="border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition">
+    </div>
+    <button type="submit" class="bg-slate-100 dark:bg-slate-800 text-slate-600 font-semibold px-4 py-2 rounded-xl text-sm hover:bg-slate-200 transition">
+        <i class="fas fa-filter mr-1"></i> Filtrar
+    </button>
+</form>
+
+{% if page_obj and page_obj.has_other_pages %}
+<div class="mt-6 flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-4 py-3 text-sm">
+    <span class="text-slate-500 dark:text-slate-400">Mostrando {{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ page_obj.paginator.count }}</span>
+    <div class="flex items-center gap-2">
+        {% if page_obj.has_previous %}
+        <a href="?page={{ page_obj.previous_page_number }}{% if q %}&q={{ q }}{% endif %}{% if canal_id %}&canal={{ canal_id }}{% endif %}{% if fase %}&fase={{ fase }}{% endif %}" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition">← Anterior</a>
+        {% endif %}
+        <span class="font-semibold text-slate-700 dark:text-slate-200">Página {{ page_obj.number }} de {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}{% if q %}&q={{ q }}{% endif %}{% if canal_id %}&canal={{ canal_id }}{% endif %}{% if fase %}&fase={{ fase }}{% endif %}" class="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 transition">Siguiente →</a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<div class="mt-6 flex justify-center">
+    <a href="/ui/pedidos/exportar" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
+        <i class="fas fa-file-csv"></i> CSV
+    </a>
+</div>
+
+<a href="/ui/ventas/nuevo-pedido?limpiar_prefill=1"
+   class="fixed bottom-6 right-6 z-40 inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-3 rounded-full shadow-lg hover:shadow-xl transition">
+    <i class="fas fa-bolt"></i> Nueva Venta
+</a>
+{% else %}
+<div class="text-center py-16 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+    <div class="w-16 h-16 rounded-2xl bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-clipboard-list text-2xl text-indigo-600"></i>
+    </div>
+    <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">Sin pedidos</h3>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Registrá tu primera venta.</p>
+    <a href="/ui/ventas/nuevo-pedido?limpiar_prefill=1" class="mt-4 inline-flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition">
+        <i class="fas fa-bolt"></i> Nueva Venta
+    </a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block floating_buttons %}
+<!-- Floating Action Button Móvil: Nueva Venta (Squircle) -->
+<a href="/ui/ventas/nuevo-pedido?limpiar_prefill=1"
+   class="sm:hidden fixed right-4 z-50 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-bold px-4 py-3 btn-squircle shadow-2xl border border-indigo-400/30 flex items-center justify-center active:scale-95 transition-transform touch-target-sm"
+   style="border-radius: 20px; bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.5), 0 8px 10px -6px rgba(79, 70, 229, 0.4);">
+    <span class="text-xs tracking-wide font-black">Nueva Venta</span>
+</a>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleEnvioRow(tr) {
+    const detail = tr.nextElementSibling;
+    if (detail && detail.classList.contains('envio-detail-row')) {
+        detail.classList.toggle('hidden');
+        // Highlight the active row
+        tr.classList.toggle('bg-indigo-50/40');
+    }
+}
+function toggleEnvioMobile(id) {
+    const el = document.getElementById(id);
+    if (el) {
+        el.classList.toggle('hidden');
+    }
+}
+</script>
+{% endblock %}

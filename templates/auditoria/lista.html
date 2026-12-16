@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Auditoría — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-user-shield mr-2"></i> Auditoría{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
+    <div>
+        <h1 class="text-3xl font-bold text-slate-800 dark:text-slate-100">Auditoría</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Registro de todos los cambios en el sistema</p>
+    </div>
+    <a href="/ui/auditoria/exportar" class="btn-action-slate mt-3 sm:mt-0 flex items-center gap-2 px-4 py-2.5 text-sm">
+        <i class="fas fa-file-csv"></i> Exportar CSV
+    </a>
+</div>
+
+<!-- Search + Filters -->
+<form method="get" class="mb-6 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4">
+    <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+        <div class="relative flex-1">
+            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-sm"></i>
+            <input type="text" name="q" value="{{ q }}" placeholder="Buscar por objeto, modelo o usuario..."
+                   class="w-full pl-10 pr-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition">
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Acción</label>
+            <select name="accion" class="border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition">
+                <option value="">Todas</option>
+                <option value="CREAR" {% if accion_actual == 'CREAR' %}selected{% endif %}>Crear</option>
+                <option value="EDITAR" {% if accion_actual == 'EDITAR' %}selected{% endif %}>Editar</option>
+                <option value="ELIMINAR" {% if accion_actual == 'ELIMINAR' %}selected{% endif %}>Eliminar</option>
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Modelo</label>
+            <select name="modelo" class="border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition">
+                <option value="">Todos</option>
+                {% for m in modelos_unicos %}
+                <option value="{{ m }}" {% if modelo_actual == m %}selected{% endif %}>{{ m }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">Usuario</label>
+            <select name="usuario" class="border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition">
+                <option value="">Todos</option>
+                {% for u in usuarios_unicos %}
+                <option value="{{ u }}" {% if usuario_actual == u %}selected{% endif %}>{{ u }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn-action-indigo px-4 py-2 text-sm flex items-center gap-1.5">
+            <i class="fas fa-filter"></i> Filtrar
+        </button>
+        <a href="/ui/auditoria" class="btn-action-slate px-4 py-2 text-sm flex items-center justify-center gap-1.5">
+            <i class="fas fa-times"></i> Limpiar
+        </a>
+    </div>
+</form>
+
+{% if registros_list %}
+<div class="space-y-3">
+    {% for r in registros_list %}
+    <a href="/ui/auditoria/detalle?id={{ r.pk }}"
+       class="block bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 hover:shadow-md hover:border-indigo-200 transition group">
+        <div class="flex items-center gap-4">
+            <!-- Icon -->
+            <div class="w-10 h-10 rounded-xl bg-slate-50 dark:bg-slate-800 flex items-center justify-center shrink-0">
+                <i class="fas {{ r.icono_accion }} text-lg"></i>
+            </div>
+            <!-- Content -->
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="px-2 py-0.5 rounded-full text-xs font-bold {{ r.badge_accion }}">{{ r.get_accion_display }}</span>
+                    <span class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ r.modelo }}</span>
+                    <span class="text-sm text-slate-500 dark:text-slate-400 truncate">{{ r.objeto_repr }}</span>
+                </div>
+                <div class="mt-1 flex items-center gap-4 text-xs text-slate-400 dark:text-slate-500">
+                    <span><i class="fas fa-user mr-1"></i>{{ r.usuario.username|default("Sistema") }}</span>
+                    <span><i class="fas fa-clock mr-1"></i>{{ r.fecha }}</span>
+                    {% if r.ip %}<span><i class="fas fa-globe mr-1"></i>{{ r.ip }}</span>{% endif %}
+                    {% if r.cambios %}
+                    <span><i class="fas fa-code-compare mr-1"></i>{{ r.cambios|length }} campo{% if r.cambios|length != 1 %}s{% endif %}</span>
+                    {% endif %}
+                </div>
+            </div>
+            <!-- Arrow -->
+            <i class="fas fa-chevron-right text-slate-300 dark:text-slate-600 group-hover:text-indigo-400 transition"></i>
+        </div>
+    </a>
+    {% endfor %}
+</div>
+{% set page_obj = pagination %}{% set query_string = "" %}{% include "includes/pagination.html" %}
+{% else %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-12 text-center">
+    <div class="h-14 w-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-shield-halved text-slate-400 dark:text-slate-500 text-2xl"></i>
+    </div>
+    <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">Sin registros de auditoría</h3>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Los cambios se registrarán automáticamente.</p>
+</div>
+{% endif %}
+{% endblock %}

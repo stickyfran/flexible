@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Remito Taller #{{ remito.pk }} — {{ taller.nombre }}</title>
+<script>
+window.addEventListener('load', function () {
+    try {
+        var params = new URLSearchParams(window.location.search || '');
+        if (params.get('preview') === '1') return;
+        setTimeout(function () { window.print(); }, 200);
+    } catch (e) {}
+});
+window.addEventListener('afterprint', function () {
+    try {
+        var params = new URLSearchParams(window.location.search || '');
+        if (params.get('preview') === '1') return;
+        window.close();
+    } catch (e) {}
+});
+</script>
+<style>
+    /* Mismas dimensiones que templates/ventas/remito.html (150mm × 100mm) */
+    @page {
+        size: 150mm 100mm;
+        margin: 0;
+    }
+    @media print {
+        html, body { margin: 0; padding: 0; }
+        body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .no-print { display: none !important; }
+        .label { box-shadow: none !important; margin: 0 !important; border: none !important; }
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+        font-family: Arial, Helvetica, sans-serif;
+        font-size: 9pt;
+        color: #000;
+        background: #e5e7eb;
+    }
+    .label {
+        width: 150mm;
+        height: 100mm;
+        padding: 2mm;
+        margin: 20px auto;
+        background: #fff;
+        overflow: hidden;
+        position: relative;
+        box-shadow: 0 2px 12px rgba(0,0,0,.12);
+        border: 1px solid #ccc;
+    }
+    .label-inner {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .hdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1.5pt solid #000;
+        padding-bottom: 1.5mm;
+        margin-bottom: 1.5mm;
+    }
+    .hdr-left { display: flex; align-items: center; gap: 2mm; }
+    .hdr-logo { max-height: 10mm; max-width: 25mm; object-fit: contain; }
+    .hdr-empresa { font-size: 12pt; font-weight: 900; letter-spacing: -.3px; }
+    .hdr-right { text-align: right; }
+    .hdr-remito { font-size: 11pt; font-weight: 900; letter-spacing: .5px; }
+    .hdr-num { font-size: 9pt; font-weight: 700; }
+    .hdr-fecha { font-size: 8pt; color: #444; }
+
+    .sec-title {
+        font-size: 7pt;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .8px;
+        color: #555;
+        border-bottom: .5pt solid #999;
+        padding-bottom: .5mm;
+        margin-bottom: .5mm;
+    }
+
+    .irow { display: flex; gap: 1mm; line-height: 1.3; }
+    .ilbl { font-size: 8pt; color: #555; min-width: 14mm; flex-shrink: 0; }
+    .ival { font-size: 8pt; font-weight: 700; word-break: break-word; }
+
+    .itbl { width: 100%; border-collapse: collapse; }
+    .itbl th {
+        font-size: 7pt; font-weight: 700; text-transform: uppercase;
+        text-align: left; border-bottom: .8pt solid #000; padding: .5mm 1mm;
+        letter-spacing: .5px; color: #333;
+    }
+    .itbl th.r { text-align: right; }
+    .itbl td { font-size: 8pt; padding: .4mm 1mm; border-bottom: .3pt solid #ddd; }
+    .itbl td.r { text-align: right; font-weight: 700; }
+    .itbl td.cell-id { font-weight: 700; font-family: "Courier New", monospace; font-size: 7pt; }
+    .itbl td.estado { font-size: 7pt; line-height: 1.15; }
+    .itbl td.abono { font-size: 7pt; white-space: nowrap; }
+    .cell-art-line {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1.5mm;
+        line-height: 1.15;
+    }
+    .cell-art-line .art-nombre { font-weight: 700; min-width: 0; flex: 1; }
+    .cell-art-line .art-meta {
+        font-size: 6.5pt; color: #555; font-weight: 400;
+        text-align: right; white-space: nowrap; flex-shrink: 0;
+    }
+    .tbl-sub { font-size: 6pt; color: #444; margin-top: .15mm; line-height: 1.1; }
+
+    .total-abono {
+        display: flex; justify-content: flex-end; align-items: baseline;
+        gap: 2mm; margin-top: 1mm; padding-top: .8mm;
+        border-top: .6pt solid #000; font-size: 8pt; font-weight: 700;
+    }
+    .total-abono span.lbl { font-weight: 700; color: #333; }
+    .total-abono span.val { font-size: 10pt; letter-spacing: -.3px; }
+
+    .ftr {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        border-top: .5pt solid #999; padding-top: 1mm; margin-top: 1mm;
+        font-size: 7pt; color: #777;
+    }
+
+    .print-bar {
+        text-align: center; padding: 16px; background: #fff;
+        display: flex; justify-content: center; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .print-btn {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: #4f46e5; color: #fff; border: none;
+        padding: 10px 24px; border-radius: 8px; font-size: 11pt;
+        font-weight: 700; cursor: pointer; font-family: Arial, sans-serif;
+    }
+    .print-btn:hover { background: #4338ca; }
+    .back-link {
+        display: inline-flex; align-items: center; gap: 6px;
+        color: #64748b; text-decoration: none; font-size: 10pt;
+        font-weight: 600; font-family: Arial, sans-serif;
+    }
+    .back-link:hover { color: #334155; }
+</style>
+</head>
+<body>
+
+<div class="print-bar no-print">
+    <button class="print-btn" onclick="window.print()">🖨️ Imprimir Etiqueta</button>
+    <a href="/ui/talleres/{{ taller.pk }}" class="back-link">← Volver a {{ taller.nombre }}</a>
+</div>
+
+<div class="label">
+    <div class="label-inner">
+
+        <div class="hdr">
+            <div class="hdr-left">
+                {% if app_logo_url %}
+                <img src="{{ app_logo_url }}" alt="{{ app_nombre }}" class="hdr-logo">
+                {% endif %}
+                <span class="hdr-empresa">{{ app_nombre }}</span>
+            </div>
+            <div class="hdr-right">
+                <div class="hdr-remito">REM. TALLER</div>
+                <div class="hdr-num">N° {{ remito.pk }}</div>
+                <div class="hdr-fecha">{{ remito.fecha }}</div>
+            </div>
+        </div>
+
+        <div style="flex: 1; overflow: hidden; display: flex; flex-direction: column; min-height: 0;">
+            <div class="irow" style="margin-bottom: 1mm;">
+                <span class="ilbl">Taller:</span>
+                <span class="ival">{{ taller.nombre }}</span>
+            </div>
+            {% if taller.contacto %}
+            <div class="irow" style="margin-bottom: 1mm;">
+                <span class="ilbl">Contacto:</span>
+                <span class="ival">{{ taller.contacto }}</span>
+            </div>
+            {% endif %}
+
+            <div style="flex: 1; overflow: hidden;">
+                <div class="sec-title">Unidades ({{ unidades|length }})</div>
+                <table class="itbl">
+                    <thead>
+                        <tr>
+                            <th style="width:11%;">ID</th>
+                            <th style="width:34%;">Artículo</th>
+                            <th style="width:28%;">Estado</th>
+                            <th class="r" style="width:27%;">Abono confección</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in unidades %}
+                        <tr>
+                            <td class="cell-id">#{{ u.pk }}</td>
+                            <td>
+                                <div class="cell-art-line">
+                                    <span class="art-nombre">{% if u.modelo %}{{ u.modelo.nombre }}{% else %}Personalizada{% endif %}</span>
+                                    {% if u.modelo or u.notas_medidas %}
+                                    <span class="art-meta">{% if u.modelo %}{{ u.modelo.talle }} · {{ u.modelo.color }}{% else %}{{ u.notas_medidas }}{% endif %}</span>
+                                    {% endif %}
+                                </div>
+                                {% if u.notas_produccion %}
+                                <div class="tbl-sub">{{ u.notas_produccion }}</div>
+                                {% endif %}
+                            </td>
+                            <td class="estado">
+                                {% if u.estado_produccion == 'STOCK' %}
+                                    Recibido — en stock
+                                {% elif u.estado_produccion == 'CONFECCION' %}
+                                    En confección
+                                {% else %}
+                                    {{ u.get_estado_produccion_display }}
+                                {% endif %}
+                            </td>
+                            <td class="r abono">
+                                {% if remito.tipo == 'CORTE' %}
+                                    {% if u.pagado_corte %}
+                                        Sí · ${{ u.costo_corte_real|pesos }}
+                                    {% else %}
+                                        No
+                                    {% endif %}
+                                {% elif remito.tipo == 'CONFECCION' %}
+                                    {% if u.pagado_confeccion %}
+                                        Sí · ${{ u.costo_confeccion_real|pesos }}
+                                    {% else %}
+                                        No
+                                    {% endif %}
+                                {% else %}
+                                    {# MIXTO: mostrar ambos estados #}
+                                    {% if u.pagado_corte %}Corte: Sí{% else %}Corte: No{% endif %}
+                                    {% if u.pagado_confeccion %} · Conf: Sí · ${{ u.costo_confeccion_real|pesos }}{% else %} · Conf: No{% endif %}
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                <div class="total-abono">
+                    <span class="lbl">Total abonado:</span>
+                    <span class="val">${{ total_abonado_remito|pesos }}</span>
+                </div>
+            </div>
+
+            {% if remito.notas %}
+            <div style="font-size: 6pt; color: #333; margin-top: 1mm; word-break: break-word; line-height: 1.2;">
+                {{ remito.notas }}
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="ftr">
+            <span>{{ taller.nombre }} · Remito #{{ remito.pk }}</span>
+            <span>{{ app_nombre }}</span>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>

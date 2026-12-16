@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Stock — {{ app_name }}{% endblock %}
+{% block page_title %}Stock Valorizado ({{ total_unidades }} unidades){% endblock %}
+{% block header_actions %}
+<a href="/ui/stock/unidades" class="btn-action-indigo px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm flex items-center gap-1.5 whitespace-nowrap">
+    <i class="fas fa-boxes-stacked"></i> <span class="hidden sm:inline">Unidades y Lotes</span>
+</a>
+<a href="/ui/stock/reconciliar-preview" class="btn-action-amber px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap">
+    <i class="fas fa-scale-balanced"></i> Auditoría
+</a>
+{% endblock %}
+{% block content %}
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <p class="text-xs uppercase text-slate-400 font-semibold">Valor Costo</p>
+        <p class="text-2xl font-bold font-mono mt-1">${{ valor_costo|pesos }}</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <p class="text-xs uppercase text-slate-400 font-semibold">Valor PVP</p>
+        <p class="text-2xl font-bold font-mono text-indigo-600 dark:text-indigo-400 mt-1">${{ valor_pvp|pesos }}</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <p class="text-xs uppercase text-slate-400 font-semibold">Margen Potencial</p>
+        <p class="text-2xl font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">${{ margen_potencial|pesos }}</p>
+    </div>
+</div>
+
+<!-- Depósitos (cards iguales a /produccion/depositos/) -->
+<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div class="text-xs font-bold uppercase text-slate-500"><i class="fas fa-warehouse text-amber-500 mr-1.5"></i>Depósitos</div>
+    <form hx-post="/ui/depositos/crear" hx-target="#res-dep-new" hx-swap="innerHTML" class="flex flex-wrap items-center gap-2 text-xs">
+        <input type="text" name="nombre" required placeholder="Nombre nuevo depósito..." class="input input-bordered input-xs w-48" />
+        <input type="text" name="descripcion" placeholder="Descripción opcional..." class="input input-bordered input-xs w-48" />
+        <button type="submit" class="btn btn-xs btn-primary">+ Nuevo Depósito</button>
+        <span id="res-dep-new"></span>
+    </form>
+</div>
+{% if depositos %}
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
+    {% for d in depositos %}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm flex flex-col justify-between gap-3">
+        <div>
+            <div class="flex items-center justify-between gap-2">
+                <h3 class="font-bold text-slate-800 dark:text-slate-100 truncate"><i class="fas fa-warehouse text-amber-500 mr-1.5"></i>{{ d.nombre }}</h3>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 shrink-0">{{ d.unidades_cnt }} uds</span>
+            </div>
+            {% if d.descripcion %}<p class="text-xs text-slate-500 mt-1">{{ d.descripcion }}</p>{% endif %}
+            {% if d.ultimas %}
+            <div class="mt-3 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                <p class="text-[10px] uppercase font-bold text-slate-400">Últimas Unidades</p>
+                {% for u in d.ultimas %}
+                <div class="flex items-center justify-between gap-2 text-xs">
+                    <span class="truncate"><strong class="font-mono text-indigo-600">#{{ u.id }}</strong> {{ u.nombre }} {{ u.talle }}</span>
+                    <a href="/ui/ventas/nuevo-pedido" class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-600 hover:bg-indigo-100 text-[10px] font-bold shrink-0"><i class="fas fa-bolt mr-0.5"></i>Vender</a>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+            <a href="/ui/depositos/{{ d.id }}" class="text-indigo-600 hover:underline font-semibold">Gestionar Depósito ({{ d.unidades_cnt }})</a>
+            <a href="/ui/stock/unidades" class="text-slate-500 hover:underline">Ver Stock</a>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-2 text-xs">
+            <a href="/ui/stock/unidades" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-semibold">Unidades y Lotes</a>
+            <a href="/ui/stock/reconciliar-preview" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Auditoría / Reconciliar Stock</a>
+            <button type="button" hx-post="/ui/stock/reconciliar-apply" hx-target="#res-stock-tr" hx-swap="innerHTML" class="px-3 py-1.5 rounded-xl border border-emerald-300 text-emerald-700 font-semibold cursor-pointer">Reconciliar Ahora</button>
+        </div>
+        <form hx-post="/ui/stock/transicion" hx-target="#res-stock-tr" hx-swap="innerHTML" class="flex flex-wrap items-center gap-2 text-xs">
+            <input type="number" name="unidad_id" placeholder="ID Unidad" required class="w-28 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-lg px-2.5 py-1.5">
+            <select name="nuevo_estado" class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-lg px-2.5 py-1.5">
+                <option value="PENDIENTE">PENDIENTE</option>
+                <option value="CORTE">CORTE</option>
+                <option value="CORTE_LISTO">CORTE_LISTO</option>
+                <option value="CONFECCION">CONFECCION</option>
+                <option value="STOCK">STOCK</option>
+            </select>
+            <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">Mover</button>
+            <span id="res-stock-tr"></span>
+        </form>
+        <button type="button" hx-get="/ui/stock" hx-target="body" hx-swap="outerHTML" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold cursor-pointer">Refrescar</button>
+    </div>
+    <!-- Mobile cards (<640px) -->
+    <div class="sm:hidden divide-y divide-slate-100 dark:divide-slate-800">
+        {% for b in por_estado %}
+        <div class="p-3 flex items-center justify-between gap-2 text-xs">
+            <div>
+                <div class="font-bold text-slate-800 dark:text-slate-100">{{ b.clave }}</div>
+                <div class="text-slate-500">{{ b.unidades }} unidades</div>
+            </div>
+            <div class="text-right font-mono">
+                <div class="font-bold text-emerald-600">PVP ${{ b.pvp_ars|pesos }}</div>
+                <div class="text-[11px] text-slate-400">Costo ${{ b.costo_ars|pesos }}</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    <div class="hidden sm:block overflow-x-auto">
+        <table class="w-full text-sm text-left" hx-get="/ui/stock" hx-trigger="every 60s" hx-swap="outerHTML">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
+                <tr><th class="px-4 py-3">Estado</th><th class="px-4 py-3">Unidades</th><th class="px-4 py-3">Costo ARS</th><th class="px-4 py-3">PVP ARS</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                {% for b in por_estado %}
+                <tr><td class="px-4 py-3 font-semibold">{{ b.clave }}</td><td class="px-4 py-3">{{ b.unidades }}</td><td class="px-4 py-3 font-mono">${{ b.costo_ars|pesos }}</td><td class="px-4 py-3 font-mono">${{ b.pvp_ars|pesos }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+
+{% block title %}Facturar Pedido #{{ hdr.id }} — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-file-invoice-dollar mr-2"></i> <a href="/ui/pedidos/{{ hdr.id }}" class="hover:text-slate-700 dark:hover:text-slate-200">Pedido #{{ hdr.id }}</a> / Facturar{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-6">
+
+    {% if comprobante_existente %}
+    <div class="bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 rounded-2xl p-6 text-center space-y-3">
+        <i class="fas fa-check-circle text-green-500 text-4xl"></i>
+        <h2 class="text-lg font-bold text-green-800 dark:text-green-300">Este pedido ya fue facturado</h2>
+        <p class="text-sm text-green-700 dark:text-green-300">
+            {{ comprobante_existente.tipo_label }} {{ comprobante_existente.numero_fmt }} — CAE: <span class="font-mono font-bold">{{ comprobante_existente.cae }}</span>
+        </p>
+        <a href="/ui/pedidos/{{ hdr.id }}"
+           class="btn-action-emerald inline-flex items-center gap-1.5 mt-2 px-4 py-2 text-sm">
+            <i class="fas fa-arrow-left"></i> Volver al pedido
+        </a>
+    </div>
+    {% else %}
+
+    <!-- Resumen del pedido -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100">
+                <i class="fas fa-shopping-bag mr-2 text-orange-500"></i>
+                Pedido #{{ hdr.id }}
+            </h2>
+            <span class="text-2xl font-black text-orange-600">${{ hdr.monto_total|pesos }}</span>
+        </div>
+        {% if hdr.cliente_nombre %}
+        <div class="text-sm text-slate-600 dark:text-slate-300">
+            <i class="fas fa-user mr-1"></i> {{ hdr.cliente_nombre }}
+            {% if hdr.cliente_telefono %}· <i class="fas fa-phone mr-1"></i> {{ hdr.cliente_telefono }}{% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Emisor -->
+    <div class="bg-slate-50 dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 text-sm">
+        <h3 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase mb-2">Datos del Emisor</h3>
+        <div class="grid grid-cols-2 gap-2 text-slate-600 dark:text-slate-300">
+            <div><span class="font-semibold text-slate-800 dark:text-slate-100">CUIT:</span> {{ config.cuit }}</div>
+            <div><span class="font-semibold text-slate-800 dark:text-slate-100">Razón Social:</span> {{ config.razon_social }}</div>
+            <div><span class="font-semibold text-slate-800 dark:text-slate-100">Condición IVA:</span> {{ config.condicion_iva_display }}</div>
+            <div><span class="font-semibold text-slate-800 dark:text-slate-100">Punto de Venta:</span> {{ config.punto_venta_fmt }}</div>
+        </div>
+        {% if config.homologacion %}
+        <div class="mt-2">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300">
+                <i class="fas fa-flask"></i> MODO HOMOLOGACIÓN / TESTING
+            </span>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Formulario receptor -->
+    <form hx-post="/ui/fiscal/facturar-manual" hx-target="#res-facturar-pedido" hx-swap="innerHTML" class="space-y-6">
+        <input type="hidden" name="pedido_id" value="{{ hdr.id }}">
+        <input type="hidden" name="total" value="{{ hdr.monto_total }}">
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 space-y-5">
+            <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">
+                <i class="fas fa-user-tie mr-2 text-orange-500"></i> Datos del Receptor
+            </h3>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label for="condicion_iva_receptor" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                        Condición IVA
+                    </label>
+                    <select id="condicion_iva_receptor" name="condicion_iva"
+                            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500 outline-none transition">
+                        <option value="CF" {% if condicion_iva_default == 'CF' %}selected{% endif %}>Consumidor Final</option>
+                        <option value="RI" {% if condicion_iva_default == 'RI' %}selected{% endif %}>Responsable Inscripto</option>
+                        <option value="MONO" {% if condicion_iva_default == 'MONO' %}selected{% endif %}>Monotributista</option>
+                        <option value="EXENTO" {% if condicion_iva_default == 'EXENTO' %}selected{% endif %}>Exento</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="nro_doc_receptor" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                        CUIT / DNI
+                    </label>
+                    <input type="text" id="nro_doc_receptor" name="nro_doc"
+                           value="{{ nro_doc_default }}"
+                           class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 text-sm font-mono focus:ring-2 focus:ring-orange-500 outline-none transition"
+                           placeholder="20-12345678-9">
+                </div>
+
+                <div class="md:col-span-2">
+                    <label for="razon_social_receptor" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                        Razón Social / Nombre
+                    </label>
+                    <input type="text" id="razon_social_receptor" name="razon_social"
+                           value="{{ razon_social_default }}"
+                           class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500 outline-none transition"
+                           placeholder="Consumidor Final">
+                </div>
+            </div>
+        </div>
+
+        <!-- Detalles fiscales -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 space-y-5">
+            <h3 class="text-base font-bold text-slate-800 dark:text-slate-100">
+                <i class="fas fa-calculator mr-2 text-orange-500"></i> Detalle Fiscal
+            </h3>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label for="alicuota_iva" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                        Alícuota IVA
+                    </label>
+                    <select id="alicuota_iva" name="alicuota_iva"
+                            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500 outline-none transition">
+                        {% for a in alicuotas %}
+                        <option value="{{ a.porcentaje }}" {% if a.porcentaje == 21 %}selected{% endif %}>
+                            {{ a.descripcion }} ({{ a.porcentaje }}%)
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div>
+                    <label for="jurisdiccion" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1">
+                        Jurisdicción <span class="text-slate-400 dark:text-slate-500 normal-case">(opcional)</span>
+                    </label>
+                    <select id="jurisdiccion" name="jurisdiccion"
+                            class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500 outline-none transition">
+                        <option value="">— Sin jurisdicción —</option>
+                        {% for j in jurisdicciones %}
+                        <option value="{{ j.pk }}">{{ j.nombre }} ({{ j.alicuota_iibb }}%)</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <!-- Desglose estimado -->
+            <div class="bg-slate-50 dark:bg-slate-800 rounded-xl p-4 text-sm" id="desglose">
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div>
+                        <div class="text-xs text-slate-400 dark:text-slate-500 uppercase">Neto (estimado)</div>
+                        <div class="font-bold text-slate-700 dark:text-slate-200" id="neto-estimado">—</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-400 dark:text-slate-500 uppercase">IVA</div>
+                        <div class="font-bold text-orange-600" id="iva-estimado">—</div>
+                    </div>
+                    <div>
+                        <div class="text-xs text-slate-400 dark:text-slate-500 uppercase">Total</div>
+                        <div class="font-bold text-slate-800 dark:text-slate-100 text-lg">${{ hdr.monto_total|pesos }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="res-facturar-pedido"></div>
+
+        <!-- Acción -->
+        <div class="flex items-center gap-3">
+            <button type="submit"
+                    class="btn-action-orange flex-1 py-3 px-6 text-base justify-center shadow-lg hover:shadow-xl">
+                <i class="fas fa-paper-plane mr-2"></i> Emitir Comprobante
+            </button>
+            <a href="/ui/pedidos/{{ hdr.id }}"
+               class="btn-action-slate px-5 py-3 text-sm flex items-center justify-center">
+                Cancelar
+            </a>
+        </div>
+    </form>
+
+    {% endif %}
+</div>
+
+<script>
+(function() {
+    const total = {{ hdr.monto_total_num|default(0) }};
+    const alicSelect = document.getElementById('alicuota_iva');
+    const netoEl = document.getElementById('neto-estimado');
+    const ivaEl = document.getElementById('iva-estimado');
+    function calcDesglose() {
+        if (!alicSelect || !netoEl || !ivaEl) return;
+        const pct = parseFloat(alicSelect.value) || 21;
+        const neto = total / (1 + pct / 100);
+        const iva = total - neto;
+        netoEl.textContent = '$' + neto.toFixed(2);
+        ivaEl.textContent = '$' + iva.toFixed(2);
+    }
+    if (alicSelect) {
+        alicSelect.addEventListener('change', calcDesglose);
+        calcDesglose();
+    }
+})();
+</script>
+{% endblock %}

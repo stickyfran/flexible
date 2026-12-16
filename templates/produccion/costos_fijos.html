@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Costos Fijos — {{ app_name }}{% endblock %}
+{% block page_title %}Costos Fijos Mensuales ({{ costos | length }}){% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="flex justify-end gap-2">
+        <a href="/ui/costos" class="btn btn-xs btn-outline">Volver a Costos</a>
+        <a href="/ui/costos/equilibrio" class="btn btn-xs btn-outline">Punto de Equilibrio</a>
+    </div>
+
+    <div id="res-cf" class="text-xs"></div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <h3 class="font-bold text-sm mb-3">Nuevo Costo Fijo</h3>
+        <form method="post" action="/ui/costos/fijos" class="grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs items-end">
+            <div>
+                <label class="block text-slate-500 mb-1">Empresa</label>
+                <input type="text" name="empresa" required class="input input-bordered input-xs w-full" />
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Servicio</label>
+                <input type="text" name="servicio" required class="input input-bordered input-xs w-full" />
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Monto</label>
+                <input type="number" step="0.01" name="monto" required class="input input-bordered input-xs w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Moneda</label>
+                <select name="moneda" class="select select-bordered select-xs w-full">
+                    <option value="ARS">ARS</option>
+                    <option value="USD">USD</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Periodicidad</label>
+                <select name="periodicidad" class="select select-bordered select-xs w-full">
+                    <option value="MENSUAL">MENSUAL</option>
+                    <option value="BIMESTRAL">BIMESTRAL</option>
+                    <option value="ANUAL">ANUAL</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-xs btn-primary">Guardar</button>
+        </form>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto shadow-sm">
+        <table class="table table-xs w-full">
+            <thead>
+                <tr class="text-xs uppercase text-slate-500">
+                    <th>Empresa</th>
+                    <th>Servicio</th>
+                    <th>Periodicidad</th>
+                    <th class="text-right">Monto</th>
+                    <th>Estado</th>
+                    <th class="text-right">Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in costos %}
+                <tr class="hover">
+                    <td class="font-semibold">{{ c.empresa }}</td>
+                    <td>{{ c.servicio }}</td>
+                    <td class="font-mono text-xs">{{ c.periodicidad }}</td>
+                    <td class="text-right font-mono">{{ c.moneda }} ${{ c.monto }}</td>
+                    <td>
+                        {% if c.activo %}
+                            <span class="badge badge-xs badge-success">Activo</span>
+                        {% else %}
+                            <span class="badge badge-xs badge-ghost">Inactivo</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-right">
+                        <button hx-post="/ui/costos/fijos/{{ c.id }}/toggle" hx-target="#res-cf" hx-swap="innerHTML" class="btn btn-xs btn-outline">Alternar</button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center py-6 text-slate-400">No hay costos fijos cargados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

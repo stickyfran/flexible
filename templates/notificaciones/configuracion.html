@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Configuración de Alertas — {{ app_name }}{% endblock %}
+{% block page_title %}Configuración de Alertas{% endblock %}
+{% block content %}
+<div class="max-w-xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
+    <form hx-post="/ui/notificaciones/configuracion" hx-target="#res-cfg-alerta" hx-swap="innerHTML" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-xs uppercase text-slate-500 font-semibold mb-1">Stock mínimo por modelo</label>
+                <input type="number" min="0" name="stock_minimo_por_modelo" value="{{ stock_min }}" required
+                       class="w-full border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2 text-sm font-mono">
+            </div>
+            <div>
+                <label class="block text-xs uppercase text-slate-500 font-semibold mb-1">Días retraso producción</label>
+                <input type="number" min="1" name="dias_retraso_produccion" value="{{ dias_ret }}" required
+                       class="w-full border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2 text-sm font-mono">
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold cursor-pointer">Guardar Umbrales</button>
+            <a href="/ui/notificaciones" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">Volver a Notificaciones</a>
+        </div>
+        <div id="res-cfg-alerta" class="text-sm"></div>
+    </form>
+</div>
+{% endblock %}

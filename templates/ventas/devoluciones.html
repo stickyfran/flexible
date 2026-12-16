@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Devoluciones y Cambios — {{ app_name }}{% endblock %}
+{% block page_title %}Devoluciones y Cambios ({{ periodo }}){% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <form method="get" action="/ui/ventas/devoluciones" class="flex items-end gap-2 text-xs">
+            <div>
+                <label class="block text-slate-500 mb-1">Período</label>
+                <input type="month" name="periodo" value="{{ periodo }}" class="input input-bordered input-xs" />
+            </div>
+            <button type="submit" class="btn btn-xs btn-primary">Consultar</button>
+        </form>
+        <a href="/ui/pedidos" class="btn btn-xs btn-outline">Volver a Pedidos</a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-3xl" hx-get="/ui/ventas/devoluciones?periodo={{ periodo }}" hx-trigger="every 120s" hx-swap="outerHTML">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Ítems vendidos</div>
+            <div class="text-2xl font-bold mt-1">{{ total_items_venta }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Devoluciones / Cambios</div>
+            <div class="text-2xl font-bold mt-1">{{ items_devolucion_o_cambio }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Tasa</div>
+            <div class="text-2xl font-bold font-mono mt-1">{{ tasa_pct }}%</div>
+        </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <h3 class="font-bold text-sm mb-3">Registrar Devolución o Cambio de Talle</h3>
+        <form hx-post="/ui/ventas/devoluciones/registrar" hx-target="#res-dev-reg" hx-swap="innerHTML" class="flex flex-wrap items-end gap-2 text-xs">
+            <div>
+                <label class="block text-slate-500 mb-1">ID DetallePedido</label>
+                <input type="number" name="detalle_pedido_id" required class="input input-bordered input-xs w-32 font-mono" />
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Acción</label>
+                <select name="tipo_accion" class="select select-bordered select-xs">
+                    <option value="DEVOLUCION">Devolución (reingreso a STOCK)</option>
+                    <option value="CAMBIO">Cambio de Talle / Unidad</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Nueva Unidad ID (solo Cambio)</label>
+                <input type="number" name="nueva_unidad_id" placeholder="Opcional" class="input input-bordered input-xs w-36 font-mono" />
+            </div>
+            <button type="submit" class="btn btn-xs btn-warning">Ejecutar</button>
+        </form>
+        <div id="res-dev-reg" class="mt-2 text-xs"></div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto shadow-sm">
+        <table class="table table-xs w-full">
+            <thead>
+                <tr class="text-xs uppercase text-slate-500">
+                    <th>Fecha</th>
+                    <th>Pedido</th>
+                    <th>Comprador</th>
+                    <th>Ítem</th>
+                    <th>Tipo</th>
+                    <th class="text-right">Importe</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in items_list %}
+                <tr class="hover">
+                    <td class="font-mono">{{ d.fecha_creacion }}</td>
+                    <td><a href="/ui/pedidos/{{ d.pedido_id }}" class="text-indigo-600 hover:underline font-mono">#{{ d.pedido_id }}</a></td>
+                    <td class="font-medium">{{ d.nombre_comprador }}</td>
+                    <td>{{ d.descripcion }}</td>
+                    <td><span class="badge badge-xs badge-warning">{{ d.tipo_item }}</span></td>
+                    <td class="text-right font-mono">${{ d.precio_final_cobrado }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center py-6 text-slate-400">Sin devoluciones o cambios en {{ periodo }}.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

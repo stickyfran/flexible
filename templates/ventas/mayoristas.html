@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Remitos Mayoristas — {{ app_name }}{% endblock %}
+{% block page_title %}Remitos Mayoristas ({{ total_remitos }}){% endblock %}
+{% block content %}
+<div class="space-y-4">
+    <div class="flex justify-end gap-2">
+        <a href="/ui/ventas/clientes" class="btn btn-xs btn-primary">Clientes Mayoristas y Depósitos</a>
+        <a href="/ui/pedidos" class="btn btn-xs btn-outline">Pedidos</a>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left" hx-get="/ui/ventas/mayoristas" hx-trigger="every 120s" hx-swap="outerHTML">
+                <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
+                    <tr><th class="px-4 py-3">ID</th><th class="px-4 py-3">Cliente</th><th class="px-4 py-3">Prendas</th><th class="px-4 py-3">Mercadería ARS</th><th class="px-4 py-3">Acciones</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                    {% for r in remitos %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td class="px-4 py-3 font-mono text-xs">#{{ r.remito_id }}</td>
+                        <td class="px-4 py-3 font-semibold">{{ r.cliente }}</td>
+                        <td class="px-4 py-3 font-mono">{{ r.cantidad_prendas }}</td>
+                        <td class="px-4 py-3 font-mono">${{ r.monto_mercaderia_ars|pesos }}</td>
+                        <td class="px-4 py-3 space-x-2">
+                            <a href="/ui/ventas/remitos/{{ r.remito_id }}" target="_blank" class="text-slate-700 dark:text-slate-200 hover:underline text-xs font-semibold">Ver</a>
+                            <a href="/api/ventas/remito-mayorista-typst?id={{ r.remito_id }}&format=pdf" target="_blank" class="text-indigo-600 hover:underline text-xs font-semibold">PDF</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

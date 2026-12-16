@@ -1,0 +1,340 @@
+{% extends "base.html" %}
+{% block title %}{{ proveedor.nombre }} — {{ app_name }}{% endblock %}
+{% block page_title %}<i class="fas fa-truck text-indigo-500 mr-1.5"></i> <span class="font-normal text-slate-500">Producción / <a href="/ui/proveedores" class="hover:underline">Proveedores</a> /</span> {{ proveedor.nombre }}{% endblock %}
+
+{% block content %}
+
+<!-- Header del Proveedor -->
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 mb-6">
+    <div class="sm:flex sm:items-start sm:justify-between">
+        <div class="flex items-center gap-4">
+            <div class="h-14 w-14 rounded-xl bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center shrink-0">
+                <i class="fas fa-truck text-orange-600 text-xl"></i>
+            </div>
+            <div>
+                <h1 class="text-2xl font-bold text-slate-800 dark:text-slate-100">{{ proveedor.nombre }}</h1>
+                <div class="flex flex-wrap gap-2 mt-1">
+                    {% if proveedor.telefono %}<span class="text-sm text-slate-500 dark:text-slate-400"><i class="fas fa-phone mr-1"></i>{{ proveedor.telefono }}</span>{% endif %}
+                    {% if proveedor.email %}<span class="text-sm text-slate-500 dark:text-slate-400"><i class="fas fa-envelope mr-1"></i>{{ proveedor.email }}</span>{% endif %}
+                    <span class="text-xs font-bold px-2 py-0.5 rounded-full {% if proveedor.moneda_cuenta == 'USD' %}bg-blue-100 text-blue-700{% else %}bg-emerald-100 text-emerald-700{% endif %}">Cuenta en {% if proveedor.moneda_cuenta == 'USD' %}USD{% else %}ARS{% endif %}</span>
+                </div>
+                {% if proveedor.direccion %}
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1"><i class="fas fa-map-marker-alt mr-1"></i>{{ proveedor.direccion }}</p>
+                {% endif %}
+            </div>
+        </div>
+        <div class="mt-4 sm:mt-0 flex items-center gap-2">
+            <a href="/ui/proveedores/{{ proveedor.pk }}/compra" class="inline-flex items-center gap-1.5 text-sm btn-action-orange font-semibold px-3 py-1.5 rounded-lg transition">
+                <i class="fas fa-file-alt"></i> Nuevo Remito
+            </a>
+            <a href="/ui/proveedores/{{ proveedor.pk }}" class="inline-flex items-center gap-1.5 text-sm text-indigo-600 hover:text-indigo-800 font-semibold">
+                <i class="fas fa-pen-to-square"></i> Editar
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Resumen de Cuenta -->
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 text-center">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Compras</div>
+        <div class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">{{ total_compras }}</div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 text-center">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Total Comprado</div>
+        <div class="text-2xl font-bold text-orange-600 mt-1">{{ proveedor.moneda_simbolo }}{{ total_comprado|pesos }}</div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 text-center">
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Total Pagado</div>
+        <div class="text-2xl font-bold text-indigo-600 mt-1">{{ proveedor.moneda_simbolo }}{{ total_pagado|pesos }}</div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 text-center">
+        {% if saldo_deudor > 0 %}
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Saldo Deudor</div>
+        <div class="text-2xl font-bold text-red-600 mt-1">{{ proveedor.moneda_simbolo }}{{ saldo_deudor|pesos }}</div>
+        {% elif saldo_deudor < 0 %}
+        <div class="text-xs font-semibold text-emerald-600 uppercase">Saldo a Favor</div>
+        <div class="text-2xl font-bold text-emerald-600 mt-1">{{ proveedor.moneda_simbolo }}{{ saldo_a_favor|pesos }}</div>
+        {% else %}
+        <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Saldo</div>
+        <div class="text-2xl font-bold text-emerald-600 mt-1">{{ proveedor.moneda_simbolo }}0</div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Notas del Proveedor -->
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5 mb-6">
+    <div class="flex items-center justify-between mb-3">
+        <h2 class="font-semibold text-slate-700 dark:text-slate-200"><i class="fas fa-sticky-note text-amber-500 mr-2"></i>Notas</h2>
+        <button onclick="document.getElementById('notas-form').classList.toggle('hidden'); document.getElementById('notas-view').classList.toggle('hidden');"
+                class="text-xs text-indigo-600 hover:text-indigo-800 font-semibold cursor-pointer">
+            <i class="fas fa-pen mr-1"></i>Editar
+        </button>
+    </div>
+    <div id="notas-view">
+        {% if proveedor.notas %}
+        <p class="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-wrap">{{ proveedor.notas }}</p>
+        {% else %}
+        <p class="text-sm text-slate-400 dark:text-slate-500 italic">Sin notas</p>
+        {% endif %}
+    </div>
+    <form id="notas-form" method="post" class="hidden">
+        
+        <textarea name="notas" rows="4" class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition">{{ proveedor.notas }}</textarea>
+        <div class="mt-2 flex items-center gap-2">
+            <button type="submit" name="guardar_notas" value="1" class="flex items-center gap-1.5 btn-action-indigo font-bold text-sm px-4 py-2 rounded-lg transition cursor-pointer">
+                <i class="fas fa-check"></i> Guardar
+            </button>
+            <button type="button" onclick="document.getElementById('notas-form').classList.add('hidden'); document.getElementById('notas-view').classList.remove('hidden');"
+                    class="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 font-semibold cursor-pointer">
+                Cancelar
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Historial de Pagos -->
+{% if pagos %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden mb-6">
+    <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+        <h2 class="font-semibold text-slate-700 dark:text-slate-200"><i class="fas fa-money-bill-wave text-emerald-500 mr-2"></i>Historial de Pagos</h2>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                    <th class="px-4 py-3 text-left">Fecha</th>
+                    <th class="px-4 py-3 text-center">Método</th>
+                    <th class="px-4 py-3 text-left">Notas</th>
+                    <th class="px-4 py-3 text-right">Monto</th>
+                    <th class="px-4 py-3 text-center"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                {% for pago in pagos %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+                    <td class="px-4 py-3 text-slate-500 dark:text-slate-400 font-mono text-xs">{{ pago.fecha }}</td>
+                    <td class="px-4 py-3 text-center">
+                        {% if pago.metodo_pago %}
+                        <span class="text-xs text-slate-600 dark:text-slate-300">{{ pago.metodo_pago.nombre }}</span>
+                        {% else %}
+                        <span class="text-xs text-slate-300 dark:text-slate-600">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-xs text-slate-500 dark:text-slate-400">{{ pago.notas|default("—") }}</td>
+                    <td class="px-4 py-3 text-right font-bold text-emerald-700 dark:text-emerald-300">{{ pago.moneda_simbolo }}{{ pago.monto|pesos }}{% if pago.moneda != proveedor.moneda_cuenta and pago.tipo_cambio %} <span class="text-xs font-normal text-slate-400 dark:text-slate-500">(TC: {{ pago.tipo_cambio }})</span>{% endif %}</td>
+                    <td class="px-4 py-3 text-center">
+                        <form method="post" action="/ui/proveedores/pago/{{ pago.pk }}/eliminar" class="inline">
+                            
+                            <button type="submit" onclick="return confirm('¿Eliminar este pago?')" class="text-red-400 hover:text-red-600 cursor-pointer" title="Eliminar pago">
+                                <i class="fas fa-times text-xs"></i>
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Compras / Remitos -->
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden mb-8">
+    <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 class="font-semibold text-slate-700 dark:text-slate-200"><i class="fas fa-file-alt text-orange-500 mr-2"></i>Remitos de Compra</h2>
+        <a href="/ui/proveedores/{{ proveedor.pk }}/compra" class="text-xs text-orange-600 hover:text-orange-800 font-semibold"><i class="fas fa-plus mr-1"></i>Nuevo remito</a>
+    </div>
+
+    {% if compras %}
+    <div class="divide-y divide-slate-100 dark:divide-slate-800">
+        {% for compra in compras %}
+        <div class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+            <div class="flex items-center justify-between px-5 py-3 cursor-pointer" onclick="document.getElementById('compra-{{ compra.pk }}').classList.toggle('hidden')">
+                {% set imgs_comp = compra.imagenes_comprobante %}
+                <div class="flex items-center gap-4 flex-wrap">
+                    <span class="font-mono font-bold text-slate-700 dark:text-slate-200">#{{ compra.pk }}</span>
+                    <span class="text-slate-500 dark:text-slate-400 text-xs">{{ compra.fecha }}</span>
+                    <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300">{{ compra.items|length }} ítems</span>
+                    {% if imgs_comp %}
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300" title="Tiene comprobantes adjuntos">
+                        <i class="fas fa-paperclip"></i> {{ imgs_comp|length }} foto{% if imgs_comp|length != 1 %}s{% endif %}
+                    </span>
+                    {% endif %}
+                </div>
+                
+                <div class="flex items-center gap-4">
+                    <span class="font-bold text-orange-700 dark:text-orange-300">${{ compra.total|pesos }}</span>
+                    <i class="fas fa-chevron-down text-slate-400 dark:text-slate-500 text-xs"></i>
+                </div>
+            </div>
+            <!-- Detalle expandible -->
+            <div id="compra-{{ compra.pk }}" class="hidden px-5 pb-4">
+                {% if compra.items %}
+                <table class="w-full text-sm mb-3">
+                    <thead class="text-xs text-slate-500 dark:text-slate-400 uppercase">
+                        <tr>
+                            <th class="py-1 text-left">Insumo</th>
+                            <th class="py-1 text-right">Cantidad</th>
+                            <th class="py-1 text-right">Precio Unit.</th>
+                            <th class="py-1 text-center">Moneda</th>
+                            <th class="py-1 text-right">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        {% for item in compra.items %}
+                        <tr>
+                            <td class="py-1.5 font-semibold text-slate-700 dark:text-slate-200">{{ item.insumo.nombre }}</td>
+                            <td class="py-1.5 text-right text-slate-600 dark:text-slate-300">{{ item.cantidad }} {{ item.insumo.get_unidad_medida_display }}</td>
+                            <td class="py-1.5 text-right text-slate-600 dark:text-slate-300">{{ item.moneda_simbolo }}{{ item.precio_unitario|pesos }}</td>
+                            <td class="py-1.5 text-center"><span class="text-xs px-1.5 py-0.5 rounded {% if item.moneda == 'USD' %}bg-blue-100 text-blue-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ item.moneda }}</span></td>
+                            <td class="py-1.5 text-right font-bold text-slate-800 dark:text-slate-100">{{ item.moneda_simbolo }}{{ item.subtotal|pesos }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="border-t border-slate-200 dark:border-slate-800">
+                            <td colspan="4" class="py-2 text-right font-bold text-slate-600 dark:text-slate-300">Total ({{ proveedor.moneda_simbolo }}):</td>
+                            <td class="py-2 text-right font-bold text-orange-700 dark:text-orange-300">{{ proveedor.moneda_simbolo }}{{ compra.total|pesos }}</td>
+                        </tr>
+                    </tfoot>
+                </table>
+                {% else %}
+                <p class="text-xs text-slate-400 dark:text-slate-500 italic mb-3">Sin insumos en este remito.</p>
+                {% endif %}
+
+                <!-- Pagos incluidos en este remito -->
+                {% for pago in compra.pagos_asociados %}
+                <div class="flex items-center gap-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3 py-2 mb-2 text-sm">
+                    <i class="fas fa-money-bill-wave text-emerald-500"></i>
+                    <span class="font-bold text-emerald-700 dark:text-emerald-300">{{ pago.moneda_simbolo }}{{ pago.monto|pesos }}</span>
+                    {% if pago.metodo_pago %}<span class="text-xs text-emerald-600">· {{ pago.metodo_pago.nombre }}</span>{% endif %}
+                    {% if pago.notas %}<span class="text-xs text-slate-500 dark:text-slate-400">· {{ pago.notas }}</span>{% endif %}
+                    <span class="text-xs text-slate-400 dark:text-slate-500 ml-auto">Pago incluido en remito</span>
+                </div>
+                {% endfor %}
+
+                <!-- Saldo al momento de este remito -->
+                <div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Saldo restante al {{ compra.fecha }}:</span>
+                    <span class="font-bold text-sm {% if compra.saldo_al_momento > 0 %}text-red-600{% elif compra.saldo_al_momento < 0 %}text-emerald-600{% else %}text-slate-500{% endif %}">
+                        {% if compra.saldo_al_momento > 0 %}
+                        {{ proveedor.moneda_simbolo }}{{ compra.saldo_al_momento|pesos }} <span class="font-normal text-xs">a pagar</span>
+                        {% elif compra.saldo_al_momento < 0 %}
+                        {{ proveedor.moneda_simbolo }}{{ (-compra.saldo_al_momento)|pesos }} <span class="font-normal text-xs">a favor</span>
+                        {% else %}
+                        {{ proveedor.moneda_simbolo }}0
+                        {% endif %}
+                    </span>
+                </div>
+
+                {% if compra.imagenes_comprobante %}
+                <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2"><i class="fas fa-camera text-amber-500 mr-1"></i>Comprobantes</div>
+                    <div class="flex flex-wrap gap-2">
+                        {% for ic in compra.imagenes_comprobante %}
+                        <a href="{{ ic.imagen.url }}" target="_blank" rel="noopener noreferrer" class="group shrink-0 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden hover:ring-2 hover:ring-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-500">
+                            <img src="{{ ic.imagen.url }}" alt="Comprobante remito #{{ compra.pk }}" class="h-24 w-24 object-cover bg-slate-50 dark:bg-slate-800" loading="lazy">
+                        </a>
+                        {% endfor %}
+                    </div>
+                    <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-1.5">Clic para abrir en tamaño completo.</p>
+                </div>
+                {% endif %}
+
+                {% if compra.notas %}
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-2"><i class="fas fa-sticky-note text-amber-400 mr-1"></i>{{ compra.notas }}</p>
+                {% endif %}
+                <form method="post" action="/ui/proveedores/compra/{{ compra.pk }}/anular" class="inline mt-2 block"
+                      onsubmit="return confirm('¿Anular compra #{{ compra.pk }}? Se revertirá el stock de los insumos.')">
+                    
+                    <button type="submit" class="text-red-500 hover:text-red-700 text-xs font-semibold cursor-pointer">
+                        <i class="fas fa-undo mr-1"></i>Anular compra
+                    </button>
+                </form>
+                <div class="mt-2 flex items-center gap-3 flex-wrap">
+                    <a href="/ui/proveedores/{{ proveedor.pk }}?preview=1" target="_blank"
+                       class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800">
+                        <i class="fas fa-eye"></i> Ver
+                    </a>
+                    <a href="/ui/proveedores/{{ proveedor.pk }}" target="_blank"
+                       class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:text-emerald-800">
+                        <i class="fas fa-print"></i> Imprimir
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="p-8 text-center">
+        <p class="text-sm text-slate-500 dark:text-slate-400">No hay compras registradas para este proveedor.</p>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Inventario de Insumos -->
+{% if insumos %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden mb-8">
+    <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+        <h2 class="font-semibold text-slate-700 dark:text-slate-200"><i class="fas fa-box text-indigo-500 mr-2"></i>Inventario de Insumos</h2>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                    <th class="px-4 py-3 text-left">Insumo</th>
+                    <th class="px-4 py-3 text-center">Stock Actual</th>
+                    <th class="px-4 py-3 text-center">Stock Mín.</th>
+                    <th class="px-4 py-3 text-right">Costo Unit.</th>
+                    <th class="px-4 py-3 text-center">Estado</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                {% for insumo in insumos %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+                    <td class="px-4 py-3">
+                        <div>
+                            <div class="font-bold text-slate-700 dark:text-slate-200">{{ insumo.nombre }}</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400">{{ insumo.get_unidad_medida_display }}</div>
+                        </div>
+                    </td>
+                    <td class="px-4 py-3 text-center">
+                        <div class="font-bold text-slate-800 dark:text-slate-100">{{ insumo.stock_actual }}</div>
+                    </td>
+                    <td class="px-4 py-3 text-center">
+                        <div class="text-slate-600 dark:text-slate-300">{{ insumo.stock_minimo }}</div>
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                        <div class="font-bold text-slate-700 dark:text-slate-200">{{ insumo.moneda_simbolo }}{{ insumo.costo_unitario|pesos }}</div>
+                    </td>
+                    <td class="px-4 py-3 text-center">
+                        {% if insumo.stock_bajo %}
+                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300 text-xs font-bold">
+                            <i class="fas fa-exclamation-circle"></i> Stock bajo
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
+                            <i class="fas fa-check-circle"></i> Disponible
+                        </span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    document.querySelectorAll('[data-pf]').forEach(function(inp) {
+        if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.attach(inp);
+    });
+})();
+</script>
+{% endblock %}

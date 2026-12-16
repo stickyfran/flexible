@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Logística — {{ app_name }}{% endblock %}
+{% block page_title %}Panel de Logística ({{ total_movimientos }} envíos){% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4" hx-get="/ui/logistica" hx-trigger="every 120s" hx-swap="outerHTML">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+            <p class="text-xs uppercase text-slate-400 font-semibold">Movimientos Totales</p>
+            <p class="text-2xl font-bold mt-1">{{ total_movimientos }}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+            <p class="text-xs uppercase text-slate-400 font-semibold">Gasto Envíos</p>
+            <p class="text-2xl font-bold mt-1">${{ gasto_total }}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+            <p class="text-xs uppercase text-slate-400 font-semibold">Con Tracking Correo</p>
+            <p class="text-2xl font-bold mt-1">{{ con_tracking }}</p>
+        </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <h3 class="font-bold text-sm mb-3">Registrar Movimiento de Envío</h3>
+        <form hx-post="/ui/logistica/movimiento" hx-target="#res-log-mov" hx-swap="innerHTML" class="grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs items-end">
+            <div>
+                <label class="block text-slate-500 mb-1">ID Pedido</label>
+                <input type="number" name="pedido_id" required class="input input-bordered input-xs w-full" />
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Estado</label>
+                <select name="estado" class="select select-bordered select-xs w-full">
+                    <option value="EN_CAMINO">EN_CAMINO</option>
+                    <option value="ENTREGADO">ENTREGADO</option>
+                    <option value="PENDIENTE">PENDIENTE</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Tramo</label>
+                <select name="tramo" class="select select-bordered select-xs w-full">
+                    <option value="IDA">IDA</option>
+                    <option value="VUELTA">VUELTA</option>
+                    <option value="REENVIO">REENVIO</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Costo ARS</label>
+                <input type="number" step="0.01" name="costo" value="0.00" class="input input-bordered input-xs w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Tracking Correo</label>
+                <input type="text" name="numero_seguimiento" placeholder="Ej: CA123456AR" class="input input-bordered input-xs w-full font-mono" />
+            </div>
+            <button type="submit" class="btn btn-xs btn-primary">Registrar</button>
+        </form>
+        <div id="res-log-mov" class="mt-2 text-xs"></div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto shadow-sm">
+        <table class="table table-xs w-full">
+            <thead>
+                <tr class="text-xs uppercase text-slate-500">
+                    <th>ID</th>
+                    <th>Fecha</th>
+                    <th>Pedido</th>
+                    <th>Tramo / Estado</th>
+                    <th>Tracking</th>
+                    <th>Estado Correo</th>
+                    <th class="text-right">Costo</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for m in movimientos %}
+                <tr class="hover">
+                    <td class="font-mono">#{{ m.id }}</td>
+                    <td class="font-mono">{{ m.fecha }}</td>
+                    <td><a href="/ui/pedidos/{{ m.pedido_id }}" class="text-indigo-600 hover:underline font-mono">#{{ m.pedido_id }}</a></td>
+                    <td><span class="badge badge-xs badge-outline">{{ m.tramo }}</span> <span class="badge badge-xs badge-ghost">{{ m.estado }}</span></td>
+                    <td class="font-mono">{{ m.numero_seguimiento | default("-") }}</td>
+                    <td class="text-xs">{{ m.correo_estado | default("-") }}</td>
+                    <td class="text-right font-mono">${{ m.costo }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center py-6 text-slate-400">Sin movimientos registrados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

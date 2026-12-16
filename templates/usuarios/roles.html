@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block title %}Roles — {{ app_name }}{% endblock %}
+{% block breadcrumb %}
+    <i class="fas fa-users-cog mr-2"></i>
+    <a href="/ui/usuarios" class="hover:text-indigo-600 transition">Usuarios</a>
+    <span class="mx-1">/</span> Roles
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
+    <div>
+        <h1 class="text-3xl font-bold text-slate-800 dark:text-slate-100">Roles</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Permisos granulares para cada rol del sistema</p>
+    </div>
+    <div class="flex items-center gap-3 mt-3 sm:mt-0">
+        <a href="/ui/usuarios"
+           class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
+            <i class="fas fa-arrow-left"></i> Usuarios
+        </a>
+        <a href="/ui/usuarios/roles/crear"
+           class="flex items-center gap-2 bg-indigo-600 text-white font-bold px-4 py-2.5 rounded-xl hover:bg-indigo-700 transition shadow-sm text-sm">
+            <i class="fas fa-plus"></i> Nuevo Rol
+        </a>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+    {% for rol in roles %}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 hover:shadow-md transition">
+        <div class="flex items-start justify-between mb-4">
+            <div class="flex items-center gap-3">
+                <div class="h-10 w-10 rounded-xl flex items-center justify-center text-white font-bold"
+                     style="background-color: {{ rol.color }}">
+                    <i class="fas {{ rol.icono }}"></i>
+                </div>
+                <div>
+                    <h3 class="font-bold text-slate-800 dark:text-slate-100 text-lg">{{ rol.nombre }}</h3>
+                    <p class="text-xs text-slate-400 dark:text-slate-500">{{ rol.num_usuarios }} usuario{% if rol.num_usuarios != 1 %}s{% endif %}</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <a href="/ui/usuarios/roles/{{ rol.pk }}/editar"
+                   class="text-slate-400 dark:text-slate-500 hover:text-indigo-600 transition p-1" title="Editar">
+                    <i class="fas fa-pen-to-square"></i>
+                </a>
+                {% if not rol.tiene_todos %}
+                <form method="post" action="/ui/usuarios/roles/{{ rol.pk }}/eliminar" class="inline">
+                    
+                    <button type="submit" class="text-slate-400 dark:text-slate-500 hover:text-red-600 transition p-1" title="Eliminar"
+                            onclick="return confirm('¿Eliminar el rol «{{ rol.nombre }}»? Los {{ rol.num_usuarios }} usuario(s) asignados quedarán sin rol.')">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if rol.descripcion %}
+        <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">{{ rol.descripcion }}</p>
+        {% endif %}
+
+        <!-- Permisos -->
+        <div class="space-y-1">
+            {% if rol.tiene_todos %}
+            <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300">
+                <i class="fas fa-infinity text-[8px]"></i> Acceso completo
+            </span>
+            {% else %}
+            <div class="flex flex-wrap gap-1">
+                {% for p in rol.permisos %}
+                <span class="inline-block rounded-full px-2 py-0.5 text-[9px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500">{{ p }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% else %}
+    <div class="col-span-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-12 text-center">
+        <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4">
+            <i class="fas fa-user-tag text-2xl text-slate-400 dark:text-slate-500"></i>
+        </div>
+        <h3 class="text-lg font-bold text-slate-700 dark:text-slate-200">Sin roles</h3>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Creá el primer rol para asignar permisos a los usuarios.</p>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,1328 @@
+{% extends "base.html" %}
+
+{% block title %}Ajustes — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-cog mr-2"></i> Ajustes{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-6">
+
+    <!-- ═══════════════════════════ FISCAL ═══════════════════════════ -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-violet-200 dark:border-violet-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/40 flex items-center gap-2">
+            <i class="fas fa-file-invoice-dollar text-violet-600 text-sm"></i>
+            <h2 class="text-xs font-bold text-violet-800 dark:text-violet-300 uppercase tracking-wide">Gestión Fiscal</h2>
+        </div>
+        <div class="p-6 space-y-4">
+            <p class="text-sm text-slate-600 dark:text-slate-300">Configuración del contribuyente, certificados ARCA, punto de venta y modo de operación (RI / Monotributo).</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <a href="/ui/fiscal/configuracion" class="flex items-center gap-3 p-3 rounded-xl border border-violet-100 hover:border-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-violet-100 dark:bg-violet-900/30 group-hover:bg-violet-200 flex items-center justify-center transition">
+                        <i class="fas fa-building text-violet-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Datos del Contribuyente</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">CUIT, razón social, certificados</p>
+                    </div>
+                </a>
+                <a href="/ui/fiscal/comprobantes-venta" class="flex items-center gap-3 p-3 rounded-xl border border-violet-100 hover:border-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 group-hover:bg-emerald-200 flex items-center justify-center transition">
+                        <i class="fas fa-file-invoice text-emerald-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Comprobantes de Venta</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Facturas emitidas, CAE</p>
+                    </div>
+                </a>
+                <a href="/ui/fiscal/comprobantes-compra" class="flex items-center gap-3 p-3 rounded-xl border border-violet-100 hover:border-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-blue-100 dark:bg-blue-900/30 group-hover:bg-blue-200 flex items-center justify-center transition">
+                        <i class="fas fa-file-import text-blue-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Comprobantes de Compra</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Facturas de proveedores</p>
+                    </div>
+                </a>
+                <a href="/ui/fiscal/retenciones" class="flex items-center gap-3 p-3 rounded-xl border border-violet-100 hover:border-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-orange-100 dark:bg-orange-900/30 group-hover:bg-orange-200 flex items-center justify-center transition">
+                        <i class="fas fa-hand-holding-dollar text-orange-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Retenciones Sufridas</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">IVA, Ganancias, IIBB</p>
+                    </div>
+                </a>
+                <a href="/ui/fiscal/alicuotas" class="flex items-center gap-3 p-3 rounded-xl border border-violet-100 hover:border-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-cyan-100 dark:bg-cyan-900/30 group-hover:bg-cyan-200 flex items-center justify-center transition">
+                        <i class="fas fa-percent text-cyan-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Alícuotas IVA</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Catálogo de tasas</p>
+                    </div>
+                </a>
+                <a href="/ui/fiscal/jurisdicciones" class="flex items-center gap-3 p-3 rounded-xl border border-violet-100 hover:border-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-teal-100 dark:bg-teal-900/30 group-hover:bg-teal-200 flex items-center justify-center transition">
+                        <i class="fas fa-map-location-dot text-teal-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Jurisdicciones CM</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">COMARB, alícuotas IIBB</p>
+                    </div>
+                </a>
+            </div>
+            <!-- ── Herramientas Fiscales (Fases 2-5) ── -->
+            <hr class="border-violet-100">
+            <p class="text-xs font-semibold text-violet-500 uppercase tracking-wide">Herramientas</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <a href="/ui/fiscal" class="flex items-center gap-3 p-3 rounded-xl border border-violet-100 hover:border-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-violet-200 group-hover:bg-violet-300 flex items-center justify-center transition">
+                        <i class="fas fa-gauge-high text-violet-700 dark:text-violet-300 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Dashboard Fiscal</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Posición IVA, IIBB, alertas</p>
+                    </div>
+                </a>
+                <a href="/ui/fiscal/libro-iva" class="flex items-center gap-3 p-3 rounded-xl border border-violet-100 hover:border-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 group-hover:bg-indigo-200 flex items-center justify-center transition">
+                        <i class="fas fa-book text-indigo-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Libro IVA Digital</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">RG 4597, exportar TXT</p>
+                    </div>
+                </a>
+                <a href="/ui/fiscal/sifere" class="flex items-center gap-3 p-3 rounded-xl border border-violet-100 hover:border-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-pink-100 dark:bg-pink-900/30 group-hover:bg-pink-200 flex items-center justify-center transition">
+                        <i class="fas fa-scale-balanced text-pink-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">SIFERE / IIBB</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Prorrateo y Convenio</p>
+                    </div>
+                </a>
+                <a href="/ui/fiscal/retenciones/importar" class="flex items-center gap-3 p-3 rounded-xl border border-violet-100 hover:border-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-amber-100 dark:bg-amber-900/30 group-hover:bg-amber-200 flex items-center justify-center transition">
+                        <i class="fas fa-file-csv text-amber-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Importar Retenciones</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Mis Retenciones, SIRCREB</p>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════ ECONOMÍA ═══════════════════════════ -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-emerald-200 dark:border-emerald-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 flex items-center gap-2">
+            <i class="fas fa-dollar-sign text-emerald-600 text-sm"></i>
+            <h2 class="text-xs font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide">Economía / Indicadores</h2>
+        </div>
+        <div class="p-6 space-y-3">
+            <p class="text-sm text-slate-600 dark:text-slate-300">Gestioná tipos de cambio (dólar oficial y blue), IPC mensual y acumulado para ajustar costos de insumos.</p>
+            <div class="flex items-center gap-3">
+                <a href="/ui/admin/tipo-cambio" class="btn-action-emerald inline-flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-xl transition">
+                    <i class="fas fa-chart-line"></i> Ver Tipos de Cambio
+                </a>
+                <a href="/ui/admin/tipo-cambio/crear" class="inline-flex items-center gap-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 hover:text-emerald-900 transition">
+                    <i class="fas fa-plus"></i> Cargar nuevo
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════ VENTAS ═══════════════════════════ -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-indigo-200 dark:border-indigo-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 flex items-center gap-2">
+            <i class="fas fa-store text-indigo-600 text-sm"></i>
+            <h2 class="text-xs font-bold text-indigo-800 dark:text-indigo-300 uppercase tracking-wide">Ventas</h2>
+        </div>
+        <div class="p-6">
+            <p class="text-sm text-slate-600 dark:text-slate-300 mb-4">Configuración de canales de venta, estados de pedido y costos de envío.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <a href="/produccion/ajustes/canales-metodos/" class="flex items-center gap-3 p-3 rounded-xl border border-indigo-100 hover:border-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 group-hover:bg-indigo-200 flex items-center justify-center transition">
+                        <i class="fas fa-table text-indigo-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Canales y Métodos</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Canales, métodos y esquemas de precio</p>
+                    </div>
+                </a>
+                <a href="/ui/ventas/estados" class="flex items-center gap-3 p-3 rounded-xl border border-indigo-100 hover:border-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-amber-100 dark:bg-amber-900/30 group-hover:bg-amber-200 flex items-center justify-center transition">
+                        <i class="fas fa-list-check text-amber-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Estados de Pedido</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Flujo logístico</p>
+                    </div>
+                </a>
+                <a href="/ui/ventas/costos-envio" class="flex items-center gap-3 p-3 rounded-xl border border-indigo-100 hover:border-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-sky-100 dark:bg-sky-900/30 group-hover:bg-sky-200 flex items-center justify-center transition">
+                        <i class="fas fa-truck-fast text-sky-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Costos de Envío</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Tarifas por tramo</p>
+                    </div>
+                </a>
+                <a href="/produccion/ajustes/edicion-masiva-precios/" class="flex items-center gap-3 p-3 rounded-xl border border-indigo-100 hover:border-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-fuchsia-100 dark:bg-fuchsia-900/30 group-hover:bg-fuchsia-200 flex items-center justify-center transition">
+                        <i class="fas fa-table text-fuchsia-700 dark:text-fuchsia-300 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Edición masiva de precios</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Actualizar precios por modelo</p>
+                    </div>
+                </a>
+                <a href="/ui/admin/precios-categorias" class="flex items-center gap-3 p-3 rounded-xl border border-indigo-100 hover:border-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 group-hover:bg-indigo-200 flex items-center justify-center transition">
+                        <i class="fas fa-layer-group text-indigo-700 dark:text-indigo-300 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Categorías de precio</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">A–F y sincronización automática</p>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════ PRODUCCIÓN ═══════════════════════════ -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-amber-200 dark:border-amber-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 flex items-center gap-2">
+            <i class="fas fa-scissors text-amber-600 text-sm"></i>
+            <h2 class="text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wide">Producción</h2>
+        </div>
+        <div class="p-6">
+            <p class="text-sm text-slate-600 dark:text-slate-300 mb-4">Gestión de talleres, modelos de campera e insumos.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <a href="/ui/talleres/configuracion" class="flex items-center gap-3 p-3 rounded-xl border border-amber-100 hover:border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-amber-100 dark:bg-amber-900/30 group-hover:bg-amber-200 flex items-center justify-center transition">
+                        <i class="fas fa-industry text-amber-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Configurar Talleres</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Alta, edición y eliminación</p>
+                    </div>
+                </a>
+                <a href="/ui/talleres" class="flex items-center gap-3 p-3 rounded-xl border border-amber-100 hover:border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-amber-100 dark:bg-amber-900/30 group-hover:bg-amber-200 flex items-center justify-center transition">
+                        <i class="fas fa-scissors text-amber-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Producción en Talleres</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Corte y confección en proceso</p>
+                    </div>
+                </a>
+                <a href="/ui/admin/modelos" class="flex items-center gap-3 p-3 rounded-xl border border-amber-100 hover:border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-rose-100 dark:bg-rose-900/30 group-hover:bg-rose-200 flex items-center justify-center transition">
+                        <i class="fas fa-shirt text-rose-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Modelos</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Diseños de campera</p>
+                    </div>
+                </a>
+                <a href="/ui/insumos" class="flex items-center gap-3 p-3 rounded-xl border border-amber-100 hover:border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-lime-100 dark:bg-lime-900/30 group-hover:bg-lime-200 flex items-center justify-center transition">
+                        <i class="fas fa-boxes-stacked text-lime-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Insumos</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Materias primas</p>
+                    </div>
+                </a>
+                <a href="/ui/admin/costos-masivos" class="flex items-center gap-3 p-3 rounded-xl border border-amber-100 hover:border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-amber-100 dark:bg-amber-900/30 group-hover:bg-amber-200 flex items-center justify-center transition">
+                        <i class="fas fa-table-cells text-amber-700 dark:text-amber-300 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Administración masiva de costos</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Editar talleres, costos e insumos tipo Excel</p>
+                    </div>
+                </a>
+                <a href="/ui/proveedores" class="flex items-center gap-3 p-3 rounded-xl border border-amber-100 hover:border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-orange-100 dark:bg-orange-900/30 group-hover:bg-orange-200 flex items-center justify-center transition">
+                        <i class="fas fa-truck text-orange-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Proveedores</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Proveedores de insumos</p>
+                    </div>
+                </a>
+                <a href="/ui/stock/unidades" class="flex items-center gap-3 p-3 rounded-xl border border-amber-100 hover:border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition group">
+                    <div class="h-9 w-9 rounded-lg bg-cyan-100 dark:bg-cyan-900/30 group-hover:bg-cyan-200 flex items-center justify-center transition">
+                        <i class="fas fa-cubes text-cyan-600 text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="text-sm font-bold text-slate-800 dark:text-slate-100">Unidades Físicas</span>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Gestión de stock</p>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════ NOTIFICACIONES ═══════════════════════════ -->
+    <!-- ═══════════════════════════ GOOGLE SHEETS ═══════════════════════════ -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-teal-200 dark:border-teal-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/40 flex items-center gap-2">
+            <i class="fas fa-file-export text-teal-600 text-sm"></i>
+            <h2 class="text-xs font-bold text-teal-800 dark:text-teal-300 uppercase tracking-wide">Exportación Google Sheets</h2>
+        </div>
+        <div class="p-6 space-y-3">
+            <p class="text-sm text-slate-600 dark:text-slate-300">Exportá datos de ventas, stock y talleres a un Google Spreadsheet de forma manual o programada.</p>
+            <div class="flex items-center gap-3">
+                <a href="/ui/admin/gsheets" class="inline-flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-xl transition bg-teal-600 text-white hover:bg-teal-700">
+                    <i class="fas fa-gear"></i> Configurar Exportación
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-sky-200 dark:border-sky-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 flex items-center gap-2">
+            <i class="fas fa-bell text-sky-600 text-sm"></i>
+            <h2 class="text-xs font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wide">Notificaciones</h2>
+        </div>
+        <div class="p-6">
+            <p class="text-sm text-slate-600 dark:text-slate-300 mb-4">Configuración de alertas automáticas del sistema.</p>
+            <div class="flex items-center gap-3">
+                <a href="/ui/notificaciones/configuracion" class="inline-flex items-center gap-2 text-sm font-bold px-4 py-2 rounded-xl transition bg-sky-600 text-white hover:bg-sky-700">
+                    <i class="fas fa-sliders"></i> Configurar Alertas
+                </a>
+                <a href="/ui/notificaciones" class="inline-flex items-center gap-2 text-sm font-semibold text-sky-700 dark:text-sky-300 hover:text-sky-900 transition">
+                    <i class="fas fa-inbox"></i> Ver notificaciones
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════ USUARIOS Y ROLES ═══════════════════════════ -->
+    {% if is_admin|default(true) %}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-slate-200 dark:border-slate-800 bg-sky-50 dark:bg-sky-950/40 flex items-center gap-2">
+            <i class="fas fa-users-cog text-sky-600 text-sm"></i>
+            <h2 class="text-xs font-bold text-sky-700 dark:text-sky-300 uppercase tracking-wide">Usuarios y Roles</h2>
+        </div>
+        <div class="p-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <a href="/ui/usuarios" class="flex items-center gap-3 p-4 rounded-xl border border-sky-100 hover:border-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition group">
+                    <span class="w-9 h-9 rounded-lg bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center group-hover:bg-sky-200 transition">
+                        <i class="fas fa-users text-sky-600 text-sm"></i>
+                    </span>
+                    <div>
+                        <div class="text-sm font-semibold text-slate-700 dark:text-slate-200">Ver Usuarios</div>
+                        <div class="text-xs text-slate-400 dark:text-slate-500">Listado y estado</div>
+                    </div>
+                </a>
+                <a href="/ui/usuarios/crear" class="flex items-center gap-3 p-4 rounded-xl border border-sky-100 hover:border-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition group">
+                    <span class="w-9 h-9 rounded-lg bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center group-hover:bg-sky-200 transition">
+                        <i class="fas fa-user-plus text-sky-600 text-sm"></i>
+                    </span>
+                    <div>
+                        <div class="text-sm font-semibold text-slate-700 dark:text-slate-200">Nuevo Usuario</div>
+                        <div class="text-xs text-slate-400 dark:text-slate-500">Crear cuenta</div>
+                    </div>
+                </a>
+                <a href="/ui/usuarios/roles" class="flex items-center gap-3 p-4 rounded-xl border border-sky-100 hover:border-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition group">
+                    <span class="w-9 h-9 rounded-lg bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center group-hover:bg-sky-200 transition">
+                        <i class="fas fa-shield-halved text-sky-600 text-sm"></i>
+                    </span>
+                    <div>
+                        <div class="text-sm font-semibold text-slate-700 dark:text-slate-200">Ver Roles</div>
+                        <div class="text-xs text-slate-400 dark:text-slate-500">Permisos y grupos</div>
+                    </div>
+                </a>
+                <a href="/ui/usuarios/roles/crear" class="flex items-center gap-3 p-4 rounded-xl border border-sky-100 hover:border-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40 transition group">
+                    <span class="w-9 h-9 rounded-lg bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center group-hover:bg-sky-200 transition">
+                        <i class="fas fa-shield-plus text-sky-600 text-sm"></i>
+                    </span>
+                    <div>
+                        <div class="text-sm font-semibold text-slate-700 dark:text-slate-200">Nuevo Rol</div>
+                        <div class="text-xs text-slate-400 dark:text-slate-500">Definir permisos</div>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ═══════════════════════════ TEMA VISUAL ═══════════════════════════ -->
+    <div class="bg-white rounded-2xl shadow-sm border border-violet-200 dark:border-violet-800 overflow-hidden dark:bg-slate-900 dark:border-slate-700">
+        <div class="px-6 py-3 border-b border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/40 flex items-center justify-between dark:bg-slate-800 dark:border-slate-700">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-swatchbook text-violet-600 text-sm dark:text-violet-400"></i>
+                <h2 class="text-xs font-bold text-violet-800 uppercase tracking-wide dark:text-violet-300">Tema Visual de la Interfaz</h2>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Persistente por navegador</span>
+        </div>
+
+        <div class="p-6 space-y-6">
+            <!-- Barra de estado y cambio rápido de modo -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200/80 dark:bg-slate-800/60 dark:border-slate-700">
+                <div class="flex items-center gap-3">
+                    <div id="status-mode-icon-box" class="h-10 w-10 rounded-xl flex items-center justify-center text-lg bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:bg-indigo-900/60 dark:text-indigo-400 shrink-0">
+                        <i id="status-mode-icon" class="fas fa-sun"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span id="status-mode-title" class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Modo Actual</span>
+                            <span id="status-mode-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 dark:bg-indigo-900/80 dark:text-indigo-200">☀️ Claro</span>
+                        </div>
+                        <p id="status-active-desc" class="text-sm font-bold text-slate-800 dark:text-slate-100">
+                            Tema activo: <span id="status-active-name" class="text-indigo-600 dark:text-indigo-400 font-extrabold">FlexibleBeta</span>
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="toggleTheme()" id="btn-ajustes-quick-toggle"
+                            class="inline-flex items-center gap-2 text-xs font-bold px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 dark:bg-slate-700 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-600 transition shadow-sm cursor-pointer">
+                        <i class="fas fa-moon" id="ajustes-toggle-btn-icon"></i>
+                        <span id="ajustes-toggle-btn-text">Alternar Modo Oscuro</span>
+                    </button>
+                </div>
+            </div>
+
+            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                <i class="fas fa-info-circle text-indigo-500 mr-1"></i>
+                Podés elegir tu <strong>Tema Claro favorito</strong> y tu <strong>Tema Oscuro favorito</strong>. Al hacer clic en un tema, se activa de inmediato. El botón <strong>☀ / 🌙</strong> del menú alternará siempre entre los dos temas que hayas configurado.
+            </p>
+
+            <!-- ══════ SECCIÓN: ACENTO DE COLOR DEL SISTEMA ══════ -->
+            <div class="mb-6 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
+                <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center gap-2">
+                        <i class="fas fa-palette text-indigo-500"></i>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">Acento de Color</h4>
+                    </div>
+                    <span id="current-accent-label" class="text-xs font-semibold text-slate-500 dark:text-slate-400">Predeterminado (Índigo)</span>
+                </div>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">
+                    Personaliza el color de los botones principales, bordes de enfoque y anillas activas de la interfaz.
+                </p>
+                <div class="flex flex-wrap gap-2.5" id="accent-selector-container">
+                    <!-- Generado dinámicamente -->
+                </div>
+            </div>
+
+            <!-- ══════ SELECTOR DE TEMAS (DINÁMICO CON REGISTRY) ══════ -->
+            <div>
+                <!-- Filtros / Pestañas de Temas -->
+                <div class="flex items-center justify-between flex-wrap gap-2 mb-4 pb-2 border-b border-slate-100 dark:border-slate-800">
+                    <div class="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold">
+                        <button type="button" onclick="filterThemeTab('all')" id="tab-theme-all" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 shadow-sm transition cursor-pointer">Todos</button>
+                        <button type="button" onclick="filterThemeTab('light')" id="tab-theme-light" class="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 transition cursor-pointer">☀️ Claros</button>
+                        <button type="button" onclick="filterThemeTab('dark')" id="tab-theme-dark" class="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 transition cursor-pointer">🌙 Oscuros</button>
+                        <button type="button" onclick="filterThemeTab('custom')" id="tab-theme-custom" class="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 transition cursor-pointer">✨ Personalizados</button>
+                    </div>
+
+                    <button type="button" onclick="toggleCustomThemeModal()" class="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300 hover:bg-indigo-100 transition border border-indigo-200 dark:border-indigo-800 cursor-pointer">
+                        <i class="fas fa-file-import"></i>
+                        <span>Importar / Crear Tema</span>
+                    </button>
+                </div>
+
+                <!-- Grilla dinámica de temas -->
+                <div id="themes-grid-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <!-- Se renderiza vía JS desde KouxThemeRegistry -->
+                </div>
+            </div>
+
+            <!-- Modal para importar / pegar tema personalizado -->
+            <div id="modalCustomTheme" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+                <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 border border-slate-200 dark:border-slate-800 shadow-2xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2">
+                            <i class="fas fa-wand-magic-sparkles text-indigo-500"></i>
+                            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">Agregar Tema Descargado o Custom</h3>
+                        </div>
+                        <button type="button" onclick="toggleCustomThemeModal()" class="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
+                            <i class="fas fa-times text-lg"></i>
+                        </button>
+                    </div>
+
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mb-4 leading-relaxed">
+                        Podés pegar cualquier bloque de tema DaisyUI o CSS con selector <code class="bg-slate-100 dark:bg-slate-800 px-1 py-0.5 rounded text-indigo-600">[data-theme="mi-tema"]</code> para usarlo inmediatamente.
+                    </p>
+
+                    <form id="form-custom-theme" onsubmit="handleSaveCustomTheme(event)" class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Identificador del tema (sin espacios)</label>
+                            <input type="text" id="custom-theme-id" required placeholder="ej: synthwave-neon" pattern="[a-z0-9\-]+"
+                                   class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nombre visible</label>
+                            <input type="text" id="custom-theme-name" required placeholder="ej: Synthwave Neón"
+                                   class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+
+                        <div class="flex items-center gap-4">
+                            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                                <input type="radio" name="custom-theme-mode" value="dark" checked class="text-indigo-600 focus:ring-indigo-500">
+                                <span>🌙 Es tema oscuro</span>
+                            </label>
+                            <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                                <input type="radio" name="custom-theme-mode" value="light" class="text-indigo-600 focus:ring-indigo-500">
+                                <span>☀️ Es tema claro</span>
+                            </label>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Código CSS del tema</label>
+                            <textarea id="custom-theme-css" required rows="6" placeholder="[data-theme=&quot;synthwave-neon&quot;] {
+  color-scheme: dark;
+  --color-base-100: #1a103c;
+  --color-base-200: #150d30;
+  --color-base-300: #0f0924;
+  --color-base-content: #f8f9fa;
+  --color-primary: #e779c1;
+  --color-accent: #58c7f3;
+}" class="w-full font-mono text-xs border border-slate-300 dark:border-slate-700 rounded-xl p-3 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+                        </div>
+
+                        <div class="flex items-center justify-end gap-2 pt-2">
+                            <button type="button" onclick="toggleCustomThemeModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer">
+                                Cancelar
+                            </button>
+                            <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition cursor-pointer">
+                                <i class="fas fa-save mr-1"></i> Guardar y Usar
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+        var currentTab = 'all';
+
+        function renderAccents() {
+            var container = document.getElementById('accent-selector-container');
+            if (!container || !window.KouxThemeRegistry) return;
+            var accents = window.KouxThemeRegistry.getAccents();
+            var active = window.KouxThemeRegistry.getActiveAccent();
+            container.innerHTML = '';
+
+            accents.forEach(function(acc) {
+                var isSelected = (acc.id === active);
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = function() {
+                    window.KouxThemeRegistry.applyAccent(acc.id);
+                    renderAccents();
+                    var label = document.getElementById('current-accent-label');
+                    if (label) label.textContent = acc.name;
+                };
+                btn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer ' +
+                    (isSelected ? 'bg-white dark:bg-slate-800 border-indigo-600 shadow-sm ring-2 ring-indigo-500/20' : 'bg-white/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:border-slate-300');
+                btn.innerHTML = '<span class="w-3.5 h-3.5 rounded-full shrink-0" style="background-color:' + acc.color + '"></span>' +
+                    '<span>' + acc.name + '</span>' +
+                    (isSelected ? ' <i class="fas fa-check text-[10px] text-indigo-600 ml-0.5"></i>' : '');
+                container.appendChild(btn);
+            });
+        }
+
+        function renderThemes() {
+            var container = document.getElementById('themes-grid-container');
+            if (!container || !window.KouxThemeRegistry) return;
+
+            var html = document.documentElement;
+            var isDark = html.classList.contains('dark');
+            var currentTheme = html.getAttribute('data-theme') || (isDark ? 'dark' : 'flexiblebeta');
+            var lightPref = localStorage.getItem('koux-light-theme') || 'flexiblebeta';
+            var darkPref = localStorage.getItem('koux-dark-theme') || 'dark';
+
+            var themes = window.KouxThemeRegistry.getAllThemes();
+            container.innerHTML = '';
+
+            themes.forEach(function(t) {
+                if (currentTab === 'light' && t.isDark) return;
+                if (currentTab === 'dark' && !t.isDark) return;
+                if (currentTab === 'custom' && !t.css) return;
+
+                var isLiveTheme = (t.id === currentTheme);
+                var isSavedForSlot = t.isDark ? (t.id === darkPref) : (t.id === lightPref);
+
+                var card = document.createElement('div');
+                card.className = 'relative flex flex-col text-left overflow-hidden rounded-xl border-2 transition cursor-pointer shadow-sm bg-white dark:bg-slate-800/70 p-2.5 ' +
+                    (isLiveTheme ? 'border-indigo-600 ring-2 ring-indigo-500/20' : 'border-transparent hover:border-slate-300 dark:hover:border-slate-700');
+
+                var previewBg = t.bg || (t.isDark ? '#1e293b' : '#ffffff');
+                var primaryC = t.primary || '#6366f1';
+                var accentC = t.accent || '#10b981';
+
+                card.innerHTML =
+                    '<div class="w-full h-8 flex gap-1 rounded-lg p-1 mb-2 border border-slate-200 dark:border-slate-700" style="background:' + previewBg + '">' +
+                        '<span class="flex-1 rounded opacity-80" style="background:' + previewBg + '"></span>' +
+                        '<span class="w-6 rounded" style="background:' + primaryC + '"></span>' +
+                        '<span class="w-6 rounded" style="background:' + accentC + '"></span>' +
+                    '</div>' +
+                    '<div class="flex items-center justify-between">' +
+                        '<span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate pr-1">' + t.name + '</span>' +
+                        '<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded ' + (t.isDark ? 'bg-slate-800 text-slate-300 dark:text-slate-600' : 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300') + '">' +
+                            (t.isDark ? '🌙 Noche' : '☀️ Día') +
+                        '</span>' +
+                    '</div>' +
+                    '<span class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">' + (t.desc || 'Tema personalizado') + '</span>' +
+                    (isLiveTheme ?
+                        '<span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 mt-1 block"><i class="fas fa-check-circle mr-1"></i>Activo ahora</span>' :
+                        (isSavedForSlot ?
+                            '<span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-1 block"><i class="fas fa-bookmark mr-1"></i>Favorito (' + (t.isDark ? 'Noche' : 'Día') + ')</span>' :
+                            '<span class="text-[10px] text-transparent mt-1 select-none">.</span>'
+                        )
+                    ) +
+                    (isLiveTheme ? '<i class="fas fa-check absolute top-2 right-2 text-xs text-indigo-600"></i>' : '');
+
+                card.onclick = function() {
+                    window.KouxThemeRegistry.applyTheme(t.id, t.isDark);
+                    syncAjustesThemeUI();
+                };
+
+                // Si es un tema customizado, permitir eliminarlo
+                if (t.css) {
+                    var delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.title = 'Eliminar tema personalizado';
+                    delBtn.className = 'absolute bottom-2 right-2 text-slate-400 dark:text-slate-500 hover:text-red-500 p-1 text-xs cursor-pointer';
+                    delBtn.innerHTML = '<i class="fas fa-trash"></i>';
+                    delBtn.onclick = function(e) {
+                        e.stopPropagation();
+                        if (confirm('¿Eliminar el tema personalizado "' + t.name + '"?')) {
+                            window.KouxThemeRegistry.deleteCustomTheme(t.id);
+                            renderThemes();
+                        }
+                    };
+                    card.appendChild(delBtn);
+                }
+
+                container.appendChild(card);
+            });
+        }
+
+        window.filterThemeTab = function(tab) {
+            currentTab = tab;
+            ['all', 'light', 'dark', 'custom'].forEach(function(t) {
+                var el = document.getElementById('tab-theme-' + t);
+                if (el) {
+                    if (t === tab) {
+                        el.className = 'px-3 py-1.5 rounded-lg bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-100 shadow-sm transition cursor-pointer';
+                    } else {
+                        el.className = 'px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 transition cursor-pointer';
+                    }
+                }
+            });
+            renderThemes();
+        };
+
+        window.toggleCustomThemeModal = function() {
+            var modal = document.getElementById('modalCustomTheme');
+            if (modal) modal.classList.toggle('hidden');
+        };
+
+        window.handleSaveCustomTheme = function(e) {
+            e.preventDefault();
+            var id = document.getElementById('custom-theme-id').value.trim().toLowerCase();
+            var name = document.getElementById('custom-theme-name').value.trim();
+            var isDark = document.querySelector('input[name="custom-theme-mode"]:checked').value === 'dark';
+            var css = document.getElementById('custom-theme-css').value.trim();
+
+            if (!id || !name || !css) return;
+
+            window.KouxThemeRegistry.registerCustomTheme({
+                id: id,
+                name: name,
+                isDark: isDark,
+                css: css,
+                bg: isDark ? '#1e293b' : '#ffffff',
+                primary: '#6366f1',
+                accent: '#10b981',
+                desc: 'Tema importado por el usuario'
+            });
+
+            window.toggleCustomThemeModal();
+            window.KouxThemeRegistry.applyTheme(id, isDark);
+            renderThemes();
+
+            alert('✓ Tema "' + name + '" guardado y activado.');
+        };
+
+        window.syncAjustesThemeUI = function() {
+            var html = document.documentElement;
+            var isDark = html.classList.contains('dark');
+            var currentTheme = html.getAttribute('data-theme') || (isDark ? 'dark' : 'flexiblebeta');
+
+            var statusIconBox = document.getElementById('status-mode-icon-box');
+            var statusIcon = document.getElementById('status-mode-icon');
+            var statusBadge = document.getElementById('status-mode-badge');
+            var statusActiveName = document.getElementById('status-active-name');
+            var quickBtnIcon = document.getElementById('ajustes-toggle-btn-icon');
+            var quickBtnText = document.getElementById('ajustes-toggle-btn-text');
+
+            var meta = window.KouxThemeRegistry ? window.KouxThemeRegistry.getThemeMeta(currentTheme) : null;
+            var displayName = meta ? meta.name : currentTheme;
+
+            if (statusIcon && statusBadge && statusActiveName) {
+                if (isDark) {
+                    statusIcon.className = 'fas fa-moon';
+                    if (statusIconBox) statusIconBox.className = 'h-10 w-10 rounded-xl flex items-center justify-center text-lg bg-indigo-900/60 text-indigo-400 shrink-0';
+                    statusBadge.textContent = '🌙 Modo Oscuro';
+                    statusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-900/80 text-indigo-200';
+                    statusActiveName.textContent = displayName;
+                    if (quickBtnIcon) quickBtnIcon.className = 'fas fa-sun text-amber-500';
+                    if (quickBtnText) quickBtnText.textContent = 'Cambiar a Modo Claro';
+                } else {
+                    statusIcon.className = 'fas fa-sun';
+                    if (statusIconBox) statusIconBox.className = 'h-10 w-10 rounded-xl flex items-center justify-center text-lg bg-amber-100 dark:bg-amber-900/30 text-amber-600 shrink-0';
+                    statusBadge.textContent = '☀️ Modo Claro';
+                    statusBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300';
+                    statusActiveName.textContent = displayName;
+                    if (quickBtnIcon) quickBtnIcon.className = 'fas fa-moon text-indigo-500';
+                    if (quickBtnText) quickBtnText.textContent = 'Cambiar a Modo Oscuro';
+                }
+            }
+
+            renderThemes();
+            renderAccents();
+        };
+
+        // Render inicial
+        syncAjustesThemeUI();
+    })();
+    </script>
+
+    <!-- ═══════════════════════════ BRANDING ═══════════════════════════ -->
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-indigo-200 dark:border-indigo-800 overflow-hidden">
+
+        <div class="px-6 py-3 border-b border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 flex items-center gap-2">
+            <i class="fas fa-palette text-indigo-600 text-sm"></i>
+            <h2 class="text-xs font-bold text-indigo-800 dark:text-indigo-300 uppercase tracking-wide">Branding / Apariencia</h2>
+        </div>
+        <div class="p-6">
+            <p class="text-sm text-slate-600 dark:text-slate-300 mb-5">
+                Personalizá el logo, favicon e ícono de la PWA. El favicon también se usa como ícono de la app instalada.
+            </p>
+            <form method="post" action="/ui/admin/ajustes" enctype="multipart/form-data">
+                
+
+                <!-- Nombre de la app -->
+                <div class="mb-5">
+                    <label for="nombre_app" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">Nombre de la aplicación</label>
+                    <input type="text" id="nombre_app" name="nombre_app" value="{{ config.nombre_app }}" maxlength="50"
+                           placeholder="Koux Flexible"
+                           class="w-full sm:w-96 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400 outline-none transition">
+                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Se muestra en el sidebar y en la pestaña del navegador. Dejar vacío para usar "Koux Flexible".</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-5">
+                    <!-- Logo -->
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">Logo del sidebar</label>
+                        {% if config.logo %}
+                        <div class="flex items-center gap-4 mb-3 p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
+                            <img src="{{ config.logo.url }}" alt="Logo actual" class="h-12 w-12 rounded-lg object-contain bg-slate-900 p-1">
+                            <div class="flex-1 min-w-0">
+                                <p class="text-xs text-slate-500 dark:text-slate-400 truncate">{{ config.logo.name }}</p>
+                            </div>
+                            <label class="flex items-center gap-1.5 text-xs text-red-600 cursor-pointer">
+                                <input type="checkbox" name="clear_logo" value="1" class="accent-red-600"> Eliminar
+                            </label>
+                        </div>
+                        {% endif %}
+                        <input type="file" name="logo" accept="image/*"
+                               class="block w-full text-sm text-slate-500 dark:text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 transition">
+                        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Recomendado: cuadrado, mínimo 128×128px (PNG o SVG)</p>
+                    </div>
+
+                    <!-- Favicon -->
+                    <div>
+                        <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">Favicon / Ícono PWA</label>
+                        {% if config.favicon %}
+                        <div class="flex items-center gap-4 mb-3 p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-800">
+                            <img src="{{ config.favicon.url }}" alt="Favicon actual" class="h-12 w-12 rounded-lg object-contain bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-1">
+                            <div class="flex-1 min-w-0">
+                                <p class="text-xs text-slate-500 dark:text-slate-400 truncate">{{ config.favicon.name }}</p>
+                            </div>
+                            <label class="flex items-center gap-1.5 text-xs text-red-600 cursor-pointer">
+                                <input type="checkbox" name="clear_favicon" value="1" class="accent-red-600"> Eliminar
+                            </label>
+                        </div>
+                        {% endif %}
+                        <input type="file" name="favicon" accept="image/png,image/svg+xml,image/x-icon"
+                               class="block w-full text-sm text-slate-500 dark:text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 transition">
+                        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Recomendado: PNG cuadrado de 512×512px. Se usa como ícono de pestaña y de la app instalada (PWA).</p>
+                    </div>
+                </div>
+
+                <!-- Sidebar Colors -->
+                <div class="mb-5">
+                    <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200 mb-3 flex items-center gap-2">
+                        <i class="fas fa-swatchbook text-indigo-500"></i> Colores del Menú Lateral
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Personalizá el color de resalte de cada sección en la barra lateral.</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                        <div><label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Ventas</label><input type="color" name="sidebar_color_ventas" value="{{ config.sidebar_color_ventas }}" class="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer"></div>
+                        <div><label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Modelos</label><input type="color" name="sidebar_color_modelos" value="{{ config.sidebar_color_modelos }}" class="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer"></div>
+                        <div><label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Talleres</label><input type="color" name="sidebar_color_talleres" value="{{ config.sidebar_color_talleres }}" class="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer"></div>
+                        <div><label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Depósitos</label><input type="color" name="sidebar_color_depositos" value="{{ config.sidebar_color_depositos }}" class="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer"></div>
+                        <div><label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Pedidos</label><input type="color" name="sidebar_color_pedidos" value="{{ config.sidebar_color_pedidos }}" class="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer"></div>
+                        <div><label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Fiscal</label><input type="color" name="sidebar_color_fiscal" value="{{ config.sidebar_color_fiscal }}" class="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer"></div>
+                        <div><label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Insumos</label><input type="color" name="sidebar_color_insumos" value="{{ config.sidebar_color_insumos }}" class="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer"></div>
+                        <div><label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Reportes</label><input type="color" name="sidebar_color_reportes" value="{{ config.sidebar_color_reportes }}" class="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer"></div>
+                        <div><label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Auditoría</label><input type="color" name="sidebar_color_auditoria" value="{{ config.sidebar_color_auditoria }}" class="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer"></div>
+                        <div><label class="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">Ajustes</label><input type="color" name="sidebar_color_ajustes" value="{{ config.sidebar_color_ajustes }}" class="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer"></div>
+                    </div>
+                </div>
+
+                <button type="submit" name="save_branding"
+                        class="inline-flex items-center gap-2 btn-action-indigo font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm">
+                    <i class="fas fa-check"></i> Guardar branding
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════ REMITO ═══════════════════════════ -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-emerald-200 dark:border-emerald-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 flex items-center gap-2">
+            <i class="fas fa-file-alt text-emerald-600 text-sm"></i>
+            <h2 class="text-xs font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide">Configuración del Remito</h2>
+        </div>
+        <div class="p-6">
+            <p class="text-sm text-slate-600 dark:text-slate-300 mb-5">
+                Datos que aparecen en el remito imprimible que se genera desde cada pedido. El título reemplaza el nombre de la empresa en el encabezado.
+            </p>
+            <form method="post" action="/ui/admin/ajustes">
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+                    <div>
+                        <label for="remito_titulo" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">Título / Nombre de empresa</label>
+                        <input type="text" id="remito_titulo" name="remito_titulo" value="{{ config.remito_titulo }}" maxlength="100"
+                               placeholder="{{ app_name }}"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400 outline-none transition">
+                        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Si está vacío se usa el nombre de la app ({{ app_name }}).</p>
+                    </div>
+                    <div>
+                        <label for="remito_direccion" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">Dirección del local</label>
+                        <input type="text" id="remito_direccion" name="remito_direccion" value="{{ config.remito_direccion }}" maxlength="200"
+                               placeholder="Av. Ejemplo 1234, CABA"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400 outline-none transition">
+                    </div>
+                    <div>
+                        <label for="remito_telefono" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">Teléfono de contacto</label>
+                        <input type="text" id="remito_telefono" name="remito_telefono" value="{{ config.remito_telefono }}" maxlength="50"
+                               placeholder="11 2345-6789"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400 outline-none transition">
+                        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Se muestra en el encabezado y en el pie del remito.</p>
+                    </div>
+                    <div>
+                        <label for="remito_email" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">Email de contacto</label>
+                        <input type="text" id="remito_email" name="remito_email" value="{{ config.remito_email }}" maxlength="100"
+                               placeholder="ventas@ejemplo.com"
+                               class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-300 focus:border-emerald-400 outline-none transition">
+                        <p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Se muestra en el pie del remito.</p>
+                    </div>
+                </div>
+                <button type="submit" name="save_remito"
+                        class="inline-flex items-center gap-2 btn-action-emerald font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm">
+                    <i class="fas fa-check"></i> Guardar configuración de remito
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════ FORMATO DE PRECIOS ═══════════════════════════ -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 flex items-center gap-2">
+            <i class="fas fa-dollar-sign text-slate-500 dark:text-slate-400 text-sm"></i>
+            <h2 class="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Formato de Precios</h2>
+        </div>
+        <div class="p-6">
+            <p class="text-sm text-slate-600 dark:text-slate-300 mb-5">
+                Elegí cómo se muestran los precios en toda la aplicación (listas, ventas, pedidos, informes).
+            </p>
+            <form method="post" action="/ui/admin/ajustes">
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+                    {% for fp in formato_precio_choices %}
+                    <label class="relative flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition
+                                  {% if config.formato_precio == fp.value %}border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500/20{% else %}border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40{% endif %}">
+                        <input type="radio" name="formato_precio" value="{{ fp.value }}"
+                               {% if config.formato_precio == fp.value %}checked{% endif %}
+                               class="mt-0.5 accent-indigo-600 shrink-0">
+                        <div class="flex-1 min-w-0">
+                            <span class="block text-sm font-semibold text-slate-700 dark:text-slate-200">{{ fp.title }}</span>
+                            <code class="mt-1 inline-block text-xs font-mono font-bold px-2 py-0.5 rounded
+                                         {% if config.formato_precio == fp.value %}bg-indigo-100 text-indigo-700{% else %}bg-slate-100 text-slate-600{% endif %}">
+                                ${{ fp.example }}
+                            </code>
+                        </div>
+                        {% if config.formato_precio == fp.value %}
+                        <span class="absolute top-2 right-2 h-5 w-5 rounded-full bg-indigo-600 flex items-center justify-center">
+                            <i class="fas fa-check text-white text-[9px]"></i>
+                        </span>
+                        {% endif %}
+                    </label>
+                    {% endfor %}
+                </div>
+                <button type="submit" name="save_formato"
+                        class="inline-flex items-center gap-2 btn-action-indigo font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm">
+                    <i class="fas fa-check"></i> Guardar formato
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════ MODO PRIVACIDAD & DEMO (TEXTO ILEGIBLE) ═══════════════════════════ -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-amber-200 dark:border-amber-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-user-secret text-amber-600 text-sm"></i>
+                <h2 class="text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wide">Modo Privacidad & Demo (Textos Ilegibles)</h2>
+            </div>
+            <span id="koux-privacy-status-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 border border-slate-200 dark:border-slate-800">
+                Inactivo
+            </span>
+        </div>
+        <div class="p-6">
+            <p class="text-sm text-slate-600 dark:text-slate-300 mb-3">
+                Vuelve todos los textos, números, tablas, precios, descripciones y nombres de la aplicación <strong>completamente ilegibles</strong> (difuminados con filtro de privacidad) para realizar grabaciones de video, demostraciones animadas o capturas para banners sin exponer datos privados de clientes ni facturación.
+            </p>
+            <div class="p-3 bg-amber-50/70 border border-amber-200 dark:border-amber-800 rounded-xl mb-4 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
+                <i class="fas fa-shield-halved text-amber-500 text-sm mt-0.5"></i>
+                <div>
+                    <strong>Protección con confirmación:</strong> Al hacer clic en el botón, se solicitará que escribas la palabra <strong>Confirmar</strong> para evitar activaciones o desactivaciones accidentales.
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-3">
+                <button type="button" id="btn-toggle-privacy-mode" onclick="openPrivacyConfirmationModal()"
+                        class="inline-flex items-center gap-2 btn-action-amber font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm cursor-pointer">
+                    <i class="fas fa-eye-slash"></i> <span id="privacy-btn-label">Activar Modo Texto Ilegible</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════ DANGER ZONE ═══════════════════════════ -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-red-200 dark:border-red-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 flex items-center gap-2">
+            <i class="fas fa-triangle-exclamation text-red-600 text-sm"></i>
+            <h2 class="text-xs font-bold text-red-800 dark:text-red-300 uppercase tracking-wide">Zona de Peligro</h2>
+        </div>
+        <div class="p-6 space-y-3">
+            <p class="text-sm text-slate-500 dark:text-slate-400">Acciones avanzadas e irreversibles.</p>
+            <div class="flex flex-wrap items-center gap-3">
+                <a href="/admin/" target="_blank" class="text-xs font-semibold text-red-600 border border-red-300 px-4 py-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 transition">
+                    <i class="fas fa-external-link-alt mr-1"></i> Panel Admin Django
+                </a>
+                <a href="/ui/papelera" class="text-xs font-semibold text-red-600 border border-red-300 px-4 py-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 transition">
+                    <i class="fas fa-trash-can mr-1"></i> Papelera Producción
+                </a>
+                <a href="/ui/papelera" class="text-xs font-semibold text-red-600 border border-red-300 px-4 py-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 transition">
+                    <i class="fas fa-trash-can mr-1"></i> Papelera Ventas
+                </a>
+                <form method="post" action="/produccion/ajustes/push-wp-plugin/" class="inline" onsubmit="return confirm('¿Enviar el plugin Koux Flexible Link v1 al sitio productivo? Se hará un backup automático antes de actualizar.');">
+                    
+                    <button type="submit" class="text-xs font-semibold text-amber-600 border border-amber-300 px-4 py-2 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 transition cursor-pointer flex items-center gap-1.5">
+                        <i class="fas fa-upload"></i> Push Koux Link Plugin <span class="bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 text-[10px] font-bold px-1.5 py-0.5 rounded">v1</span>
+                    </button>
+                </form>
+                <form method="post" action="/produccion/ajustes/push-prontera-plugin/" class="inline" onsubmit="return confirm('¿Enviar el plugin Prontera Plugin v1 al sitio productivo? Se hará un backup automático antes de actualizar.');">
+                    
+                    <button type="submit" class="text-xs font-semibold text-emerald-600 border border-emerald-300 px-4 py-2 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition cursor-pointer flex items-center gap-1.5">
+                        <i class="fas fa-cubes"></i> Push Prontera Plugin <span class="bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold px-1.5 py-0.5 rounded">v1</span>
+                    </button>
+                </form>
+                <form method="post" action="/produccion/ajustes/push-wp-theme/" class="inline" onsubmit="return confirm('¿Enviar el tema Prontera v1 actual al sitio productivo? Se hará un backup automático antes de actualizar.');">
+                    
+                    <button type="submit" class="text-xs font-semibold text-purple-600 border border-purple-300 px-4 py-2 rounded-lg hover:bg-purple-50 dark:hover:bg-purple-950/40 transition cursor-pointer flex items-center gap-1.5">
+                        <i class="fas fa-palette"></i> Push WP Theme Prontera <span class="bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300 text-[10px] font-bold px-1.5 py-0.5 rounded">v1</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- ── Integraciones Externas ────────────────────────────── -->
+        <form method="post" class="border-t border-red-200 dark:border-red-800">
+            
+            <div class="px-6 py-4 border-b border-red-100 bg-red-50/50 flex items-center gap-2">
+                <i class="fas fa-plug text-red-500 text-sm"></i>
+                <h3 class="text-xs font-bold text-red-700 dark:text-red-300 uppercase tracking-wide">🔌 Integraciones Externas</h3>
+            </div>
+            <div class="p-6 space-y-5 text-sm">
+
+                <!-- Mercado Libre (configuración via WordPress) -->
+                <fieldset>
+                    <legend class="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2 flex items-center gap-1.5">
+                        <i class="fab fa-mercadopago text-blue-500"></i> Mercado Libre
+                    </legend>
+                    <div class="p-4 bg-yellow-50 dark:bg-yellow-950/40 border border-yellow-200 dark:border-yellow-800 rounded-lg text-xs text-slate-600 dark:text-slate-300 space-y-2">
+                        <p><strong>⚠️ El OAuth de Mercado Libre ahora se configura desde WordPress.</strong></p>
+                        <p>1. Andá a <strong>WooCommerce → Koux Flexible Sync → Mercado Libre</strong> en tu WP admin.</p>
+                        <p>2. Configurá las credenciales de la app de ML allí.</p>
+                        <p>3. Acá solo necesitás la <strong>URL de Pull</strong> y las credenciales de conexión con el plugin:</p>
+                    </div>
+                    <div class="grid grid-cols-1 gap-3 mt-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">ML Pull URL</label>
+                            <input type="text" name="ml_pull_url" value="{{ intcfg.ml_pull_url }}"
+                                   maxlength="300" placeholder="https://www.koux.com.ar/wp-json/koux-sync/v1/ml"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">ML Pull API Key</label>
+                            <input type="text" name="ml_pull_api_key" value="{{ intcfg.ml_pull_api_key }}"
+                                   maxlength="200" placeholder="API Key del plugin Koux Sync"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">ML Pull API Secret</label>
+                            <input type="password" name="ml_pull_api_secret" value="{{ intcfg.ml_pull_api_secret }}"
+                                   maxlength="200" placeholder="••••••••"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Timeout (s)</label>
+                            <input type="number" name="ml_pull_timeout_s" value="{{ intcfg.ml_pull_timeout_s }}"
+                                   min="5" max="120"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Comisión Clásica (%)</label>
+                            <input type="number" step="0.01" name="ml_comision_clasica_porcentaje" value="{{ intcfg.ml_comision_clasica_porcentaje }}"
+                                   placeholder="16.50"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Comisión Premium (%)</label>
+                            <input type="number" step="0.01" name="ml_comision_premium_porcentaje" value="{{ intcfg.ml_comision_premium_porcentaje }}"
+                                   placeholder="33.00"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Costo Fijo / Envío por Venta ($)</label>
+                            <input type="number" step="0.01" name="ml_costo_fijo_por_venta" value="{{ intcfg.ml_costo_fijo_por_venta }}"
+                                   placeholder="0.00"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                    </div>
+                </fieldset>
+
+                <hr class="border-red-100">
+
+                <!-- WooCommerce (importación) -->
+                <fieldset>
+                    <legend class="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2 flex items-center gap-1.5">
+                        <i class="fab fa-woocommerce text-purple-600"></i> WooCommerce <span class="text-slate-400 dark:text-slate-500 font-normal">(Importación de pedidos)</span>
+                    </legend>
+                    <details class="mb-3 group">
+                        <summary class="text-xs text-slate-400 dark:text-slate-500 cursor-pointer hover:text-slate-600 dark:hover:text-slate-300 list-none flex items-center gap-1">
+                            <i class="fas fa-circle-info"></i> ¿Dónde consigo estas llaves?
+                        </summary>
+                        <div class="mt-2 p-3 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 rounded-lg text-xs text-slate-600 dark:text-slate-300 space-y-1">
+                            <p class="font-semibold text-purple-800 dark:text-purple-300">Opción A: Consumer Key / Consumer Secret (recomendada)</p>
+                            <p>1. En tu WP Admin: <strong>WooCommerce → Ajustes → Avanzado → API REST</strong></p>
+                            <p>2. Click <strong>"Añadir clave"</strong>, elegí "Lectura/Escritura"</p>
+                            <p>3. Copiá el <strong>Consumer Key</strong> (ck_...) y <strong>Consumer Secret</strong> (cs_...)</p>
+                            <p class="font-semibold text-purple-800 dark:text-purple-300 mt-2">Opción B: Basic Auth (usuario + Application Password)</p>
+                            <p>1. En WP Admin: <strong>Usuarios → Perfil</strong></p>
+                            <p>2. Scroll hasta <strong>Application Passwords</strong> → agregá una nueva</p>
+                            <p>3. Copiá la contraseña generada y ponela acá</p>
+                        </div>
+                    </details>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Base URL</label>
+                            <input type="text" name="woo_base_url" value="{{ intcfg.woo_base_url }}"
+                                   maxlength="300" placeholder="https://www.koux.com.ar"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Consumer Key</label>
+                            <input type="text" name="woo_consumer_key" value="{{ intcfg.woo_consumer_key }}"
+                                   maxlength="200" placeholder="ck_..."
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Consumer Secret</label>
+                            <input type="password" name="woo_consumer_secret" value="{{ intcfg.woo_consumer_secret }}"
+                                   maxlength="200" placeholder="cs_..."
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <p class="text-xs text-slate-400 dark:text-slate-500 italic mb-1">— O usar Basic Auth (usuario WP + Application Password) —</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Usuario WP (Basic Auth)</label>
+                            <input type="text" name="woo_username" value="{{ intcfg.woo_username }}"
+                                   maxlength="100" placeholder="admin"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">App Password</label>
+                            <input type="password" name="woo_app_password" value="{{ intcfg.woo_app_password }}"
+                                   maxlength="200" placeholder="••••••••"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Timeout (s)</label>
+                            <input type="number" name="woo_timeout_s" value="{{ intcfg.woo_timeout_s }}"
+                                   min="5" max="120"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                    </div>
+                </fieldset>
+
+                <hr class="border-red-100">
+
+                <!-- WooCommerce Push (sincro de precios) -->
+                <fieldset>
+                    <legend class="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2 flex items-center gap-1.5">
+                        <i class="fab fa-woocommerce text-purple-600"></i> WooCommerce <span class="text-slate-400 dark:text-slate-500 font-normal">(Push de precios)</span>
+                    </legend>
+                    <details class="mb-3 group">
+                        <summary class="text-xs text-slate-400 dark:text-slate-500 cursor-pointer hover:text-slate-600 dark:hover:text-slate-300 list-none flex items-center gap-1">
+                            <i class="fas fa-circle-info"></i> ¿Dónde consigo estas llaves?
+                        </summary>
+                        <div class="mt-2 p-3 bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 rounded-lg text-xs text-slate-600 dark:text-slate-300 space-y-1">
+                            <p>1. El plugin <strong>Koux Sync</strong> debe estar instalado y activo en tu WP</p>
+                            <p>2. En WP Admin: <strong>Koux Sync → Configuración</strong></p>
+                            <p>3. Generá un nuevo par <strong>API Key / API Secret</strong></p>
+                            <p>4. La <strong>Plugin URL</strong> es fija: <code class="bg-purple-100 dark:bg-purple-900/30 px-1 rounded">https://tudominio.com/wp-json/koux-sync/v1/prices</code></p>
+                            <p>5. <strong>Canal</strong> y <strong>Método de pago</strong>: deben coincidir con nombres existentes en Koux Flexible (canal de venta y método de pago) para calcular el recargo de tarjeta correctamente</p>
+                        </div>
+                    </details>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Plugin URL</label>
+                            <input type="text" name="woo_push_url" value="{{ intcfg.woo_push_url }}"
+                                   maxlength="300" placeholder="https://www.koux.com.ar/wp-json/koux-sync/v1/prices"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">API Key</label>
+                            <input type="text" name="woo_push_api_key" value="{{ intcfg.woo_push_api_key }}"
+                                   maxlength="200" placeholder="koux-sync-key"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">API Secret</label>
+                            <input type="password" name="woo_push_api_secret" value="{{ intcfg.woo_push_api_secret }}"
+                                   maxlength="200" placeholder="••••••••"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Timeout (s)</label>
+                            <input type="number" name="woo_push_timeout_s" value="{{ intcfg.woo_push_timeout_s }}"
+                                   min="5" max="120"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Canal (cálculo tarjeta)</label>
+                            <input type="text" name="woo_sync_canal" value="{{ intcfg.woo_sync_canal }}"
+                                   maxlength="100" placeholder="Web"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Método de pago (tarjeta)</label>
+                            <input type="text" name="woo_sync_metodo_pago" value="{{ intcfg.woo_sync_metodo_pago }}"
+                                   maxlength="100" placeholder="Tarjeta"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-red-300 focus:border-red-400">
+                        </div>
+                    </div>
+                </fieldset>
+
+                <hr class="border-red-100">
+
+                <!-- Correo Argentino (consulta de tracking) -->
+                <fieldset>
+                    <legend class="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2 flex items-center gap-1.5">
+                        <i class="fas fa-mail-bulk text-amber-500"></i> Correo Argentino
+                        <span class="text-slate-400 dark:text-slate-500 font-normal">(consulta de tracking)</span>
+                    </legend>
+                    <details class="mb-3 group">
+                        <summary class="text-xs text-slate-400 dark:text-slate-500 cursor-pointer hover:text-slate-600 dark:hover:text-slate-300 list-none flex items-center gap-1">
+                            <i class="fas fa-circle-info"></i> ¿Cómo funciona?
+                        </summary>
+                        <div class="mt-2 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg text-xs text-slate-600 dark:text-slate-300 space-y-2">
+                            <p>Correo Argentino se consulta a través del formulario público de seguimiento. <strong>No requiere API key ni registro.</strong></p>
+                            <p>Si la web de Correo Argentino cambia su backend, actualizá los campos de abajo con las nuevas URLs.</p>
+                            <p>Desde la <strong>página de detalle de pedido</strong> podés usar el botón flotante "Refrescar Correo Argentino" para consultar todos los tracking numbers del pedido de una vez.</p>
+                        </div>
+                    </details>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Tracking URL</label>
+                            <input type="text" name="correo_tracking_url" value="{{ intcfg.correo_tracking_url }}"
+                                   maxlength="300" placeholder="https://www.correoargentino.com.ar/formularios/ondnc"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                            <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">URL del endpoint de consulta. Dejar vacío para usar el valor por defecto.</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Preload URL</label>
+                            <input type="text" name="correo_tracking_preload_url" value="{{ intcfg.correo_tracking_preload_url }}"
+                                   maxlength="300" placeholder="https://www.correoargentino.com.ar/formularios/oer"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Timeout (s)</label>
+                            <input type="number" name="correo_tracking_timeout_s" value="{{ intcfg.correo_tracking_timeout_s }}"
+                                   min="5" max="120"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">User-Agent</label>
+                            <input type="text" name="correo_tracking_user_agent" value="{{ intcfg.correo_tracking_user_agent }}"
+                                   maxlength="255" placeholder="Mozilla/5.0 ... Koux Flexible/1.0"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                    </div>
+                </fieldset>
+
+                <hr class="border-red-100">
+
+                <!-- Correo Argentino (datos del remitente para etiquetas) -->
+                <fieldset>
+                    <legend class="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2 flex items-center gap-1.5">
+                        <i class="fas fa-tag text-amber-500"></i> Correo Argentino
+                        <span class="text-slate-400 dark:text-slate-500 font-normal">(datos del remitente para etiquetas)</span>
+                    </legend>
+                    <details class="mb-3 group">
+                        <summary class="text-xs text-slate-400 dark:text-slate-500 cursor-pointer hover:text-slate-600 dark:hover:text-slate-300 list-none flex items-center gap-1">
+                            <i class="fas fa-circle-info"></i> ¿Cómo funciona?
+                        </summary>
+                        <div class="mt-2 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg text-xs text-slate-600 dark:text-slate-300 space-y-2">
+                            <p>Estos datos se usan para <strong>completar automáticamente</strong> el formulario de envíos (OER) de Correo Argentino cuando generás una etiqueta desde el detalle de un pedido.</p>
+                            <p>Desde la <strong>página de detalle de pedido</strong> vas a poder generar la etiqueta, obtener el número de seguimiento y descargar el PDF sin salir de Koux Flexible.</p>
+                        </div>
+                    </details>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Nombre del remitente</label>
+                            <input type="text" name="correo_remitente_nombre" value="{{ intcfg.correo_remitente_nombre }}"
+                                   maxlength="150" placeholder="KouX S.A. (razón social)"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div class="sm:col-span-2">
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Domicilio del remitente</label>
+                            <input type="text" name="correo_remitente_domicilio" value="{{ intcfg.correo_remitente_domicilio }}"
+                                   maxlength="200" placeholder="Av. Corrientes 1234, Piso 5"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Código Postal</label>
+                            <input type="text" name="correo_remitente_cp" value="{{ intcfg.correo_remitente_cp }}"
+                                   maxlength="10" placeholder="C1049AAA"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Localidad</label>
+                            <input type="text" name="correo_remitente_localidad" value="{{ intcfg.correo_remitente_localidad }}"
+                                   maxlength="100" placeholder="CABA"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Provincia</label>
+                            <input type="text" name="correo_remitente_provincia" value="{{ intcfg.correo_remitente_provincia }}"
+                                   maxlength="50" placeholder="CABA"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Teléfono</label>
+                            <input type="text" name="correo_remitente_telefono" value="{{ intcfg.correo_remitente_telefono }}"
+                                   maxlength="50" placeholder="11 5555-1234"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">CUIT</label>
+                            <input type="text" name="correo_remitente_cuit" value="{{ intcfg.correo_remitente_cuit }}"
+                                   maxlength="15" placeholder="30123456789"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                            <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">11 dígitos, sin guiones.</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Email</label>
+                            <input type="email" name="correo_remitente_email" value="{{ intcfg.correo_remitente_email }}"
+                                   maxlength="150" placeholder="envios@kouximail.com"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Tipo de servicio (default)</label>
+                            <input type="text" name="correo_servicio_tipo" value="{{ intcfg.correo_servicio_tipo }}"
+                                   maxlength="50" placeholder="Paquete Postal"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">URL del formulario OER</label>
+                            <input type="text" name="correo_oer_url" value="{{ intcfg.correo_oer_url }}"
+                                   maxlength="300" placeholder="https://www.correoargentino.com.ar/formularios/oer"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                            <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">Dejar vacío para usar el valor por defecto.</p>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <hr class="border-red-100">
+
+                <!-- Correo Argentino (auto-sync de tracking) -->
+                <fieldset>
+                    <legend class="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2 flex items-center gap-1.5">
+                        <i class="fas fa-sync-alt text-amber-500"></i> Correo Argentino
+                        <span class="text-slate-400 dark:text-slate-500 font-normal">(auto-sync de tracking)</span>
+                    </legend>
+                    <details class="mb-3 group">
+                        <summary class="text-xs text-slate-400 dark:text-slate-500 cursor-pointer hover:text-slate-600 dark:hover:text-slate-300 list-none flex items-center gap-1">
+                            <i class="fas fa-circle-info"></i> ¿Cómo funciona?
+                        </summary>
+                        <div class="mt-2 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg text-xs text-slate-600 dark:text-slate-300 space-y-2">
+                            <p>El <strong>auto-sync</strong> consulta automáticamente el estado de todos los envíos de Correo Argentino que tengan número de seguimiento.</p>
+                            <p>Los resultados se guardan en la base de datos y se muestran tanto en el panel de Koux Flexible como en la <strong>página pública de seguimiento</strong> del plugin de WordPress (<code>/pedidos/{id}/</code>).</p>
+                            <p>Para que funcione, el comando <code class="bg-amber-100 dark:bg-amber-900/30 px-1 rounded">python manage.py sync_correo_tracking</code> debe ejecutarse periódicamente (ej: via cron o systemd timer).</p>
+                        </div>
+                    </details>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1.5">
+                                Sincronización automática
+                            </label>
+                            <label class="inline-flex items-center gap-2 cursor-pointer">
+                                <input type="checkbox" name="correo_sync_enabled" value="1"
+                                       {% if intcfg.correo_sync_enabled %}checked{% endif %}
+                                       class="w-4 h-4 rounded border-slate-300 dark:border-slate-700 text-amber-600 focus:ring-amber-500">
+                                <span class="text-xs font-medium text-slate-700 dark:text-slate-200">Habilitada</span>
+                            </label>
+                            <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-1">Si está deshabilitada, el comando solo actualiza si se ejecuta con <code>--all</code>.</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 dark:text-slate-300 mb-1">Intervalo (minutos)</label>
+                            <input type="number" name="correo_sync_interval_minutes" value="{{ intcfg.correo_sync_interval_minutes }}"
+                                   min="5" max="1440"
+                                   class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-3 py-2 focus:ring-2 focus:ring-amber-300 focus:border-amber-400">
+                            <p class="text-[10px] text-slate-400 dark:text-slate-500 mt-1">Default: 60 minutos (1 hora). Mínimo 5 minutos.</p>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <div class="pt-2">
+                    <button type="submit" name="save_integraciones"
+                            class="inline-flex items-center gap-2 btn-action-red font-bold text-sm px-5 py-2.5 rounded-xl transition shadow-sm">
+                        <i class="fas fa-save"></i> Guardar configuración de integraciones
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+</div>
+{% endblock %}

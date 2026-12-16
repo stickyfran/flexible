@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Costos — {{ app_name }}{% endblock %}
+{% block page_title %}Precios Desactualizados ({{ total_alertas }} alertas){% endblock %}
+{% block content %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap gap-2 text-xs">
+        <a href="/ui/costos/devaluacion" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-semibold">Sim. Devaluación</a>
+        <a href="/ui/costos/margen-canal" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Márgenes por Canal</a>
+        <a href="/ui/costos/be-roas" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Calculadora bE-ROAS</a>
+        <a href="/ui/costos/equilibrio" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Punto Equilibrio</a>
+        <a href="/ui/costos/estado-resultados" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">P&amp;L</a>
+        <a href="/ui/costos/fijos" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Costos Fijos</a>
+        <a href="/ui/admin/integraciones" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Integraciones</a>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left" hx-get="/ui/costos" hx-trigger="every 120s" hx-swap="outerHTML">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
+                <tr><th class="px-4 py-3">Modelo</th><th class="px-4 py-3">Costo Actual ARS</th><th class="px-4 py-3">PVP Lista ARS</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                {% for a in alertas %}
+                <tr><td class="px-4 py-3 font-semibold">{{ a.modelo }} ({{ a.color }})</td><td class="px-4 py-3 font-mono">${{ a.costo_actual_ars }}</td><td class="px-4 py-3 font-mono">${{ a.precio_lista_ars }}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

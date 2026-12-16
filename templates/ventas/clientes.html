@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+
+{% block title %}Clientes — {{ app_name }}{% endblock %}
+{% block page_title %}<i class="fas fa-users text-indigo-500 mr-1.5"></i> <span class="font-normal text-slate-500">Ventas /</span> Clientes{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
+    <div>
+        <h1 class="text-3xl font-bold text-slate-800 dark:text-slate-100">Clientes</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Base de datos de clientes</p>
+    </div>
+    <div class="flex items-center gap-3 mt-3 sm:mt-0">
+        <a href="/ui/ventas/clientes/exportar" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
+            <i class="fas fa-file-csv"></i> CSV
+        </a>
+        <a href="/ui/ventas/clientes" class="flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
+            <i class="fas fa-plus"></i> Nuevo Cliente
+        </a>
+    </div>
+</div>
+
+<!-- Search -->
+<form method="get" class="mb-5" onsubmit="event.preventDefault()">
+    <div class="relative max-w-md">
+        <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-sm"></i>
+        <input type="text" name="q" value="{{ q }}" placeholder="Buscar por nombre, teléfono o email..."
+               hx-get="/ui/ventas/clientes"
+               hx-trigger="keyup changed delay:250ms, search"
+               hx-target="#tabla-clientes-container"
+               hx-push-url="true"
+               class="w-full pl-10 pr-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition">
+    </div>
+</form>
+
+<div id="tabla-clientes-container" hx-boost="true" hx-target="#tabla-clientes-container" hx-select="#tabla-clientes-container">
+    {% if clientes %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+    <!-- Mobile view: cards -->
+    <div class="sm:hidden divide-y divide-slate-100 dark:divide-slate-800">
+        {% for c in clientes %}
+        <div class="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+            <a href="/ui/ventas/clientes/{{ c.pk }}" class="flex items-center gap-3 min-w-0 flex-1">
+                <div class="w-10 h-10 rounded-xl {% if c.es_mayorista %}bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400{% else %}bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400{% endif %} flex items-center justify-center text-sm font-bold shrink-0">
+                    {% if c.es_mayorista %}<i class="fas fa-building text-sm"></i>{% else %}{{ c.nombre[:1]|upper }}{% endif %}
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="font-bold text-slate-800 dark:text-slate-100 text-sm truncate">{{ c.nombre }}</span>
+                        {% if c.es_mayorista %}
+                        <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300">Mayorista</span>
+                        {% endif %}
+                    </div>
+                    <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {% if c.telefono %}<span><i class="fas fa-phone text-[10px] mr-0.5"></i>{{ c.telefono }}</span>{% endif %}
+                        <span><i class="fas fa-receipt text-[10px] mr-0.5"></i>{{ c.num_pedidos }} ped.</span>
+                    </div>
+                </div>
+            </a>
+            <div class="flex items-center gap-2 shrink-0">
+                <a href="/ui/ventas/clientes/{{ c.pk }}" class="p-2 text-slate-400 hover:text-indigo-600 transition" title="Editar">
+                    <i class="fas fa-pen text-xs"></i>
+                </a>
+                <a href="/ui/ventas/clientes/{{ c.pk }}" class="p-2 text-slate-400 hover:text-indigo-600 transition">
+                    <i class="fas fa-chevron-right text-xs"></i>
+                </a>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Desktop view: table -->
+    <div class="hidden sm:block overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                    <th class="px-6 py-3 text-left">Nombre</th>
+                    <th class="px-6 py-3 text-left">Teléfono</th>
+                    <th class="px-6 py-3 text-left">Email</th>
+                    <th class="px-6 py-3 text-center">Pedidos</th>
+                    <th class="px-6 py-3 text-left">Registro</th>
+                    <th class="px-6 py-3 text-right">Acciones</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                {% for c in clientes %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+                    <td class="px-6 py-3 font-semibold text-slate-800 dark:text-slate-100">
+                        <a href="/ui/ventas/clientes/{{ c.pk }}" class="flex items-center gap-3 hover:text-indigo-600 dark:hover:text-indigo-400 transition">
+                            <div class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 flex items-center justify-center text-xs font-bold">
+                                {{ c.nombre[:1]|upper }}
+                            </div>
+                            <span>{{ c.nombre }}</span>
+                            {% if c.es_mayorista %}
+                            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300">Mayorista</span>
+                            {% endif %}
+                        </a>
+                    </td>
+                    <td class="px-6 py-3 text-slate-500 dark:text-slate-400">{{ c.telefono|default("—") }}</td>
+                    <td class="px-6 py-3 text-slate-500 dark:text-slate-400">{{ c.email|default("—") }}</td>
+                    <td class="px-6 py-3 text-center">
+                        <span class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 px-2 py-0.5 rounded-full text-xs font-bold tabular-nums">{{ c.num_pedidos }}</span>
+                    </td>
+                    <td class="px-6 py-3 text-slate-500 dark:text-slate-400 text-xs">{{ c.fecha_creacion }}</td>
+                    <td class="px-6 py-3 text-right space-x-2">
+                        <a href="/ui/ventas/clientes/{{ c.pk }}" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold text-xs"><i class="fas fa-pen mr-1"></i>Editar</a>
+                        <a href="/ui/ventas/clientes/{{ c.pk }}" class="text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 font-semibold text-xs"><i class="fas fa-trash mr-1"></i>Eliminar</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% else %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-12 text-center">
+    <div class="h-14 w-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-users text-slate-400 dark:text-slate-500 text-2xl"></i>
+    </div>
+    <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">Sin clientes</h3>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{% if q %}No se encontraron clientes para "{{ q }}".{% else %}Empezá agregando tu primer cliente.{% endif %}</p>
+    {% if not q %}
+    <a href="/ui/ventas/clientes" class="mt-4 inline-flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
+        <i class="fas fa-plus"></i> Nuevo Cliente
+    </a>
+    {% endif %}
+</div>
+{% endif %}
+
+</div>
+{% endblock %}

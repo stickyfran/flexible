@@ -1,0 +1,552 @@
+{% extends "base.html" %}
+
+{% block title %}Inteligencia de Competencia — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-binoculars mr-2"></i> Análisis / Reportes / Competencia{% endblock %}
+
+{% block content %}
+<div class="pb-24 sm:pb-8 space-y-6">
+
+    <!-- Header -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 sm:p-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+                <h1 class="text-lg sm:text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2.5">
+                    <span class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                        <i class="fas fa-binoculars"></i>
+                    </span>
+                    Inteligencia de Competencia
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                    Monitoreo de precios, segmentos, volumen e historial de competidores en Mercado Libre y canales externos.
+                    {% if ultimo_lote %}
+                    <span class="ml-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                        <i class="fas fa-clock"></i> Último lote: {{ ultimo_lote.fecha }} ({{ ultimo_lote.fuente }})
+                    </span>
+                    {% endif %}
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="/reportes/competencia/importar" class="btn-action-indigo px-3 py-2 text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-2xs">
+                    <i class="fas fa-cloud-arrow-up"></i> Actualizar / Importar
+                </a>
+                <a href="/reportes/competencia/exportar-excel/" class="btn-action-emerald px-3 py-2 text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-2xs">
+                    <i class="fas fa-file-excel"></i> Exportar Excel
+                </a>
+                <a href="/ui/ventas/reportes" class="btn-action-slate px-3 py-2 text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-2xs">
+                    <i class="fas fa-arrow-left"></i> Reportes
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- 5 KPI Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-2xs">
+            <p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">Publicaciones / Marcas</p>
+            <p class="text-2xl font-extrabold text-slate-800 dark:text-slate-100 mt-1 tabular-nums">{{ total_pubs }}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{{ total_competidores }} competidores activos</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-2xs">
+            <p class="text-[11px] font-bold uppercase tracking-wide text-indigo-500">Mediana Mercado</p>
+            <p class="text-2xl font-extrabold text-slate-800 dark:text-slate-100 mt-1 tabular-nums">{{ mediana_general|pesos }}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">H: {{ mediana_h|pesos }} · M: {{ mediana_m|pesos }}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 p-4 shadow-2xs">
+            <p class="text-[11px] font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">Zona Dulce ($210k–$260k)</p>
+            <p class="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">{{ mediana_zd|pesos }}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{{ best_sellers_count }} pubs con +100 ventas</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-2xs">
+            <p class="text-[11px] font-bold uppercase tracking-wide text-amber-600 dark:text-amber-400">Referencia Koux ML</p>
+            <p class="text-xl font-extrabold text-slate-800 dark:text-slate-100 mt-1 tabular-nums">{{ koux_bench.pvp_hombre_ml|pesos }}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Mujer: {{ koux_bench.pvp_mujer_ml|pesos }} · Costo Basic: {{ koux_bench.costo_basic|pesos }}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-2xs col-span-2 lg:col-span-1">
+            <p class="text-[11px] font-bold uppercase tracking-wide text-rose-500">Cambios de Precio</p>
+            <p class="text-2xl font-extrabold text-slate-800 dark:text-slate-100 mt-1 tabular-nums">{{ cambios_recientes }}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Variaciones detectadas vs snapshot previo</p>
+        </div>
+    </section>
+
+    <!-- Charts -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-2xs">
+            <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100 mb-1 flex items-center gap-2">
+                <i class="fas fa-layer-group text-emerald-500"></i> Publicaciones y Best-Sellers (+100 vtas) por Segmento
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Muestra dónde se concentra el volumen real frente a la oferta total.</p>
+            <div class="h-64 relative">
+                <canvas id="chartSegmentos"></canvas>
+            </div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-2xs">
+            <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100 mb-1 flex items-center gap-2">
+                <i class="fas fa-trophy text-amber-500"></i> Top 10 Competidores — Cantidad de Publicaciones vs Mediana PVP
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Comparativa de amplitud de catálogo y posicionamiento de precio.</p>
+            <div class="h-64 relative">
+                <canvas id="chartCompetidores"></canvas>
+            </div>
+        </div>
+    </section>
+
+    <!-- Segmentos y Tipos de Modelo -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xs">
+            <header class="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">Resumen por Segmento de Precio</h2>
+                <span class="text-[11px] text-slate-400">Click en un segmento para filtrar</span>
+            </header>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs">
+                    <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 uppercase text-[10px]">
+                        <tr>
+                            <th class="text-left px-3.5 py-2.5">Segmento</th>
+                            <th class="text-right px-2.5 py-2.5">Pubs</th>
+                            <th class="text-right px-2.5 py-2.5">Mediana</th>
+                            <th class="text-right px-2.5 py-2.5">+100 vtas</th>
+                            <th class="text-right px-3.5 py-2.5">CSI</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        {% for s in segmentos_resumen %}
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                            <td class="px-3.5 py-2.5">
+                                <a href="?segmento={{ s.key }}#explorador" class="font-semibold text-slate-700 dark:text-slate-200 hover:text-indigo-600 flex items-center gap-2">
+                                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: {{ s.color }}"></span>
+                                    {{ s.label }}
+                                </a>
+                            </td>
+                            <td class="text-right px-2.5 py-2.5 tabular-nums font-medium">{{ s.count }} <span class="text-[10px] text-slate-400">({{ s.hombre }}H/{{ s.mujer }}M)</span></td>
+                            <td class="text-right px-2.5 py-2.5 tabular-nums font-bold text-slate-800 dark:text-slate-100">{{ s.mediana|pesos }}</td>
+                            <td class="text-right px-2.5 py-2.5 tabular-nums">
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold {% if s.alto_volumen > 0 %}bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300{% else %}bg-slate-100 text-slate-500 dark:bg-slate-800{% endif %}">
+                                    {{ s.alto_volumen }} ({{ s.tasa_exito_pct }}%)
+                                </span>
+                            </td>
+                            <td class="text-right px-3.5 py-2.5 tabular-nums">{{ s.csi_count }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xs">
+            <header class="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">Resumen por Tipo de Modelo</h2>
+                <span class="text-[11px] text-slate-400">Click en un tipo para filtrar</span>
+            </header>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs">
+                    <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 uppercase text-[10px]">
+                        <tr>
+                            <th class="text-left px-3.5 py-2.5">Tipo de Modelo</th>
+                            <th class="text-right px-2.5 py-2.5">Pubs</th>
+                            <th class="text-right px-2.5 py-2.5">Mediana</th>
+                            <th class="text-right px-2.5 py-2.5">Rango</th>
+                            <th class="text-right px-3.5 py-2.5">+100 vtas</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                        {% for m in modelos_resumen %}
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                            <td class="px-3.5 py-2.5">
+                                <a href="?tipo_modelo={{ m.tipo|replace(" ", "+") }}#explorador" class="font-semibold text-slate-700 dark:text-slate-200 hover:text-indigo-600">{{ m.tipo }}</a>
+                            </td>
+                            <td class="text-right px-2.5 py-2.5 tabular-nums">{{ m.count }}</td>
+                            <td class="text-right px-2.5 py-2.5 tabular-nums font-bold text-slate-800 dark:text-slate-100">{{ m.mediana|pesos }}</td>
+                            <td class="text-right px-2.5 py-2.5 tabular-nums text-[11px] text-slate-500">{{ m.min|pesos }} – {{ m.max|pesos }}</td>
+                            <td class="text-right px-3.5 py-2.5 tabular-nums font-semibold">{{ m.alto_volumen }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <!-- Top Competidores -->
+    <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xs">
+        <header class="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                <i class="fas fa-store text-indigo-500"></i> Top 12 Competidores Relevados
+            </h2>
+            <span class="text-xs text-slate-400">Ordenados por publicaciones con +100 ventas y cobertura</span>
+        </header>
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 uppercase text-[10px]">
+                    <tr>
+                        <th class="text-left px-4 py-2.5">Vendedor / Marca</th>
+                        <th class="text-left px-3 py-2.5">Medalla / Reputación</th>
+                        <th class="text-right px-3 py-2.5">Pubs</th>
+                        <th class="text-right px-3 py-2.5">+100 vtas</th>
+                        <th class="text-right px-3 py-2.5">Mediana PVP</th>
+                        <th class="text-right px-3 py-2.5">Rango</th>
+                        <th class="text-center px-3 py-2.5">Web</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    {% for c in top_competidores %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                        <td class="px-4 py-2.5 font-bold text-slate-800 dark:text-slate-100">
+                            <a href="?competidor={{ c.id }}#explorador" class="hover:text-indigo-600">{{ c.nombre }}</a>
+                            {% if c.es_tienda_oficial %}<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">Oficial</span>{% endif %}
+                        </td>
+                        <td class="px-3 py-2.5 text-slate-600 dark:text-slate-300">{{ c.medalla }}</td>
+                        <td class="text-right px-3 py-2.5 tabular-nums font-semibold">{{ c.pubs_count }}</td>
+                        <td class="text-right px-3 py-2.5 tabular-nums font-bold {% if c.alto_volumen > 0 %}text-emerald-600 dark:text-emerald-400{% endif %}">{{ c.alto_volumen }}</td>
+                        <td class="text-right px-3 py-2.5 tabular-nums font-bold">{{ c.mediana|pesos }}</td>
+                        <td class="text-right px-3 py-2.5 tabular-nums text-[11px] text-slate-500">{{ c.min|pesos }} – {{ c.max|pesos }}</td>
+                        <td class="text-center px-3 py-2.5 whitespace-nowrap space-x-2">
+                            {% if c.sitio_web %}
+                            <a href="{{ c.sitio_web }}" target="_blank" rel="noopener" class="text-indigo-600 hover:underline" title="{{ c.sitio_web }}"><i class="fas fa-globe"></i></a>
+                            {% endif %}
+                            {% if c.instagram %}
+                            <a href="https://www.instagram.com/{{ c.instagram|replace('@', '') }}/" target="_blank" rel="noopener" class="text-pink-600 hover:underline" title="{{ c.instagram }}"><i class="fab fa-instagram"></i></a>
+                            {% endif %}
+                            {% if not c.sitio_web and not c.instagram %}-{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Explorador de Publicaciones -->
+    <section id="explorador" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-2xs">
+        <header class="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                    <i class="fas fa-list-ul text-indigo-500"></i>
+                    Explorador de Publicaciones ({{ filtered_count }})
+                </h2>
+                {% if f_q or f_genero or f_segmento or f_tipo or f_competidor or f_solo_top or f_solo_csi %}
+                <a href="/ui/competencia#explorador" class="text-xs font-semibold text-rose-500 hover:underline">
+                    <i class="fas fa-times-circle"></i> Limpiar filtros
+                </a>
+                {% endif %}
+            </div>
+
+            <form method="get" action="#explorador" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2">
+                <input type="text" name="q" value="{{ f_q }}" placeholder="Buscar título, MLA o vendedor..."
+                    class="col-span-2 sm:col-span-3 lg:col-span-2 px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+                <select name="genero" class="px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                    <option value="">Género (Todos)</option>
+                    {% for gk, gl in genero_choices %}
+                    <option value="{{ gk }}" {% if f_genero == gk %}selected{% endif %}>{{ gl }}</option>
+                    {% endfor %}
+                </select>
+                <select name="segmento" class="px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                    <option value="">Segmento (Todos)</option>
+                    {% for sk, sl in segmento_choices %}
+                    <option value="{{ sk }}" {% if f_segmento == sk %}selected{% endif %}>{{ sl }}</option>
+                    {% endfor %}
+                </select>
+                <select name="tipo_modelo" class="px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                    <option value="">Modelo (Todos)</option>
+                    {% for tm in tipos_modelo_choices %}
+                    <option value="{{ tm }}" {% if f_tipo == tm %}selected{% endif %}>{{ tm }}</option>
+                    {% endfor %}
+                </select>
+                <select name="competidor" class="px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                    <option value="">Vendedor (Todos)</option>
+                    {% for comp in competidores_all %}
+                    <option value="{{ comp.id }}" {% if f_competidor == comp.id|string %}selected{% endif %}>{{ comp.nombre }}</option>
+                    {% endfor %}
+                </select>
+                <select name="orden" class="px-2.5 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                    <option value="ventas" {% if f_orden == 'ventas' %}selected{% endif %}>Mayor volumen</option>
+                    <option value="precio_asc" {% if f_orden == 'precio_asc' %}selected{% endif %}>Menor precio</option>
+                    <option value="precio_desc" {% if f_orden == 'precio_desc' %}selected{% endif %}>Mayor precio</option>
+                    <option value="opiniones" {% if f_orden == 'opiniones' %}selected{% endif %}>Más opiniones</option>
+                    <option value="actualizado" {% if f_orden == 'actualizado' %}selected{% endif %}>Recién actualizadas</option>
+                </select>
+                <div class="col-span-2 sm:col-span-3 lg:col-span-7 flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div class="flex flex-wrap items-center gap-4 text-xs text-slate-600 dark:text-slate-300">
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" name="solo_top" value="1" {% if f_solo_top %}checked{% endif %} class="rounded text-indigo-600">
+                            Solo +100 ventas
+                        </label>
+                        <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" name="solo_csi" value="1" {% if f_solo_csi %}checked{% endif %} class="rounded text-indigo-600">
+                            Solo con Cuotas Sin Interés
+                        </label>
+                    </div>
+                    <button type="submit" class="btn-action-indigo px-4 py-1.5 text-xs font-semibold rounded-xl">
+                        <i class="fas fa-filter mr-1"></i> Filtrar
+                    </button>
+                </div>
+            </form>
+        </header>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 uppercase text-[10px]">
+                    <tr>
+                        <th class="text-left px-3.5 py-2.5">Publicación</th>
+                        <th class="text-left px-3 py-2.5">Competidor</th>
+                        <th class="text-left px-2.5 py-2.5">Gén. / Modelo</th>
+                        <th class="text-right px-3 py-2.5">Precio</th>
+                        <th class="text-center px-2.5 py-2.5">Calif.</th>
+                        <th class="text-center px-2.5 py-2.5">Ventas</th>
+                        <th class="text-left px-2.5 py-2.5">Cuotas / Envío</th>
+                        <th class="text-center px-3.5 py-2.5">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    {% for p in publicaciones %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
+                        <td class="px-3.5 py-2.5 max-w-xs">
+                            <p class="font-semibold text-slate-800 dark:text-slate-100 leading-snug">{{ p.titulo }}</p>
+                            <p class="text-[10px] text-slate-400 mt-0.5">
+                                {{ p.external_id|default("-") }} · {{ p.get_segmento_display }}
+                            </p>
+                        </td>
+                        <td class="px-3 py-2.5">
+                            <p class="font-bold text-slate-700 dark:text-slate-200">{{ p.competidor.nombre }}</p>
+                            <p class="text-[10px] text-slate-400 truncate max-w-[170px]">{{ p.competidor.medalla_reputacion|default("-") }}</p>
+                        </td>
+                        <td class="px-2.5 py-2.5">
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold {% if p.genero == 'Mujer' %}bg-pink-100 text-pink-700 dark:bg-pink-900/40 dark:text-pink-300{% else %}bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300{% endif %}">
+                                {{ p.genero }}
+                            </span>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{{ p.tipo_modelo }}</p>
+                        </td>
+                        <td class="text-right px-3 py-2.5 tabular-nums">
+                            <p class="font-extrabold text-slate-800 dark:text-slate-100">{{ p.precio_actual|pesos }}</p>
+                            {% if p.variacion_precio_pct is not none and p.variacion_precio_pct != 0 %}
+                            <p class="text-[10px] font-bold {% if p.variacion_precio_pct > 0 %}text-rose-500{% else %}text-emerald-600{% endif %}">
+                                {% if p.variacion_precio_pct > 0 %}▲ +{% else %}▼ {% endif %}{{ p.variacion_precio_pct }}%
+                            </p>
+                            {% endif %}
+                        </td>
+                        <td class="text-center px-2.5 py-2.5 tabular-nums">{{ p.calificacion_texto|default("-") }}</td>
+                        <td class="text-center px-2.5 py-2.5">
+                            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold {% if p.es_alto_volumen %}bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300{% else %}bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300{% endif %}">
+                                {{ p.ventas_texto|default("-") }}
+                            </span>
+                        </td>
+                        <td class="px-2.5 py-2.5 text-[11px] text-slate-600 dark:text-slate-300 max-w-[180px]">
+                            {{ p.cuotas_envio|default("-") }}
+                        </td>
+                        <td class="text-center px-3.5 py-2.5 whitespace-nowrap">
+                            <button type="button" onclick="openHistorialModal({{ p.pk }})"
+                                class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 font-semibold text-[11px] mr-1"
+                                title="Ver historial y actualizar precio">
+                                <i class="fas fa-history"></i> Historial
+                            </button>
+                            <a href="{{ p.url }}" target="_blank" rel="noopener"
+                               class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200 text-[11px]"
+                               title="Abrir publicación en origen">
+                                <i class="fas fa-external-link-alt"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="text-center py-8 text-slate-400">No hay publicaciones que coincidan con los filtros aplicados.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+</div>
+
+<!-- Modal Historial + Actualización Rápida -->
+<div id="historialModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+        <header class="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800">
+            <div class="min-w-0">
+                <p id="hmSub" class="text-[11px] font-bold uppercase text-indigo-500"></p>
+                <h3 id="hmTitle" class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 mt-0.5"></h3>
+            </div>
+            <button type="button" onclick="closeHistorialModal()" class="text-slate-400 hover:text-slate-600 p-1">
+                <i class="fas fa-times text-lg"></i>
+            </button>
+        </header>
+        <div class="p-4 sm:p-5 space-y-5">
+            <div class="h-48 relative bg-slate-50 dark:bg-slate-800/40 rounded-xl p-2">
+                <canvas id="hmChart"></canvas>
+            </div>
+
+            <div>
+                <h4 class="text-xs font-bold uppercase text-slate-500 mb-2">Registrar Actualización / Nuevo Snapshot</h4>
+                <form id="hmUpdateForm" class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    
+                    <input type="number" step="0.01" name="precio_actual" id="hmInPrecio" placeholder="Precio ARS" required
+                        class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+                    <input type="text" name="ventas_texto" id="hmInVentas" placeholder="Ventas (ej: +100 vendidos)"
+                        class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+                    <input type="text" name="calificacion_texto" id="hmInCalif" placeholder="Calif. (ej: 4.8 (50 op.))"
+                        class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+                    <button type="submit" class="btn-action-indigo px-3 py-1.5 text-xs font-semibold rounded-xl">
+                        <i class="fas fa-save mr-1"></i> Guardar Snapshot
+                    </button>
+                </form>
+                <p id="hmStatusMsg" class="text-xs mt-1.5 hidden"></p>
+            </div>
+
+            <div>
+                <h4 class="text-xs font-bold uppercase text-slate-500 mb-2">Snapshots Históricos</h4>
+                <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                    <table class="w-full text-xs">
+                        <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 text-[10px] uppercase">
+                            <tr>
+                                <th class="text-left px-3 py-2">Fecha</th>
+                                <th class="text-right px-3 py-2">Precio</th>
+                                <th class="text-left px-3 py-2">Ventas</th>
+                                <th class="text-left px-3 py-2">Calificación</th>
+                                <th class="text-left px-3 py-2">Fuente</th>
+                            </tr>
+                        </thead>
+                        <tbody id="hmTableBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+    const segData = {{ chart_seg_json|safe }};
+    const compData = {{ chart_comp_json|safe }};
+
+    const segCtx = document.getElementById('chartSegmentos');
+    if (segCtx) {
+        new Chart(segCtx, {
+            type: 'bar',
+            data: {
+                labels: segData.labels,
+                datasets: [
+                    { label: 'Total Publicaciones', data: segData.totales, backgroundColor: 'rgba(99, 102, 241, 0.75)', borderRadius: 6 },
+                    { label: 'Best-Sellers (+100 vtas)', data: segData.alto_volumen, backgroundColor: 'rgba(16, 185, 129, 0.85)', borderRadius: 6 },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+    }
+
+    const compCtx = document.getElementById('chartCompetidores');
+    if (compCtx) {
+        new Chart(compCtx, {
+            type: 'bar',
+            data: {
+                labels: compData.labels,
+                datasets: [
+                    { label: 'Publicaciones', data: compData.pubs, backgroundColor: 'rgba(99, 102, 241, 0.75)', borderRadius: 6, yAxisID: 'y' },
+                    { label: 'Mediana PVP ($)', data: compData.medianas, type: 'line', borderColor: '#f59e0b', backgroundColor: '#f59e0b', tension: 0.25, yAxisID: 'y1' },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+                scales: {
+                    y: { beginAtZero: true, position: 'left', title: { display: true, text: 'Pubs' } },
+                    y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'ARS' } }
+                }
+            }
+        });
+    }
+})();
+
+let activePubId = null;
+let hmChartInstance = null;
+
+function fmtPesos(n) {
+    return '$' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 0 });
+}
+
+async function openHistorialModal(pk) {
+    activePubId = pk;
+    const modal = document.getElementById('historialModal');
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+    document.getElementById('hmStatusMsg').classList.add('hidden');
+
+    const resp = await fetch(`/reportes/competencia/publicacion/${pk}/historial/`);
+    const data = await resp.json();
+    if (!data.ok) return;
+
+    const p = data.publicacion;
+    document.getElementById('hmSub').textContent = `${p.competidor} · ${p.external_id || p.plataforma}`;
+    document.getElementById('hmTitle').textContent = p.titulo;
+    document.getElementById('hmInPrecio').value = p.precio_actual;
+    document.getElementById('hmInVentas').value = p.ventas_texto || '';
+    document.getElementById('hmInCalif').value = p.calificacion_texto || '';
+
+    const tbody = document.getElementById('hmTableBody');
+    tbody.innerHTML = data.historial.slice().reverse().map(h => `
+        <tr>
+            <td class="px-3 py-2">${h.fecha}</td>
+            <td class="px-3 py-2 text-right font-bold">${fmtPesos(h.precio)}</td>
+            <td class="px-3 py-2">${h.ventas_texto || '-'}</td>
+            <td class="px-3 py-2">${h.calificacion_texto || '-'}</td>
+            <td class="px-3 py-2 text-slate-400">${h.fuente}</td>
+        </tr>
+    `).join('');
+
+    const ctx = document.getElementById('hmChart');
+    if (hmChartInstance) hmChartInstance.destroy();
+    hmChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: data.historial.map(h => h.fecha),
+            datasets: [{
+                label: 'Evolución de Precio ($ ARS)',
+                data: data.historial.map(h => h.precio),
+                borderColor: '#6366f1',
+                backgroundColor: 'rgba(99, 102, 241, 0.12)',
+                fill: true,
+                tension: 0.2,
+                pointRadius: 4,
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } }
+        }
+    });
+}
+
+function closeHistorialModal() {
+    const modal = document.getElementById('historialModal');
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+}
+
+document.getElementById('hmUpdateForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    if (!activePubId) return;
+    const formData = new FormData(this);
+    const resp = await fetch(`/reportes/competencia/publicacion/${activePubId}/actualizar/`, {
+        method: 'POST',
+        body: formData,
+    });
+    const res = await resp.json();
+    const msgEl = document.getElementById('hmStatusMsg');
+    msgEl.classList.remove('hidden');
+    if (res.ok) {
+        msgEl.className = 'text-xs mt-1.5 text-emerald-600 font-semibold';
+        msgEl.textContent = 'Snapshot guardado correctamente. Recargando historial...';
+        await openHistorialModal(activePubId);
+    } else {
+        msgEl.className = 'text-xs mt-1.5 text-rose-500 font-semibold';
+        msgEl.textContent = res.error || 'Error al guardar.';
+    }
+});
+</script>
+{% endblock %}

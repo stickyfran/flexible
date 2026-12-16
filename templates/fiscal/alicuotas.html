@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Alícuotas IVA - {{ app_name }}{% endblock %}
+{% block page_title %}Alícuotas de IVA (ARCA){% endblock %}
+{% block content %}
+<div class="space-y-6 max-w-3xl">
+    <div class="flex justify-end">
+        <a href="/ui/fiscal" class="btn btn-sm btn-outline">Volver</a>
+    </div>
+    <div id="res-ali" class="text-sm"></div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto shadow-sm">
+        <table class="table table-sm w-full">
+            <thead>
+                <tr class="text-xs uppercase text-slate-500">
+                    <th>Código ARCA</th>
+                    <th>Descripción</th>
+                    <th class="text-right">Porcentaje</th>
+                    <th>Estado</th>
+                    <th class="text-right">Acción</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in alicuotas %}
+                <tr>
+                    <td class="font-mono font-semibold">{{ a.codigo_arca }}</td>
+                    <td>{{ a.descripcion }}</td>
+                    <td class="text-right font-mono">{{ a.porcentaje }}%</td>
+                    <td>
+                        {% if a.vigente %}
+                            <span class="badge badge-xs badge-success">Vigente</span>
+                        {% else %}
+                            <span class="badge badge-xs badge-ghost">Inactiva</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-right">
+                        <button hx-post="/ui/fiscal/alicuotas/{{ a.id }}/toggle" hx-target="#res-ali" hx-swap="innerHTML" class="btn btn-xs btn-outline">Alternar</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

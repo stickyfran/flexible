@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}{{ form_title }} - {{ app_name }}{% endblock %}
+{% block page_title %}{{ form_title }}{% endblock %}
+{% block content %}
+<div class="max-w-3xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+    <form method="post" action="{{ action_url }}" class="space-y-4 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Fecha</label>
+                <input type="date" name="fecha" value="{{ ret.fecha }}" required class="input input-bordered input-sm w-full" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Impuesto</label>
+                <select name="tipo_impuesto" class="select select-bordered select-sm w-full">
+                    <option value="IIBB" {% if ret.tipo_impuesto == "IIBB" %}selected{% endif %}>IIBB</option>
+                    <option value="IVA" {% if ret.tipo_impuesto == "IVA" %}selected{% endif %}>IVA</option>
+                    <option value="GANANCIAS" {% if ret.tipo_impuesto == "GANANCIAS" %}selected{% endif %}>Ganancias</option>
+                    <option value="SUSS" {% if ret.tipo_impuesto == "SUSS" %}selected{% endif %}>SUSS</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Operación</label>
+                <select name="tipo_operacion" class="select select-bordered select-sm w-full">
+                    <option value="RET" {% if ret.tipo_operacion == "RET" %}selected{% endif %}>Retención (RET)</option>
+                    <option value="PER" {% if ret.tipo_operacion == "PER" %}selected{% endif %}>Percepción (PER)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">CUIT Agente</label>
+                <input type="text" name="cuit_agente" value="{{ ret.cuit_agente }}" required class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div class="sm:col-span-2">
+                <label class="block text-xs text-slate-500 mb-1">Razón Social Agente</label>
+                <input type="text" name="razon_social_agente" value="{{ ret.razon_social_agente }}" required class="input input-bordered input-sm w-full" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Nro Comprobante</label>
+                <input type="text" name="comprobante_nro" value="{{ ret.comprobante_nro }}" required class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Monto ($)</label>
+                <input type="number" step="0.01" name="monto" value="{{ ret.monto }}" required class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Régimen</label>
+                <input type="text" name="regimen" value="{{ ret.regimen }}" class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Origen</label>
+                <select name="origen" class="select select-bordered select-sm w-full">
+                    <option value="MANUAL" {% if ret.origen == "MANUAL" %}selected{% endif %}>MANUAL</option>
+                    <option value="SIRCREB" {% if ret.origen == "SIRCREB" %}selected{% endif %}>SIRCREB</option>
+                    <option value="ARCA" {% if ret.origen == "ARCA" %}selected{% endif %}>ARCA</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Período Aplicación</label>
+                <input type="month" name="periodo_aplicacion" value="{{ ret.periodo_aplicacion }}" class="input input-bordered input-sm w-full" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Jurisdicción</label>
+                <select name="jurisdiccion_id" class="select select-bordered select-sm w-full">
+                    <option value="">(Sin asignar)</option>
+                    {% for j in jurisdicciones %}
+                    <option value="{{ j.id }}" {% if ret.jurisdiccion_id == j.id %}selected{% endif %}>{{ j.codigo }} - {{ j.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <label class="label cursor-pointer justify-start gap-3">
+            <input type="checkbox" name="aplicada_ddjj" value="1" {% if ret.aplicada_ddjj %}checked{% endif %} class="checkbox checkbox-sm" />
+            <span class="label-text">Aplicada en DDJJ</span>
+        </label>
+        <div class="flex items-center justify-between pt-2">
+            <a href="/ui/fiscal/retenciones" class="btn btn-sm btn-outline">Cancelar</a>
+            <button type="submit" class="btn btn-sm btn-primary">Guardar Retención</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

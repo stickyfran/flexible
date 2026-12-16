@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Marketing — {{ app_name }}{% endblock %}
+{% block page_title %}Marketing &amp; LTV ({{ clientes_analizados }} clientes / {{ total_inactivos }} inactivos){% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap gap-2 text-xs">
+            <a href="/ui/mkt/precio-objetivo" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-semibold">Calculadora Precio Objetivo</a>
+            <a href="/ui/costos/be-roas" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Calculadora bE-ROAS</a>
+            <a href="/ui/ventas/reportes" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Reportes y Evolución</a>
+            <a href="/ui/ventas/prontera" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Prontera SPA Admin</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left" hx-get="/ui/marketing" hx-trigger="every 120s" hx-swap="outerHTML">
+                <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
+                    <tr><th class="px-4 py-3">Cliente</th><th class="px-4 py-3">Pedidos</th><th class="px-4 py-3">LTV ARS</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                    {% for c in top_clientes %}
+                    <tr><td class="px-4 py-3 font-semibold">{{ c.cliente }}</td><td class="px-4 py-3">{{ c.cantidad_pedidos }}</td><td class="px-4 py-3 font-mono">${{ c.ltv_total_ars }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 dark:border-slate-800 font-bold text-sm">Campaña de Reactivación WhatsApp ({{ campana | length }})</div>
+        <div class="overflow-x-auto">
+            <table class="table table-xs w-full">
+                <thead><tr class="text-xs uppercase text-slate-500"><th>Cliente</th><th>Última Compra</th><th>Mensaje Sugerido</th><th>Acción</th></tr></thead>
+                <tbody>
+                    {% for m in campana %}
+                    <tr class="hover">
+                        <td class="font-semibold">{{ m.nombre }}</td>
+                        <td class="font-mono">{{ m.dias_inactivo }} días</td>
+                        <td class="text-xs max-w-md truncate">{{ m.mensaje_whatsapp }}</td>
+                        <td>
+                            {% if m.whatsapp_link %}
+                            <a href="{{ m.whatsapp_link }}" target="_blank" class="btn btn-xs btn-success text-white">WhatsApp</a>
+                            {% else %}
+                            <span class="text-xs text-slate-400">Sin teléfono</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="4" class="text-center py-4 text-slate-400">Sin clientes inactivos para reactivación.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

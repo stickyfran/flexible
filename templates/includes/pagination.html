@@ -1,0 +1,36 @@
+{% if page_obj.has_other_pages %}
+<nav class="mt-6 flex items-center justify-between">
+    <p class="text-sm text-slate-500 dark:text-slate-400">
+        Mostrando {{ page_obj.start_index }}–{{ page_obj.end_index }} de {{ page_obj.paginator.count }}
+    </p>
+    <div class="flex items-center gap-1">
+        {% if page_obj.has_previous %}
+        <a href="?{{ query_string }}&page={{ page_obj.previous_page_number }}"
+           class="px-3 py-1.5 text-sm font-semibold rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 transition">
+            <i class="fas fa-chevron-left text-xs"></i>
+        </a>
+        {% endif %}
+
+        {% for num in page_obj.paginator.page_range %}
+            {% if page_obj.number == num %}
+            <span class="px-3 py-1.5 text-sm font-bold rounded-lg bg-indigo-600 text-white">{{ num }}</span>
+            {% elif num > page_obj.number - 3 and num < page_obj.number + 3 %}
+            <a href="?{{ query_string }}&page={{ num }}"
+               class="px-3 py-1.5 text-sm font-semibold rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 transition">{{ num }}</a>
+            {% elif num == 1 or num == page_obj.paginator.num_pages %}
+            <a href="?{{ query_string }}&page={{ num }}"
+               class="px-3 py-1.5 text-sm font-semibold rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 transition">{{ num }}</a>
+            {% elif num == page_obj.number - 3 or num == page_obj.number + 3 %}
+            <span class="px-1 text-slate-400 dark:text-slate-500">…</span>
+            {% endif %}
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+        <a href="?{{ query_string }}&page={{ page_obj.next_page_number }}"
+           class="px-3 py-1.5 text-sm font-semibold rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 transition">
+            <i class="fas fa-chevron-right text-xs"></i>
+        </a>
+        {% endif %}
+    </div>
+</nav>
+{% endif %}

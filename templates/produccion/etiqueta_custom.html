@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Etiquetas Custom — {{ app_name }}{% endblock %}
+{% block page_title %}Generador de Etiquetas Custom{% endblock %}
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4 no-print">
+        <h3 class="font-bold text-sm">Configurar Etiqueta</h3>
+        <div class="grid grid-cols-2 gap-3 text-xs">
+            <div class="col-span-2">
+                <label class="block text-slate-500 mb-1">Modelo / Título</label>
+                <input type="text" id="et-modelo" value="KOUX FLEXIBLE" oninput="renderEtiquetas()" class="input input-bordered input-xs w-full" />
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Talle</label>
+                <input type="text" id="et-talle" value="40" oninput="renderEtiquetas()" class="input input-bordered input-xs w-full" />
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Color</label>
+                <input type="text" id="et-color" value="Negro" oninput="renderEtiquetas()" class="input input-bordered input-xs w-full" />
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Subtítulo / SKU</label>
+                <input type="text" id="et-sku" value="100% Cuero Vacuno" oninput="renderEtiquetas()" class="input input-bordered input-xs w-full" />
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Copias</label>
+                <input type="number" min="1" max="40" id="et-copias" value="4" oninput="renderEtiquetas()" class="input input-bordered input-xs w-full font-mono" />
+            </div>
+        </div>
+        <button type="button" onclick="window.print()" class="btn btn-xs btn-primary">Imprimir Etiquetas</button>
+    </div>
+
+    <div id="et-preview" class="grid grid-cols-2 gap-3"></div>
+</div>
+<script>
+function renderEtiquetas() {
+    const mod = document.getElementById('et-modelo').value;
+    const tal = document.getElementById('et-talle').value;
+    const col = document.getElementById('et-color').value;
+    const sku = document.getElementById('et-sku').value;
+    const n = Math.min(40, Math.max(1, parseInt(document.getElementById('et-copias').value || '1', 10)));
+    let html = '';
+    for (let i = 0; i < n; i++) {
+        html += `<div class="border-2 border-slate-900 rounded-xl p-3 text-center bg-white text-slate-900">
+            <div class="font-black text-sm tracking-wide">${mod}</div>
+            <div class="text-xs font-mono mt-1">Talle: <strong>${tal}</strong> · ${col}</div>
+            <div class="text-[10px] text-slate-500 mt-1">${sku}</div>
+        </div>`;
+    }
+    document.getElementById('et-preview').innerHTML = html;
+}
+renderEtiquetas();
+</script>
+{% endblock %}

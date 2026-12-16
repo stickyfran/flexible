@@ -1,0 +1,622 @@
+{% extends "base.html" %}
+
+{% block title %}Canales y Métodos de Pago — {{ app_name }}{% endblock %}
+{% block breadcrumb %}
+<a href="/ui/admin/ajustes" class="text-slate-500 dark:text-slate-400 hover:text-slate-700 transition">
+    <i class="fas fa-cog mr-1"></i> Ajustes
+</a>
+<span class="mx-2 text-slate-300 dark:text-slate-600">/</span>
+<span class="text-slate-700 dark:text-slate-200 font-semibold">Canales y Métodos de Pago</span>
+{% endblock %}
+
+{% block content %}
+
+<div class="max-w-7xl mx-auto space-y-4">
+
+    <!-- Mercado Libre Comisiones Info -->
+    {% if cfg_int %}
+    <div class="bg-gradient-to-r from-yellow-500/10 via-amber-500/5 to-slate-50 border border-yellow-300/60 rounded-2xl p-5 shadow-sm">
+        <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                    <span class="p-1.5 bg-yellow-500 text-white rounded-lg text-xs font-bold shadow-xs">
+                        <i class="fas fa-shopping-bag"></i>
+                    </span>
+                    <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">Comisiones Mercado Libre (Márgenes Netos)</h2>
+                </div>
+                <p class="text-xs text-slate-600 dark:text-slate-300">
+                    Las comisiones de MercadoLibre se calculan dinámicamente según el tipo de publicación:
+                </p>
+            </div>
+            <a href="/ui/admin/ajustes#integraciones" class="text-xs font-bold text-amber-700 dark:text-amber-300 hover:text-amber-900 bg-yellow-200/60 hover:bg-yellow-200 px-3 py-1.5 rounded-xl transition shrink-0 flex items-center gap-1">
+                <i class="fas fa-cog"></i> Editar Comisiones
+            </a>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">
+            <!-- Clásica -->
+            <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
+                <div>
+                    <div class="text-[11px] font-bold text-blue-700 dark:text-blue-300 flex items-center gap-1">
+                        <i class="fas fa-tag"></i> Clásica (gold_special)
+                    </div>
+                    <div class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">Exposición Estándar</div>
+                </div>
+                <div class="text-right">
+                    <span class="text-base font-extrabold text-slate-800 dark:text-slate-100">{{ cfg_int.ml_comision_clasica_porcentaje|default("16.50") }}%</span>
+                    <span class="block text-[9px] text-slate-400 dark:text-slate-500">comisión</span>
+                </div>
+            </div>
+
+            <!-- Premium -->
+            <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between">
+                <div>
+                    <div class="text-[11px] font-bold text-purple-700 dark:text-purple-300 flex items-center gap-1">
+                        <i class="fas fa-credit-card"></i> Premium (gold_pro)
+                    </div>
+                    <div class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">Cuotas sin interés</div>
+                </div>
+                <div class="text-right">
+                    <span class="text-base font-extrabold text-purple-700 dark:text-purple-300">{{ cfg_int.ml_comision_premium_porcentaje|default("33.00") }}%</span>
+                    <span class="block text-[9px] text-slate-400 dark:text-slate-500">comisión (absorbe cuotas)</span>
+                </div>
+            </div>
+
+            <!-- Costo Fijo -->
+            <div class="bg-white dark:bg-slate-900 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-between sm:col-span-2 lg:col-span-1">
+                <div>
+                    <div class="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
+                        <i class="fas fa-truck"></i> Costo Fijo / Envío
+                    </div>
+                    <div class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">Deducible por venta</div>
+                </div>
+                <div class="text-right">
+                    <span class="text-base font-extrabold text-slate-800 dark:text-slate-100">${{ cfg_int.ml_costo_fijo_por_venta|round(2) }}</span>
+                    <span class="block text-[9px] text-slate-400 dark:text-slate-500">por unidad</span>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-emerald-200 dark:border-emerald-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 flex items-center gap-3">
+            <i class="fas fa-percentage text-emerald-600 text-sm"></i>
+            <h2 class="text-xs font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide">Margen objetivo global</h2>
+        </div>
+        <div class="px-6 py-4">
+            <div class="flex items-center gap-3">
+                <span class="text-lg font-bold text-emerald-700 dark:text-emerald-300">{{ margen_objetivo }}%</span>
+                <span class="text-sm text-slate-500 dark:text-slate-400">— se usa como base para calcular el porcentaje efectivo de cada esquema</span>
+                <a href="/produccion/ajustes/edicion-masiva-precios/" class="text-xs text-indigo-600 hover:text-indigo-800 font-semibold ml-auto">
+                    <i class="fas fa-cog mr-1"></i>Cambiar en edición masiva
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Matrix de Esquemas -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-table text-indigo-600 text-sm"></i>
+                <h2 class="text-xs font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wide">Esquemas de Precio por Canal y Método</h2>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-500 dark:text-slate-400">El % efectivo es el margen sobre precio de venta (Gross Margin) · Enter o perder foco guarda automáticamente</span>
+            </div>
+        </div>
+        <div class="overflow-x-auto p-4">
+            <table class="min-w-full text-sm border border-slate-200 dark:border-slate-800 rounded-xl">
+                <thead>
+                    <tr class="bg-slate-100 dark:bg-slate-800 text-left text-xs uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                        <th class="px-3 py-3 border-b border-slate-200 dark:border-slate-800 min-w-[180px]">Canal \ Método</th>
+                        {% for m in metodos %}
+                        <th class="px-3 py-3 border-b border-slate-200 dark:border-slate-800 border-l text-center min-w-[140px]">
+                            <div class="flex flex-col items-center gap-1">
+                                <span class="text-xs font-bold text-slate-700 dark:text-slate-200">{{ m.nombre }}</span>
+                            </div>
+                        </th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody id="matrix-table">
+                    {% for row in matrix_rows %}
+                    <tr class="{% if loop.index0 % 2 == 0 %}bg-white dark:bg-slate-900{% else %}bg-slate-50/50{% endif %}">
+                        <td class="px-3 py-3 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-800 dark:text-slate-100">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="inline-flex items-center gap-1.5">
+                                    <span class="h-3 w-3 rounded-full inline-block canal-color-dot-{{ row.canal.pk }}" style="background-color: {{ row.canal.color }}"></span>
+                                    {{ row.canal.nombre }}
+                                </span>
+                                <span class="text-[10px] text-slate-400 dark:text-slate-500">
+                                    {% if row.canal.metodo_pago_default %}
+                                    <span class="font-semibold text-amber-600">
+                                        <i class="fas fa-star mr-0.5"></i>{{ row.canal.metodo_pago_default.nombre }}
+                                    </span>
+                                    {% else %}
+                                    <i class="fas fa-star text-slate-300 dark:text-slate-600 mr-0.5"></i>
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </td>
+                        {% for cell in row.cells %}
+                        <td class="px-2 py-1.5 border-b border-slate-200 dark:border-slate-800 border-l text-center align-middle whitespace-nowrap">
+                            <div class="inline-flex items-center justify-center gap-1.5">
+                                {% if cell.exists and row.canal.metodo_pago_default and cell.metodo_pk == row.canal.metodo_pago_default.pk %}
+                                <span class="text-[10px] text-amber-500 font-bold" title="Método por defecto para {{ row.canal.nombre }}"><i class="fas fa-star"></i></span>
+                                {% elif cell.exists %}
+                                <button type="button" class="set-default-btn text-[10px] text-slate-300 dark:text-slate-600 hover:text-amber-400 transition cursor-pointer"
+                                        data-canal-id="{{ row.canal.pk }}"
+                                        data-metodo-id="{{ cell.metodo_pk }}"
+                                        title="Establecer como método por defecto para {{ row.canal.nombre }}">
+                                    <i class="far fa-star"></i>
+                                </button>
+                                {% else %}
+                                <span class="text-[10px] text-slate-300 dark:text-slate-600" title="Sin esquema — escribí un % para crearlo"><i class="far fa-star"></i></span>
+                                {% endif %}
+                                <input type="text"
+                                       inputmode="decimal"
+                                       value="{% if cell.exists %}{{ cell.porcentaje_efectivo }}{% endif %}"
+                                       placeholder="%"
+                                       class="ajuste-input w-14 px-1.5 py-0.5 rounded-md border border-slate-300 dark:border-slate-700 text-xs font-bold text-center focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none"
+                                       data-pk="{% if cell.exists %}{{ cell.pk }}{% endif %}"
+                                       data-canal-id="{{ row.canal.pk }}"
+                                       data-metodo-id="{{ cell.metodo_pk }}"
+                                       data-original="{% if cell.exists %}{{ cell.porcentaje_efectivo }}{% endif %}"
+                                       title="Porcentaje de precio final. Ej: 35 = costo × 1.35. Enter o perder foco guarda automáticamente.">
+                                <span class="ajuste-feedback text-xs hidden"></span>
+                                <span class="text-[11px] font-semibold {% if cell.exists and cell.porcentaje_efectivo >= 30 %}text-emerald-600{% elif cell.exists and cell.porcentaje_efectivo >= 10 %}text-amber-600{% else %}text-slate-400{% endif %}">
+                                    {% if cell.exists %}
+                                    <span class="efectivo-label">{{ cell.porcentaje_efectivo }}</span>%
+                                    {% else %}
+                                    <span class="text-slate-400 dark:text-slate-500">—</span>
+                                    {% endif %}
+                                </span>
+                                {% if cell.exists %}
+                                <button type="button"
+                                            class="sync-esquema-btn text-[10px] font-bold text-indigo-600 hover:text-indigo-800 hover:underline transition"
+                                            data-canal-id="{{ row.canal.pk }}"
+                                            data-metodo-id="{{ cell.metodo_pk }}"
+                                            data-label="{{ row.canal.nombre }} → {{ cell.metodo_nombre }} (+{{ cell.porcentaje_efectivo }}%)">
+                                        <i class="fas fa-sync-alt mr-0.5"></i>Sincronizar
+                                    </button>
+                                    <button type="button"
+                                            class="anular-esquema-btn text-[10px] font-bold text-red-500 hover:text-red-700 hover:underline transition"
+                                            data-pk="{{ cell.pk }}"
+                                            data-label="{{ row.canal.nombre }} → {{ cell.metodo_nombre }}"
+                                            title="Anular este método de pago para {{ row.canal.nombre }}">
+                                        <i class="fas fa-times-circle mr-0.5"></i>Anular
+                                    </button>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="{{ metodos|length + 1 }}" class="px-6 py-8 text-center text-slate-400 dark:text-slate-500">No hay canales de venta configurados.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Canales y Métodos lists -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Canales -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="px-6 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 flex items-center gap-2">
+                <i class="fas fa-store text-slate-600 dark:text-slate-300 text-sm"></i>
+                <h2 class="text-xs font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wide">Canales de Venta</h2>
+            </div>
+            <div class="p-4">
+                <div class="space-y-2">
+                    {% for canal in canales %}
+                    <div class="flex items-center justify-between py-2 px-3 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition border border-transparent hover:border-slate-200">
+                        <div class="flex items-center gap-2">
+                            <div class="relative group cursor-pointer h-4 w-4 flex items-center justify-center" title="Hacé clic para cambiar el color">
+                                <input type="color" value="{{ canal.color }}" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full canal-color-input" data-canal-id="{{ canal.pk }}">
+                                <span class="h-3 w-3 rounded-full inline-block border border-slate-200 dark:border-slate-800 shadow-sm transition-transform group-hover:scale-120 canal-color-dot-{{ canal.pk }}" style="background-color: {{ canal.color }}"></span>
+                            </div>
+                            <span class="font-semibold text-slate-700 dark:text-slate-200">{{ canal.nombre }}</span>
+                        </div>
+                        <span class="text-xs text-slate-400 dark:text-slate-500">ID: {{ canal.pk }}</span>
+                    </div>
+                    {% else %}
+                    <p class="text-sm text-slate-400 dark:text-slate-500 text-center py-4">No hay canales configurados.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Métodos -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="px-6 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 flex items-center gap-2">
+                <i class="fas fa-credit-card text-slate-600 dark:text-slate-300 text-sm"></i>
+                <h2 class="text-xs font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wide">Métodos de Pago</h2>
+            </div>
+            <div class="p-4">
+                <div class="space-y-2">
+                    {% for metodo in metodos %}
+                    <div class="flex items-center justify-between py-2 px-3 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition border border-transparent hover:border-slate-200">
+                        <div class="flex items-center gap-2">
+                            <span class="font-semibold text-slate-700 dark:text-slate-200">{{ metodo.nombre }}</span>
+                            {% if not metodo.activo %}
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500">Inactivo</span>
+                            {% endif %}
+                        </div>
+                        <span class="text-xs text-slate-400 dark:text-slate-500">ID: {{ metodo.pk }}</span>
+                    </div>
+                    {% else %}
+                    <p class="text-sm text-slate-400 dark:text-slate-500 text-center py-4">No hay métodos configurados.</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Sync status area (shared by per-cell saves and floating button) -->
+<div id="sync-status" class="fixed bottom-4 right-4 max-w-sm hidden"></div>
+
+<!-- Padding for floating button -->
+<div class="pb-24"></div>
+<style>
+    .ajuste-input::-webkit-inner-spin-button,
+    .ajuste-input::-webkit-outer-spin-button { -webkit-appearance: none; }
+    .ajuste-input[type="text"] { -moz-appearance: textfield; }
+    .ajuste-input.dirty { border-color: #f59e0b !important; background-color: #fffbeb !important; }
+</style>
+
+<script>
+(() => {
+    const csrf = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+    const statusEl = document.getElementById('sync-status');
+
+    function showStatus(msg, type, duration) {
+        const bg = type === 'success' ? 'bg-emerald-600' :
+                   type === 'error' ? 'bg-red-600' : 'bg-slate-700';
+        statusEl.className = `fixed bottom-4 right-4 max-w-sm ${bg} text-white text-sm font-semibold px-4 py-3 rounded-xl shadow-lg transition-all duration-300`;
+        statusEl.innerHTML = msg;
+        statusEl.classList.remove('hidden');
+        setTimeout(() => { statusEl.classList.add('hidden'); }, duration || 5000);
+    }
+
+    // ── Helper: save a single esquema cell via AJAX ──
+    // If pk is empty, canalId and metodoId are used to create a new esquema on the fly
+    async function saveAjuste(pk, rawValue, canalId, metodoId) {
+        const form = new FormData();
+        if (pk) {
+            form.set('pk', pk);
+        } else {
+            form.set('canal_id', canalId);
+            form.set('metodo_id', metodoId);
+        }
+        form.set('ajuste', rawValue);
+        const res = await fetch("/produccion/ajustes/canales-metodos/esquema/", {
+            method: 'POST',
+            headers: { 'X-CSRFToken': csrf },
+            body: form,
+        });
+        return await res.json();
+    }
+
+    // ── Auto-save on blur / Enter for ajuste inputs ──
+    document.querySelectorAll('.ajuste-input').forEach(input => {
+        async function doSave() {
+            const pk = input.dataset.pk;
+            const canalId = input.dataset.canalId;
+            const metodoId = input.dataset.metodoId;
+            const raw = input.value.trim().replace(',', '.');
+            const original = input.dataset.original;
+
+            // Skip if value hasn't changed
+            if (raw === original) {
+                input.classList.remove('dirty');
+                return;
+            }
+
+            const feedback = input.closest('td').querySelector('.ajuste-feedback');
+            const efectivoLabel = input.closest('td').querySelector('.efectivo-label');
+
+            input.classList.add('dirty');
+            if (feedback) {
+                feedback.className = 'ajuste-feedback text-xs fas fa-spinner fa-spin text-indigo-500';
+                feedback.classList.remove('hidden');
+            }
+
+            try {
+                const data = await saveAjuste(pk, raw, canalId, metodoId);
+                if (data.ok) {
+                    input.dataset.original = raw;
+                    input.dataset.pk = data.pk;
+                    input.classList.remove('dirty');
+                    if (feedback) {
+                        feedback.className = 'ajuste-feedback text-xs fas fa-check text-emerald-500';
+                        feedback.classList.remove('hidden');
+                        setTimeout(() => { feedback.classList.add('hidden'); }, 2000);
+                    }
+                    if (efectivoLabel) {
+                        efectivoLabel.textContent = data.porcentaje_efectivo;
+                    }
+                    showStatus('✓ ' + data.porcentaje_efectivo + '% guardado', 'success', 2000);
+                } else {
+                    if (feedback) {
+                        feedback.className = 'ajuste-feedback text-xs fas fa-times text-red-500';
+                        feedback.classList.remove('hidden');
+                    }
+                    showStatus('Error: ' + data.msg, 'error');
+                }
+            } catch (err) {
+                if (feedback) {
+                    feedback.className = 'ajuste-feedback text-xs fas fa-times text-red-500';
+                    feedback.classList.remove('hidden');
+                }
+                showStatus('Error de conexión', 'error');
+            }
+        }
+
+        // Save on blur (tab / click away)
+        input.addEventListener('blur', doSave);
+        // Save on Enter key
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                input.blur(); // triggers the blur handler which calls doSave
+            }
+        });
+        // Track dirty state on input change
+        input.addEventListener('input', () => {
+            const raw = input.value.trim().replace(',', '.');
+            if (raw !== input.dataset.original) {
+                input.classList.add('dirty');
+            } else {
+                input.classList.remove('dirty');
+            }
+        });
+    });
+
+    // ── Set default metodo_pago for a single canal (cell star) ──
+    document.querySelectorAll('.set-default-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const canalId = btn.dataset.canalId;
+            const metodoId = btn.dataset.metodoId;
+            const form = new FormData();
+            form.set('canal_id', canalId);
+            form.set('metodo_id', metodoId);
+            try {
+                const res = await fetch("/produccion/ajustes/canales-metodos/canal/", {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrf },
+                    body: form,
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    showStatus('✓ Método por defecto actualizado', 'success');
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    showStatus('Error: ' + data.msg, 'error');
+                }
+            } catch (err) {
+                showStatus('Error de conexión', 'error');
+            }
+        });
+    });
+
+    // ── Update canal color via AJAX ──
+    document.querySelectorAll('.canal-color-input').forEach(input => {
+        const canalId = input.dataset.canalId;
+        input.addEventListener('input', () => {
+            const color = input.value;
+            document.querySelectorAll(`.canal-color-dot-${canalId}`).forEach(dot => {
+                dot.style.backgroundColor = color;
+            });
+        });
+        input.addEventListener('change', async () => {
+            const color = input.value;
+            const form = new FormData();
+            form.set('canal_id', canalId);
+            form.set('color', color);
+            try {
+                const res = await fetch("/produccion/ajustes/canales-metodos/canal/", {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrf },
+                    body: form,
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    showStatus('✓ Color de canal actualizado', 'success', 2000);
+                } else {
+                    showStatus('Error: ' + data.msg, 'error');
+                }
+            } catch (err) {
+                showStatus('Error de conexión', 'error');
+            }
+        });
+    });
+
+    // ── Anular / Reactivar esquema (toggle is_deleted) ──
+    document.querySelectorAll('.anular-esquema-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const pk = btn.dataset.pk;
+            const label = btn.dataset.label;
+            if (!confirm('¿Anular el esquema de precio para ' + label + '?\n\nEsto deshabilitará este método de pago para este canal. Podrás reactivarlo después escribiendo un nuevo %.')) return;
+
+            const originalHtml = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Anulando...';
+
+            const form = new FormData();
+            form.set('pk', pk);
+            try {
+                const res = await fetch("/produccion/ajustes/canales-metodos/esquema/anular/", {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrf },
+                    body: form,
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    showStatus('✓ ' + data.msg, 'success');
+                    setTimeout(() => location.reload(), 1200);
+                } else {
+                    btn.innerHTML = originalHtml;
+                    showStatus('Error: ' + data.msg, 'error');
+                }
+            } catch (err) {
+                btn.innerHTML = originalHtml;
+                showStatus('Error de conexión', 'error');
+            }
+        });
+    });
+
+    // ── Sync prices via esquema (per-cell) ──
+    document.querySelectorAll('.sync-esquema-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+            const canalId = btn.dataset.canalId;
+            const metodoId = btn.dataset.metodoId;
+            const label = btn.dataset.label;
+            if (!confirm('¿Sincronizar precios de todos los modelos usando ' + label + '?')) return;
+
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sincronizando...';
+            const form = new FormData();
+            form.set('canal_id', canalId);
+            form.set('metodo_id', metodoId);
+            try {
+                const res = await fetch("/produccion/ajustes/canales-metodos/sincronizar/", {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrf },
+                    body: form,
+                });
+                const data = await res.json();
+                if (data.ok) {
+                    showStatus('✓ Precios sincronizados: ' + data.actualizados + ' modelos actualizados usando ' + data.esquema, 'success');
+                } else {
+                    showStatus('Error: ' + data.msg, 'error');
+                }
+            } catch (err) {
+                showStatus('Error de conexión', 'error');
+            } finally {
+                btn.innerHTML = '<i class="fas fa-sync-alt mr-0.5"></i>Sincronizar';
+            }
+        });
+    });
+
+    // ── Floating button: Guardar todos los cambios pendientes + sincronizar ──
+    // Note: the button is in the floating_buttons Django block (outside #app-main),
+    // so we wait for it to exist in the DOM (retry polling).
+    const btnGuardarText = document.getElementById('btnGuardarText');
+
+    function initGuardarSync() {
+        const btnGuardar = document.getElementById('btnGuardarSync');
+        if (!btnGuardar) { setTimeout(initGuardarSync, 50); return; }
+
+        btnGuardar.addEventListener('click', async () => {
+            // 1. Find all dirty inputs and save them
+            const dirtyInputs = document.querySelectorAll('.ajuste-input.dirty');
+            let savedCount = 0;
+            let errorCount = 0;
+
+            if (dirtyInputs.length > 0) {
+                btnGuardarText.textContent = 'Guardando cambios...';
+                btnGuardar.querySelector('i').className = 'fas fa-spinner fa-spin';
+
+                for (const input of dirtyInputs) {
+                    const pk = input.dataset.pk;
+                    const canalId = input.dataset.canalId;
+                    const metodoId = input.dataset.metodoId;
+                    const raw = input.value.trim().replace(',', '.');
+                    try {
+                        const data = await saveAjuste(pk, raw, canalId, metodoId);
+                        if (data.ok) {
+                            input.dataset.original = raw;
+                            input.dataset.pk = data.pk;
+                            input.classList.remove('dirty');
+                            savedCount++;
+                        } else {
+                            errorCount++;
+                        }
+                    } catch (err) {
+                        errorCount++;
+                    }
+                }
+            }
+
+            // 2. Sync ALL esquemas
+            btnGuardarText.textContent = 'Sincronizando precios...';
+            btnGuardar.querySelector('i').className = 'fas fa-spinner fa-spin';
+
+            try {
+                const syncForm = new FormData();
+                // No canal/metodo needed — the server syncs all
+                const res = await fetch("/produccion/ajustes/canales-metodos/sincronizar-todos/", {
+                    method: 'POST',
+                    headers: { 'X-CSRFToken': csrf },
+                    body: syncForm,
+                });
+                const data = await res.json();
+
+                if (data.ok) {
+                    let msg = '';
+                    if (savedCount > 0) {
+                        msg += '✓ ' + savedCount + ' ajuste(s) guardado(s). ';
+                    }
+                    msg += '✓ Precios sincronizados: ' + data.actualizados + ' modelo(s) actualizado(s).';
+                    if (errorCount > 0) {
+                        msg += ' ⚠️ ' + errorCount + ' error(es) al guardar.';
+                    }
+                    showStatus(msg, errorCount > 0 ? 'error' : 'success', 6000);
+                } else {
+                    showStatus('Error al sincronizar: ' + (data.msg || 'desconocido'), 'error');
+                }
+            } catch (err) {
+                showStatus('Error de conexión al sincronizar', 'error');
+            }
+
+            btnGuardar.querySelector('i').className = 'fas fa-save';
+            btnGuardarText.textContent = 'Guardar y Sincronizar';
+
+            // Reload after a moment to reflect all changes
+            setTimeout(() => location.reload(), 2000);
+        });
+    }
+
+    initGuardarSync();
+})();
+</script>
+{% endblock %}
+
+{% block floating_buttons %}
+<style>
+/* ── Floating save button ── */
+#btnGuardarSync {
+    position: fixed !important;
+    bottom: 24px !important;
+    right: 24px !important;
+    z-index: 9999 !important;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 28px;
+    color: #fff;
+    font-weight: 700;
+    font-size: 1rem;
+    border-radius: 12px;
+    border: none;
+    cursor: pointer;
+    background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+    box-shadow: 0 4px 20px rgba(99, 102, 241, 0.4);
+    transition: all 0.2s ease;
+    line-height: 1;
+}
+#btnGuardarSync:hover {
+    background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
+    transform: scale(1.05);
+    box-shadow: 0 6px 24px rgba(99, 102, 241, 0.5);
+}
+#btnGuardarSync i { font-size: 1rem; }
+</style>
+
+<!-- Floating Guardar y Sincronizar button -->
+<button type="button" id="btnGuardarSync">
+    <i class="fas fa-save"></i> <span id="btnGuardarText">Guardar y Sincronizar</span>
+</button>
+{% endblock %}

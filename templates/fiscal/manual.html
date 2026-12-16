@@ -1,0 +1,478 @@
+{% extends "base.html" %}
+
+{% block title %}Manual Fiscal — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-book-open mr-2"></i> Fiscal / Manual de Procedimientos{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-8">
+
+    <!-- Header -->
+    <div class="text-center mb-8">
+        <h1 class="text-3xl font-bold text-slate-800 dark:text-slate-100"><i class="fas fa-book-open text-violet-500 mr-3"></i>Manual Fiscal</h1>
+        <p class="text-slate-500 dark:text-slate-400 mt-2">Guía paso a paso para gestionar todas las obligaciones fiscales</p>
+    </div>
+
+    <!-- Índice rápido -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
+        <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100 mb-4"><i class="fas fa-list-ol text-violet-500 mr-2"></i>Índice</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+            <a href="#panorama" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40 text-violet-700 dark:text-violet-300 font-semibold transition">
+                <i class="fas fa-eye w-5 text-center"></i> Panorama General</a>
+            <a href="#config" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40 text-violet-700 dark:text-violet-300 font-semibold transition">
+                <i class="fas fa-cog w-5 text-center"></i> Configuración Inicial</a>
+            <a href="#facturar" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40 text-violet-700 dark:text-violet-300 font-semibold transition">
+                <i class="fas fa-file-invoice w-5 text-center"></i> Emitir Facturas</a>
+            <a href="#nc" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40 text-violet-700 dark:text-violet-300 font-semibold transition">
+                <i class="fas fa-rotate-left w-5 text-center"></i> Notas de Crédito</a>
+            <a href="#compras" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40 text-violet-700 dark:text-violet-300 font-semibold transition">
+                <i class="fas fa-cart-shopping w-5 text-center"></i> Comprobantes de Compra</a>
+            <a href="#retenciones" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40 text-violet-700 dark:text-violet-300 font-semibold transition">
+                <i class="fas fa-hand-holding-dollar w-5 text-center"></i> Retenciones</a>
+            <a href="#libroiva" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40 text-violet-700 dark:text-violet-300 font-semibold transition">
+                <i class="fas fa-book w-5 text-center"></i> Libro IVA Digital</a>
+            <a href="#sifere" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40 text-violet-700 dark:text-violet-300 font-semibold transition">
+                <i class="fas fa-map w-5 text-center"></i> SIFERE / IIBB</a>
+            <a href="#calendario" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40 text-violet-700 dark:text-violet-300 font-semibold transition">
+                <i class="fas fa-calendar-days w-5 text-center"></i> Calendario de Vencimientos</a>
+            <a href="#cierre" class="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-violet-50 dark:hover:bg-violet-950/40 text-violet-700 dark:text-violet-300 font-semibold transition">
+                <i class="fas fa-check-double w-5 text-center"></i> Cierre Mensual Completo</a>
+        </div>
+    </div>
+
+    <!-- ═══ PANORAMA GENERAL ═══ -->
+    <div id="panorama" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 scroll-mt-20">
+        <h2 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+            <span class="flex items-center justify-center h-8 w-8 rounded-lg bg-violet-100 dark:bg-violet-900/30 text-violet-600"><i class="fas fa-eye"></i></span>
+            Panorama General
+        </h2>
+        <div class="prose prose-sm max-w-none text-slate-700 dark:text-slate-200 space-y-3">
+            <p>El módulo fiscal gestiona <strong>todas las obligaciones impositivas</strong> de la empresa:</p>
+            <ul class="space-y-1">
+                <li><strong>Facturación electrónica</strong> — Emisión de facturas A, B y C contra ARCA (ex-AFIP)</li>
+                <li><strong>IVA</strong> — Cálculo de débito fiscal (ventas) y crédito fiscal (compras)</li>
+                <li><strong>IIBB</strong> — Ingresos Brutos por jurisdicción (Convenio Multilateral)</li>
+                <li><strong>Retenciones</strong> — Seguimiento de retenciones y percepciones sufridas</li>
+                <li><strong>Presentaciones</strong> — Generación de archivos para ARCA, SIFERE, AGIP y ARBA</li>
+            </ul>
+            <div class="bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 rounded-xl p-4 mt-4">
+                <p class="font-semibold text-violet-800 dark:text-violet-300"><i class="fas fa-lightbulb mr-2"></i>El Dashboard Fiscal es el punto de partida</p>
+                <p class="text-violet-700 dark:text-violet-300 mt-1">Desde <a href="/ui/fiscal" class="underline font-bold">el Dashboard</a> podés ver de un vistazo: facturación del mes, posición de IVA, vencimientos próximos y retenciones pendientes.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ CONFIGURACIÓN ═══ -->
+    <div id="config" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 scroll-mt-20">
+        <h2 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+            <span class="flex items-center justify-center h-8 w-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600"><i class="fas fa-cog"></i></span>
+            Configuración Inicial
+        </h2>
+        <div class="prose prose-sm max-w-none text-slate-700 dark:text-slate-200 space-y-3">
+            <p class="font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded-lg px-3 py-2"><i class="fas fa-exclamation-triangle mr-2"></i>Esto se hace una sola vez (o cuando cambian los datos fiscales).</p>
+            <ol class="space-y-2">
+                <li>Ir a <a href="/ui/admin/configuracion-fiscal" class="text-violet-600 underline font-bold">Fiscal → Configuración</a></li>
+                <li>Completar:
+                    <ul>
+                        <li><strong>CUIT</strong> — Sin guiones, 11 dígitos (ej: 20345678901)</li>
+                        <li><strong>Razón Social</strong> — Nombre legal de la empresa</li>
+                        <li><strong>Condición IVA</strong> — Responsable Inscripto o Monotributo</li>
+                        <li><strong>Punto de venta</strong> — Número autorizado por ARCA (ej: 1)</li>
+                        <li><strong>Inicio de actividades</strong> — Fecha de inicio ante ARCA</li>
+                    </ul>
+                </li>
+                <li>Si operás en más de una jurisdicción (Convenio Multilateral):
+                    <ul>
+                        <li>Completar el <strong>Nro. de inscripción CM</strong></li>
+                        <li>Cargar el <strong>coeficiente unificado</strong> (del último F.CM05)</li>
+                    </ul>
+                </li>
+                <li>Subir los <strong>certificados ARCA</strong>:
+                    <ul>
+                        <li><strong>Certificado PEM</strong> — Archivo .crt o .pem del certificado digital</li>
+                        <li><strong>Clave privada PEM</strong> — Archivo .key generado al crear el CSR</li>
+                    </ul>
+                </li>
+                <li>Activar <strong>modo Producción</strong> (desmarcar "Homologación") cuando estés listo para facturar en serio</li>
+                <li>Clic en <strong>Testear Conexión</strong> para verificar que ARCA responde correctamente</li>
+            </ol>
+        </div>
+    </div>
+
+    <!-- ═══ EMITIR FACTURAS ═══ -->
+    <div id="facturar" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 scroll-mt-20">
+        <h2 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+            <span class="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600"><i class="fas fa-file-invoice"></i></span>
+            Emitir Facturas
+        </h2>
+        <div class="prose prose-sm max-w-none text-slate-700 dark:text-slate-200 space-y-4">
+
+            <!-- Desde pedido -->
+            <div class="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-xl p-4">
+                <h3 class="font-bold text-emerald-800 dark:text-emerald-300 mt-0"><i class="fas fa-shopping-cart mr-2"></i>Opción A: Facturar un pedido</h3>
+                <ol class="space-y-1 text-emerald-900 mt-2">
+                    <li>Desde <strong>Ventas</strong>, abrir el pedido que querés facturar</li>
+                    <li>Clic en el botón <strong>"Facturar"</strong></li>
+                    <li>Completar datos del comprador:
+                        <ul>
+                            <li><strong>Condición IVA</strong> del comprador (RI, Monotributo, Consumidor Final, Exento)</li>
+                            <li><strong>CUIT/DNI</strong> del comprador</li>
+                            <li><strong>Alícuota IVA</strong> aplicable (generalmente 21%)</li>
+                            <li><strong>Jurisdicción</strong> (si usás Convenio Multilateral)</li>
+                        </ul>
+                    </li>
+                    <li>Clic en <strong>Emitir</strong> — Se envía a ARCA y se obtiene el CAE</li>
+                </ol>
+            </div>
+
+            <!-- Manual -->
+            <div class="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-xl p-4">
+                <h3 class="font-bold text-blue-800 dark:text-blue-300 mt-0"><i class="fas fa-pen mr-2"></i>Opción B: Factura manual (sin pedido)</h3>
+                <ol class="space-y-1 text-blue-900 mt-2">
+                    <li>Ir a <a href="/ui/fiscal/facturar-manual" class="underline font-bold">Fiscal → Facturación Manual</a></li>
+                    <li>Completar datos del comprador y monto total</li>
+                    <li>El sistema determina automáticamente el tipo de factura (A, B o C)</li>
+                    <li>Clic en <strong>Emitir</strong></li>
+                </ol>
+            </div>
+
+            <div class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+                <p class="font-semibold text-slate-800 dark:text-slate-100"><i class="fas fa-info-circle mr-2"></i>Tipo de factura automático:</p>
+                <ul class="text-slate-700 dark:text-slate-200 mt-1">
+                    <li><strong>Factura A</strong> — Cuando el comprador es Resp. Inscripto o Monotributo</li>
+                    <li><strong>Factura B</strong> — Cuando es Consumidor Final, Exento o No Responsable</li>
+                    <li><strong>Factura C</strong> — Cuando vos sos Monotributo (cualquier comprador)</li>
+                </ul>
+            </div>
+
+            <p>Después de emitir, podés <strong>descargar el PDF</strong> desde la lista de comprobantes de venta (<i class="fas fa-file-pdf text-red-500"></i>).</p>
+        </div>
+    </div>
+
+    <!-- ═══ NOTAS DE CRÉDITO ═══ -->
+    <div id="nc" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 scroll-mt-20">
+        <h2 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+            <span class="flex items-center justify-center h-8 w-8 rounded-lg bg-orange-100 dark:bg-orange-900/30 text-orange-600"><i class="fas fa-rotate-left"></i></span>
+            Notas de Crédito (Anulaciones / Devoluciones)
+        </h2>
+        <div class="prose prose-sm max-w-none text-slate-700 dark:text-slate-200 space-y-3">
+            <p>Para anular o devolver parcialmente una factura ya emitida:</p>
+            <ol class="space-y-1">
+                <li>Ir a <a href="/ui/fiscal/comprobantes-venta" class="text-violet-600 underline font-bold">Comprobantes de Venta</a></li>
+                <li>Buscar la factura a anular y clic en <strong>"Nota de Crédito"</strong></li>
+                <li>Elegir el tipo:
+                    <ul>
+                        <li><strong>Total</strong> — Anula la factura completa (mismo monto)</li>
+                        <li><strong>Parcial</strong> — Ingresás el monto a devolver</li>
+                    </ul>
+                </li>
+                <li>Opcionalmente completar el <strong>motivo</strong></li>
+                <li>Clic en <strong>Emitir Nota de Crédito</strong></li>
+            </ol>
+            <div class="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-3 text-amber-800 dark:text-amber-300">
+                <i class="fas fa-triangle-exclamation mr-1"></i> Solo se pueden emitir NC sobre facturas <strong>aprobadas</strong> (con CAE) que no estén ya anuladas.
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ COMPROBANTES DE COMPRA ═══ -->
+    <div id="compras" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 scroll-mt-20">
+        <h2 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+            <span class="flex items-center justify-center h-8 w-8 rounded-lg bg-sky-100 dark:bg-sky-900/30 text-sky-600"><i class="fas fa-cart-shopping"></i></span>
+            Comprobantes de Compra
+        </h2>
+        <div class="prose prose-sm max-w-none text-slate-700 dark:text-slate-200 space-y-3">
+            <p>Cada factura que recibís de un proveedor hay que cargarla para computar el <strong>crédito fiscal</strong> de IVA:</p>
+            <ol class="space-y-1">
+                <li>Ir a <a href="/ui/fiscal/comprobantes-compra/crear" class="text-violet-600 underline font-bold">Comprobantes de Compra → Crear</a></li>
+                <li>Completar datos del proveedor:
+                    <ul>
+                        <li><strong>CUIT</strong> del proveedor</li>
+                        <li><strong>Razón social</strong></li>
+                        <li><strong>Condición IVA</strong> (RI, Mono, Exento)</li>
+                    </ul>
+                </li>
+                <li>Completar datos del comprobante:
+                    <ul>
+                        <li><strong>Tipo</strong> (Factura A, B, C, NC, etc.)</li>
+                        <li><strong>Punto de venta y número</strong></li>
+                        <li><strong>Fechas</strong> de emisión y contable (mes en que se computa)</li>
+                    </ul>
+                </li>
+                <li>Cargar los <strong>montos</strong>:
+                    <ul>
+                        <li>Neto gravado, no gravado, exento</li>
+                        <li>IVA desglosado por alícuota (21%, 10.5%, 27%, etc.)</li>
+                        <li>Percepciones y retenciones si las hay</li>
+                    </ul>
+                </li>
+                <li>Marcar si el <strong>crédito fiscal es computable</strong> (desactivar para facturas C de monotributistas)</li>
+                <li><strong>Guardar</strong></li>
+            </ol>
+            <div class="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 rounded-xl p-3 text-sky-800 dark:text-sky-300">
+                <i class="fas fa-lightbulb mr-1"></i> <strong>Tip:</strong> Cargá las compras ni bien recibís la factura del proveedor. Así el dashboard siempre muestra tu posición de IVA actualizada.
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ RETENCIONES ═══ -->
+    <div id="retenciones" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 scroll-mt-20">
+        <h2 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+            <span class="flex items-center justify-center h-8 w-8 rounded-lg bg-pink-100 dark:bg-pink-900/30 text-pink-600"><i class="fas fa-hand-holding-dollar"></i></span>
+            Retenciones y Percepciones
+        </h2>
+        <div class="prose prose-sm max-w-none text-slate-700 dark:text-slate-200 space-y-4">
+            <p>Las retenciones/percepciones que te aplicaron se usan como <strong>pago a cuenta</strong> en las declaraciones juradas.</p>
+
+            <!-- Carga manual -->
+            <div class="bg-pink-50 dark:bg-pink-950/40 border border-pink-200 dark:border-pink-800 rounded-xl p-4">
+                <h3 class="font-bold text-pink-800 dark:text-pink-300 mt-0"><i class="fas fa-pen mr-2"></i>Carga manual</h3>
+                <ol class="space-y-1 text-pink-900 mt-2">
+                    <li>Ir a <a href="/ui/fiscal/retenciones/crear" class="underline font-bold">Retenciones → Crear</a></li>
+                    <li>Completar: fecha, tipo de impuesto (IVA / Ganancias / IIBB / SUSS), monto</li>
+                    <li>Indicar el CUIT del agente de retención</li>
+                    <li>Si es IIBB, seleccionar la jurisdicción correspondiente</li>
+                    <li>Guardar</li>
+                </ol>
+            </div>
+
+            <!-- Importación automática -->
+            <div class="bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 rounded-xl p-4">
+                <h3 class="font-bold text-indigo-800 dark:text-indigo-300 mt-0"><i class="fas fa-file-import mr-2"></i>Importación masiva (recomendado)</h3>
+                <ol class="space-y-1 text-indigo-900 mt-2">
+                    <li>Descargar el archivo CSV de retenciones desde ARCA ("Mis Retenciones") o tu banco (SIRCREB)</li>
+                    <li>Ir a <a href="/ui/fiscal/retenciones" class="underline font-bold">Fiscal → Importar Retenciones</a></li>
+                    <li>Seleccionar el tipo de archivo:
+                        <ul>
+                            <li><strong>Mis Retenciones</strong> — Para IVA, Ganancias, SUSS</li>
+                            <li><strong>SIRCREB</strong> — Para retenciones bancarias de IIBB</li>
+                        </ul>
+                    </li>
+                    <li>Subir el archivo y clic en <strong>Importar</strong></li>
+                    <li>El sistema deduplica automáticamente (no se cargan dos veces las mismas)</li>
+                </ol>
+            </div>
+
+            <div class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
+                <p><strong>Conciliación:</strong> Desde el Dashboard, el botón <strong>"Conciliar Retenciones"</strong> vincula automáticamente las retenciones con los comprobantes de compra correspondientes.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ LIBRO IVA ═══ -->
+    <div id="libroiva" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 scroll-mt-20">
+        <h2 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+            <span class="flex items-center justify-center h-8 w-8 rounded-lg bg-violet-100 dark:bg-violet-900/30 text-violet-600"><i class="fas fa-book"></i></span>
+            Libro IVA Digital (RG 4597)
+        </h2>
+        <div class="prose prose-sm max-w-none text-slate-700 dark:text-slate-200 space-y-3">
+            <div class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-slate-700 dark:text-slate-200 mb-3">
+                <i class="fas fa-info-circle mr-1"></i> Solo aplica a <strong>Responsables Inscriptos</strong>. Los Monotributos no presentan Libro IVA.
+            </div>
+            <ol class="space-y-2">
+                <li>Verificar que <strong>todas las facturas del mes</strong> estén emitidas (Comprobantes de Venta)</li>
+                <li>Verificar que <strong>todas las compras del mes</strong> estén cargadas (Comprobantes de Compra)</li>
+                <li>Ir a <a href="/ui/fiscal/libro-iva" class="text-violet-600 underline font-bold">Fiscal → Libro IVA</a></li>
+                <li>Seleccionar el <strong>período</strong> (ej: 2026-02 para febrero)</li>
+                <li>Revisar el <strong>resumen</strong>:
+                    <ul>
+                        <li><strong>Débito Fiscal</strong> = IVA cobrado en ventas</li>
+                        <li><strong>Crédito Fiscal</strong> = IVA pagado en compras</li>
+                        <li><strong>Saldo</strong> = Débito − Crédito (positivo = a pagar, negativo = a favor)</li>
+                    </ul>
+                </li>
+                <li>Si todo está correcto, clic en <strong>Descargar ZIP</strong></li>
+                <li>Subir el ZIP en el portal de <strong>ARCA → Libro IVA Digital → Importar</strong></li>
+            </ol>
+        </div>
+    </div>
+
+    <!-- ═══ SIFERE / IIBB ═══ -->
+    <div id="sifere" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 scroll-mt-20">
+        <h2 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+            <span class="flex items-center justify-center h-8 w-8 rounded-lg bg-teal-100 dark:bg-teal-900/30 text-teal-600"><i class="fas fa-map"></i></span>
+            SIFERE / Ingresos Brutos (Convenio Multilateral)
+        </h2>
+        <div class="prose prose-sm max-w-none text-slate-700 dark:text-slate-200 space-y-3">
+            <div class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-slate-700 dark:text-slate-200 mb-3">
+                <i class="fas fa-info-circle mr-1"></i> Solo aplica si estás inscripto en <strong>Convenio Multilateral</strong> (operás en más de una jurisdicción).
+            </div>
+            <ol class="space-y-2">
+                <li>Asegurate de que al facturar hayas seleccionado la <strong>jurisdicción</strong> correcta (CABA, Buenos Aires, etc.)</li>
+                <li>Importar las retenciones de SIRCREB (retenciones bancarias de IIBB) si las hay</li>
+                <li>Ir a <a href="/ui/fiscal/sifere" class="text-violet-600 underline font-bold">Fiscal → SIFERE</a></li>
+                <li>Seleccionar el <strong>período</strong></li>
+                <li>Revisar el <strong>prorrateo</strong> (distribución de ingresos por jurisdicción):
+                    <ul>
+                        <li><strong>Ingresos por jurisdicción</strong> — Cuánto facturaste en cada provincia</li>
+                        <li><strong>Alícuota</strong> — Tasa de IIBB de cada jurisdicción</li>
+                        <li><strong>Impuesto</strong> — Lo que debés por cada jurisdicción</li>
+                        <li><strong>Pagos a cuenta</strong> — Retenciones que te hicieron (se descuentan)</li>
+                        <li><strong>Saldo</strong> — Neto a pagar o a favor</li>
+                    </ul>
+                </li>
+                <li>Clic en <strong>Descargar SIFERE</strong> para generar el archivo TXT</li>
+                <li>Importar el TXT en <strong>SIFERE Web</strong> (sistema de COMARB)</li>
+            </ol>
+        </div>
+    </div>
+
+    <!-- ═══ CALENDARIO DE VENCIMIENTOS ═══ -->
+    <div id="calendario" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 scroll-mt-20">
+        <h2 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+            <span class="flex items-center justify-center h-8 w-8 rounded-lg bg-amber-100 dark:bg-amber-900/30 text-amber-600"><i class="fas fa-calendar-days"></i></span>
+            Calendario de Vencimientos
+        </h2>
+        <div class="prose prose-sm max-w-none text-slate-700 dark:text-slate-200 space-y-3">
+            <p>El sistema calcula automáticamente las fechas de vencimiento según la <strong>terminación de tu CUIT</strong>.</p>
+            <p>Accedé desde <a href="/ui/fiscal/vencimientos" class="text-violet-600 underline font-bold">Fiscal → Calendario</a> o desde el Dashboard.</p>
+
+            <table class="w-full text-sm border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+                <thead class="bg-slate-50 dark:bg-slate-800">
+                    <tr>
+                        <th class="px-4 py-2 text-left font-semibold">Obligación</th>
+                        <th class="px-4 py-2 text-left font-semibold">Vencimiento aproximado</th>
+                        <th class="px-4 py-2 text-left font-semibold">Qué presentar</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tr>
+                        <td class="px-4 py-2 font-semibold">IVA (F.2002)</td>
+                        <td class="px-4 py-2">18 al 22 del mes siguiente</td>
+                        <td class="px-4 py-2">Libro IVA ZIP en ARCA</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-2 font-semibold">IIBB CABA (AGIP)</td>
+                        <td class="px-4 py-2">13 al 17</td>
+                        <td class="px-4 py-2">DDJJ en AGIP Web</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-2 font-semibold">IIBB Bs.As. (ARBA)</td>
+                        <td class="px-4 py-2">13 al 17</td>
+                        <td class="px-4 py-2">DDJJ en ARBA Web</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-2 font-semibold">CM SIFERE</td>
+                        <td class="px-4 py-2">15 al 19</td>
+                        <td class="px-4 py-2">TXT en SIFERE Web</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-2 font-semibold">Monotributo</td>
+                        <td class="px-4 py-2">Día 20</td>
+                        <td class="px-4 py-2">Pago cuota mensual</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="flex items-start gap-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl p-3 text-amber-800 dark:text-amber-300 mt-3">
+                <i class="fas fa-bell mt-0.5"></i>
+                <div>
+                    <p class="font-semibold">Estados del calendario:</p>
+                    <ul class="mt-1 space-y-0.5">
+                        <li><span class="inline-block w-3 h-3 rounded-full bg-red-500 mr-1"></span> <strong>Vencido</strong> — Ya pasó la fecha</li>
+                        <li><span class="inline-block w-3 h-3 rounded-full bg-yellow-500 mr-1"></span> <strong>Próximo</strong> — Faltan menos de 5 días</li>
+                        <li><span class="inline-block w-3 h-3 rounded-full bg-emerald-500 mr-1"></span> <strong>Pendiente</strong> — Todavía hay tiempo</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ CIERRE MENSUAL ═══ -->
+    <div id="cierre" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 scroll-mt-20">
+        <h2 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">
+            <span class="flex items-center justify-center h-8 w-8 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600"><i class="fas fa-check-double"></i></span>
+            Cierre Mensual Completo
+        </h2>
+        <div class="prose prose-sm max-w-none text-slate-700 dark:text-slate-200 space-y-3">
+            <p>Checklist que hay que seguir cada mes <strong>después de cerrar el período</strong> (idealmente los primeros días del mes siguiente):</p>
+
+            <div class="bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 dark:border-emerald-800 rounded-xl p-5">
+                <ol class="space-y-3 font-medium">
+                    <li class="flex items-start gap-3">
+                        <span class="flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-full bg-emerald-600 text-white text-xs font-bold">1</span>
+                        <div>
+                            <strong>Verificar facturas emitidas</strong>
+                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Revisar en <a href="/ui/fiscal/comprobantes-venta" class="underline">Comprobantes de Venta</a> que no falte ninguna</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-full bg-emerald-600 text-white text-xs font-bold">2</span>
+                        <div>
+                            <strong>Cargar TODAS las compras del período</strong>
+                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Cada factura de proveedor en <a href="/ui/fiscal/comprobantes-compra/crear" class="underline">Comprobantes de Compra</a></p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-full bg-emerald-600 text-white text-xs font-bold">3</span>
+                        <div>
+                            <strong>Importar retenciones</strong>
+                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Descargar CSV de <strong>Mis Retenciones</strong> (ARCA) y <strong>SIRCREB</strong> (banco), importarlos en <a href="/ui/fiscal/retenciones" class="underline">Importar Retenciones</a></p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-full bg-emerald-600 text-white text-xs font-bold">4</span>
+                        <div>
+                            <strong>Conciliar retenciones</strong>
+                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Desde el Dashboard, usar <strong>Conciliar</strong> para vincular retenciones con comprobantes</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-full bg-emerald-600 text-white text-xs font-bold">5</span>
+                        <div>
+                            <strong>Generar y subir Libro IVA</strong>
+                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Desde <a href="/ui/fiscal/libro-iva" class="underline">Libro IVA</a>, descargar ZIP y subirlo a ARCA</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-full bg-emerald-600 text-white text-xs font-bold">6</span>
+                        <div>
+                            <strong>Generar y subir SIFERE</strong> (si tenés CM)
+                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Desde <a href="/ui/fiscal/sifere" class="underline">SIFERE</a>, descargar TXT e importar en SIFERE Web</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-full bg-emerald-600 text-white text-xs font-bold">7</span>
+                        <div>
+                            <strong>Presentar DDJJ de IIBB</strong>
+                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Presentar en <strong>AGIP</strong> (CABA) y/o <strong>ARBA</strong> (Buenos Aires) según corresponda</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-full bg-emerald-600 text-white text-xs font-bold">8</span>
+                        <div>
+                            <strong>Marcar retenciones como aplicadas</strong>
+                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Desde el Dashboard, clic en <strong>Marcar Aplicadas</strong> para que no se dupliquen el mes siguiente</p>
+                        </div>
+                    </li>
+                </ol>
+            </div>
+
+            <div class="bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 rounded-xl p-3 text-violet-800 dark:text-violet-300 mt-3">
+                <i class="fas fa-calendar-check mr-1"></i> <strong>Fechas clave:</strong> Todo esto se hace entre el 1 y el 18-22 del mes siguiente (antes de que venzan las presentaciones). Chequeá el <a href="/ui/fiscal/vencimientos" class="underline font-bold">Calendario</a> para ver tus fechas exactas.
+            </div>
+        </div>
+    </div>
+
+    <!-- Catálogos de referencia -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
+        <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100 mb-3"><i class="fas fa-database text-slate-400 mr-2"></i>Catálogos de Referencia</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <a href="/ui/fiscal/alicuotas" class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+                <span class="flex items-center justify-center h-10 w-10 rounded-lg bg-slate-100 dark:bg-slate-800"><i class="fas fa-percent text-slate-500 dark:text-slate-400"></i></span>
+                <div>
+                    <div class="font-semibold text-sm text-slate-800 dark:text-slate-100">Alícuotas IVA</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400">Tasas vigentes (0%, 2.5%, 5%, 10.5%, 21%, 27%)</div>
+                </div>
+            </a>
+            <a href="/ui/fiscal/jurisdicciones" class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+                <span class="flex items-center justify-center h-10 w-10 rounded-lg bg-slate-100 dark:bg-slate-800"><i class="fas fa-map-location-dot text-slate-500 dark:text-slate-400"></i></span>
+                <div>
+                    <div class="font-semibold text-sm text-slate-800 dark:text-slate-100">Jurisdicciones</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400">Códigos COMARB, alícuotas IIBB, inscripciones</div>
+                </div>
+            </a>
+        </div>
+    </div>
+
+</div>
+{% endblock %}

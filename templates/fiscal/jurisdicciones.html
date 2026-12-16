@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Jurisdicciones IIBB - {{ app_name }}{% endblock %}
+{% block page_title %}Jurisdicciones Convenio Multilateral{% endblock %}
+{% block content %}
+<div class="space-y-6 max-w-4xl">
+    <div class="flex justify-end">
+        <a href="/ui/fiscal" class="btn btn-sm btn-outline">Volver</a>
+    </div>
+    <div id="res-jur" class="text-sm"></div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto shadow-sm">
+        <table class="table table-sm w-full">
+            <thead>
+                <tr class="text-xs uppercase text-slate-500">
+                    <th>Código</th>
+                    <th>Jurisdicción</th>
+                    <th>Alícuota IIBB</th>
+                    <th>Nro Inscripción</th>
+                    <th>Activa</th>
+                    <th class="text-right">Guardar</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for j in jurisdicciones %}
+                <tr>
+                    <td class="font-mono font-semibold">{{ j.codigo }}</td>
+                    <td>{{ j.nombre }}</td>
+                    <td><input form="jur-{{ j.id }}" type="number" step="0.0001" name="alicuota_iibb" value="{{ j.alicuota_iibb }}" class="input input-bordered input-xs w-24 font-mono" /></td>
+                    <td><input form="jur-{{ j.id }}" type="text" name="nro_inscripcion" value="{{ j.nro_inscripcion }}" class="input input-bordered input-xs w-36 font-mono" /></td>
+                    <td><input form="jur-{{ j.id }}" type="checkbox" name="activa" value="1" {% if j.activa %}checked{% endif %} class="checkbox checkbox-xs" /></td>
+                    <td class="text-right">
+                        <form id="jur-{{ j.id }}" hx-post="/ui/fiscal/jurisdicciones/{{ j.id }}" hx-target="#res-jur" hx-swap="innerHTML">
+                            <button type="submit" class="btn btn-xs btn-primary">Guardar</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

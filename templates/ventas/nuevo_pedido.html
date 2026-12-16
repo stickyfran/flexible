@@ -1,0 +1,4625 @@
+{% extends "base.html" %}
+
+{% block title %}Venta Rápida{% if modelo %} — {{ modelo.nombre }} {{ modelo.talle }} {{ modelo.color }}{% elif has_venta_prefill %} — Importación{% endif %} — {{ app_name }}{% endblock %}
+{% block header_class %}koux-hide-header{% endblock %}
+{% block page_title %}<a href="/ui/ventas" class="hover:text-slate-700 dark:hover:text-slate-200 font-normal text-slate-500">Ventas</a> <span class="text-slate-400 font-normal">/</span> Venta Rápida{% endblock %}
+
+{% block content %}
+<style>
+/* ═══════════════════════════════════════════════════════════════════
+   CSS VARIABLES
+   ═══════════════════════════════════════════════════════════════════ */
+:root {
+  --vr-type-stock: #4f46e5;
+  --vr-type-stock-bg: #eef2ff;
+  --vr-type-custom: #d97706;
+  --vr-type-custom-bg: #fffbeb;
+  --vr-type-producir: #9333ea;
+  --vr-type-producir-bg: #faf5ff;
+  --vr-type-arreglo: #e11d48;
+  --vr-type-arreglo-bg: #fff1f2;
+
+  /* Touch targets */
+  --touch-sm: 44px;
+  --touch-md: 48px;
+  --touch-lg: 56px;
+
+  /* Radius */
+  --r-card: 0.875rem;
+  --r-btn: 0.625rem;
+  --r-input: 0.625rem;
+
+  /* Transitions */
+  --t-fast: 0.15s ease;
+  --t-normal: 0.25s ease;
+  --t-slow: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+#montoSena::-webkit-input-placeholder {
+  color: rgba(167, 243, 208, 0.5) !important;
+  opacity: 0.5 !important;
+}
+#montoSena::-moz-placeholder {
+  color: rgba(167, 243, 208, 0.5) !important;
+  opacity: 0.5 !important;
+}
+#montoSena:-ms-input-placeholder {
+  color: rgba(167, 243, 208, 0.5) !important;
+  opacity: 0.5 !important;
+}
+#montoSena::placeholder {
+  color: rgba(167, 243, 208, 0.5) !important;
+  opacity: 0.5 !important;
+}
+
+html.dark #montoSena::-webkit-input-placeholder {
+  color: #34d399 !important;
+  opacity: 0.45 !important;
+}
+html.dark #montoSena::-moz-placeholder {
+  color: #34d399 !important;
+  opacity: 0.45 !important;
+}
+html.dark #montoSena:-ms-input-placeholder {
+  color: #34d399 !important;
+  opacity: 0.45 !important;
+}
+html.dark #montoSena::placeholder {
+  color: #34d399 !important;
+  opacity: 0.45 !important;
+}
+
+#montoSena {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+html.dark #montoSena {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   FIX: Override base.html's contain:paint + content-visibility:auto
+   on #app-main > section so position:fixed elements (vr-bottom-bar)
+   work relative to the viewport instead of being contained by
+   <section>. body prefix ensures higher specificity.
+   ═══════════════════════════════════════════════════════════════════ */
+body #app-main > section {
+  contain: layout style;
+  content-visibility: visible;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   MOBILE-FIRST LAYOUT
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── Main wrapper ── */
+.vr-page {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-bottom: 7rem;
+  box-sizing: border-box;
+}
+
+/* ── 2-column grid (desktop) ── */
+.vr-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  align-items: start;
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .vr-grid {
+    grid-template-columns: 1fr 360px;
+    gap: 1.25rem;
+  }
+}
+
+@media (max-width: 1023px) {
+  .vr-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    width: 100%;
+  }
+  .vr-left-col,
+  .vr-right-col {
+    display: contents;
+  }
+  .vr-canal-wrapper-card { order: 1; width: 100%; }
+  .vr-add-row { order: 2; width: 100%; }
+  #itemsContainer { order: 3; width: 100%; }
+  #vrEmptyState { order: 4; width: 100%; }
+  #vrPanelCliente { order: 5; width: 100%; }
+  .vr-aux-panel { order: 6; margin-top: 0 !important; width: 100%; }
+}
+
+/* ── Safe area helpers ── */
+.vr-safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0.5rem));
+}
+.vr-safe-top {
+  padding-top: max(0.5rem, env(safe-area-inset-top, 0.5rem));
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TOUCH TARGETS — minimum 44px for all interactive elements
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Base input sizing */
+.vr-input {
+  width: 100%;
+  min-height: var(--touch-md);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--r-input);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+  outline: none;
+  background: #fff;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+  -webkit-appearance: none;
+  appearance: none;
+}
+.vr-input:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+}
+.vr-input::placeholder {
+  color: #94a3b8;
+}
+
+.vr-select {
+  min-height: var(--touch-md);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--r-input);
+  padding: 0.5rem 2rem 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  outline: none;
+  background: #fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right 0.5rem center/12px;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color var(--t-fast);
+  width: 100%;
+}
+.vr-select:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+}
+
+/* Buttons */
+.vr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--touch-md);
+  padding: 0.5rem 1rem;
+  border-radius: var(--r-btn);
+  font-weight: 700;
+  font-size: 0.875rem;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: all var(--t-fast);
+  white-space: nowrap;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.vr-btn:active {
+  transform: scale(0.97);
+}
+.vr-btn:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CANAL PILLS — horizontal scroll on mobile, wrap on desktop
+   ═══════════════════════════════════════════════════════════════════ */
+
+.vr-canal-scroll {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  width: 100%;
+}
+
+.canal-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  user-select: none;
+  white-space: nowrap;
+  flex: 1 1 auto;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.canal-pill:active {
+  transform: scale(0.96);
+}
+.canal-pill.active {
+  border-color: currentColor;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+  transform: scale(1.02);
+}
+.canal-pill .pill-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.canal-pill .pill-pct { font-size: 0.6875rem; opacity: 0.75; font-weight: 500; }
+
+@media (max-width: 640px) {
+  .canal-pill {
+    padding: 6px 8px;
+    font-size: 0.75rem;
+    gap: 4px;
+    min-width: fit-content;
+  }
+  .canal-pill .pill-dot { width: 7px; height: 7px; }
+  .canal-pill .pill-pct { font-size: 0.625rem; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ADD BUTTONS ROW — large touch targets
+   ═══════════════════════════════════════════════════════════════════ */
+
+.vr-add-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+  width: 100%;
+}
+@media (min-width: 640px) {
+  .vr-add-row {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.625rem;
+  }
+}
+
+.vr-add-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 46px;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--r-card);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+}
+.vr-add-btn i {
+  font-size: 0.9375rem;
+}
+.vr-add-btn:active {
+  transform: scale(0.96);
+}
+.vr-add-btn-stock { background: #eef2ff; color: #4f46e5; border-color: #c7d2fe; }
+.vr-add-btn-custom { background: #fffbeb; color: #d97706; border-color: #fde68a; }
+.vr-add-btn-producir { background: #faf5ff; color: #9333ea; border-color: #d8b4fe; }
+.vr-add-btn-arreglo { background: #fff1f2; color: #e11d48; border-color: #fecdd3; }
+
+/* ═══════════════════════════════════════════════════════════════════
+   ITEM CARDS — mobile-friendly vertical layout
+   ═══════════════════════════════════════════════════════════════════ */
+
+.item-row {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: var(--r-card);
+  overflow: hidden;
+  transition: box-shadow var(--t-fast), border-color var(--t-fast), opacity var(--t-normal), transform var(--t-normal);
+  animation: itemAppear 0.35s ease-out;
+  position: relative;
+}
+.item-row.removing {
+  opacity: 0;
+  transform: translateX(100%);
+  max-height: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  transition: opacity 0.2s, transform 0.25s, max-height 0.35s 0.2s, margin 0.35s 0.2s, padding 0.35s 0.2s;
+}
+
+@keyframes itemAppear {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+.item-row.shake-error {
+  animation: shake 0.4s ease-in-out;
+}
+
+/* Type-specific card styles */
+.item-row.type-stock { border: 1px solid #c7d2fe; background: #fff; }
+.item-row.type-custom { border: 1px solid #fde68a; background: #fff; }
+.item-row.type-producir { border: 1px solid #d8b4fe; background: #fff; }
+.item-row.type-arreglo { border: 1px solid #fecdd3; background: #fff; }
+
+/* Card header */
+.item-row .card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid rgba(0,0,0,0.04);
+  min-height: var(--touch-sm);
+}
+.item-row.type-stock .card-header { background: var(--vr-type-stock-bg); color: var(--vr-type-stock); }
+.item-row.type-custom .card-header { background: var(--vr-type-custom-bg); color: var(--vr-type-custom); }
+.item-row.type-producir .card-header { background: var(--vr-type-producir-bg); color: var(--vr-type-producir); }
+.item-row.type-arreglo .card-header { background: var(--vr-type-arreglo-bg); color: var(--vr-type-arreglo); }
+
+/* Remove button — large touch target */
+.btn-remove-item {
+  margin-left: auto;
+  color: #f87171;
+  transition: color var(--t-fast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-sm);
+  height: var(--touch-sm);
+  border-radius: 9999px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 1rem;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  flex-shrink: 0;
+}
+.btn-remove-item:hover { color: #dc2626; background: rgba(220,38,38,0.08); }
+.btn-remove-item:active { background: rgba(220,38,38,0.15); }
+
+/* Card body */
+.item-row .card-body {
+  padding: 0.75rem 0.875rem;
+}
+
+/* Model chips display */
+.vr-selected-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.375rem;
+}
+.vr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: #f1f5f9;
+  color: #334155;
+  min-height: 28px;
+}
+
+/* Card footer — mobile: grid layout, desktop: inline row */
+.item-row .card-footer {
+  padding: 0.625rem 0.875rem 0.75rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 0.5rem;
+}
+@media (min-width: 640px) {
+  .item-row .card-footer {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+}
+
+@media (max-width: 639px) {
+  .vr-qty-row {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  .vr-stepper {
+    height: 42px;
+  }
+  .vr-stepper button {
+    width: 38px !important;
+    height: 40px !important;
+  }
+  .vr-stepper .stepper-value {
+    height: 40px !important;
+    min-width: 2rem !important;
+    font-size: 0.875rem !important;
+  }
+  .vr-price-row {
+    display: contents !important;
+  }
+  .vr-price-input-wrap {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    justify-content: flex-end;
+    width: 100%;
+  }
+  .vr-price-input-wrap .item-precio {
+    width: 100% !important;
+    max-width: 140px;
+    min-height: 42px !important;
+    height: 42px !important;
+    font-size: 0.9375rem !important;
+  }
+  .vr-price-row .item-metodo {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100% !important;
+    min-height: 42px !important;
+    height: 42px !important;
+    font-size: 0.8125rem !important;
+  }
+}
+
+/* Footer row: quantity controls */
+.vr-qty-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Quantity stepper */
+.vr-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--r-input);
+  overflow: hidden;
+  background: #fff;
+}
+.vr-stepper button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-md);
+  height: var(--touch-md);
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-size: 1.125rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--t-fast);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.vr-stepper button:active { background: #f1f5f9; }
+.vr-stepper button:disabled { opacity: 0.3; }
+.vr-stepper .stepper-value {
+  min-width: 2.5rem;
+  text-align: center;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #1e293b;
+  border-left: 1px solid #e2e8f0;
+  border-right: 1px solid #e2e8f0;
+  padding: 0 0.5rem;
+  height: var(--touch-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Footer row: price + metodo + moneda */
+.vr-price-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.vr-price-input-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.vr-price-sign {
+  position: absolute;
+  left: 0.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  pointer-events: auto;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  z-index: 1;
+  line-height: 1;
+  transition: transform var(--t-fast), color var(--t-fast);
+  padding: 0.5rem 0.375rem;
+  border-radius: 6px;
+  min-width: 2rem;
+  text-align: center;
+}
+.vr-price-sign.ars { color: #38bdf8; }    /* celeste */
+.vr-price-sign.usd { color: #34d399; }    /* green */
+.vr-price-sign:hover {
+  background: rgba(99,102,241,0.08);
+}
+.vr-price-sign:active {
+  transform: translateY(-50%) scale(0.85);
+  background: rgba(99,102,241,0.12);
+}
+.vr-price-sign.ars:active { color: #0ea5e9; }
+.vr-price-sign.usd:active { color: #10b981; }
+
+/* Hide the moneda select — currency is toggled via $/U$S click */
+.item-moneda {
+  display: none !important;
+}
+
+/* Seña currency sign — clickable toggle like vr-price-sign */
+.vr-sena-sign {
+  font-size: 0.8125rem;
+  font-weight: 800;
+  cursor: pointer;
+  user-select: none;
+  padding: 0.25rem 0.375rem;
+  border-radius: 6px;
+  transition: background var(--t-fast), color var(--t-fast);
+  line-height: 1;
+}
+.vr-sena-sign.ars { color: #38bdf8; }
+.vr-sena-sign.usd { color: #34d399; }
+.vr-sena-sign:hover { background: rgba(99,102,241,0.08); }
+.vr-sena-sign:active { transform: scale(0.85); }
+.vr-sena-sign.ars:active { color: #0ea5e9; }
+.vr-sena-sign.usd:active { color: #10b981; }
+
+/* Hide the sena moneda select — toggled via AR$/U$S click */
+.sena-moneda {
+  display: none !important;
+}
+.vr-price-row .item-precio {
+  min-height: var(--touch-md);
+  width: 7rem;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--r-input);
+  padding: 0.5rem 0.625rem 0.5rem 1.5rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-align: right;
+  outline: none;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+  background: #fff;
+  -webkit-appearance: none;
+}
+.vr-price-row .item-precio:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+}
+.vr-price-row .item-metodo,
+.vr-price-row .item-moneda,
+.vr-price-row select {
+  min-height: var(--touch-md);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--r-input);
+  padding: 0.5rem 1.75rem 0.5rem 0.625rem;
+  font-size: 0.8125rem;
+  outline: none;
+  background: #fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right 0.5rem center/12px;
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  background-color: #fff;
+}
+
+/* Card extra section (notas de producción) */
+.item-row .card-extra {
+  padding: 0 0.875rem 0.75rem;
+}
+
+/* Validation highlight */
+.item-row[data-has-error="1"] {
+  border-color: #dc2626 !important;
+  box-shadow: 0 0 0 3px rgba(220,38,38,0.15);
+}
+.stock-row-highlight {
+  border-color: #dc2626 !important;
+  background-color: #fef2f2 !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   AUTOCOMPLETE — dropdown (desktop), bottom-sheet (mobile)
+   ═══════════════════════════════════════════════════════════════════ */
+
+.vr-autocomplete-wrapper {
+  position: relative;
+}
+.vr-autocomplete-wrapper .vr-ac-input {
+  width: 100%;
+  min-height: var(--touch-md);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--r-input);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9375rem;
+  outline: none;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+  background: #fff;
+  -webkit-appearance: none;
+}
+.vr-autocomplete-wrapper .vr-ac-input:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+}
+@media (max-width: 767px) {
+  .vr-autocomplete-wrapper .vr-ac-input {
+    cursor: pointer;
+    background: #fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right 0.75rem center/12px;
+    padding-right: 2rem;
+    font-weight: 600;
+    caret-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+
+/* Desktop dropdown */
+.vr-autocomplete-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 999;
+  max-height: 280px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--r-input);
+  box-shadow: 0 8px 28px rgba(0,0,0,0.12);
+  display: none;
+  margin-top: 2px;
+}
+.vr-autocomplete-dropdown.open { display: block; }
+
+.vr-autocomplete-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  border-bottom: 1px solid #f1f5f9;
+  transition: background 0.1s;
+  min-height: var(--touch-sm);
+}
+.vr-autocomplete-option:last-child { border-bottom: none; }
+.vr-autocomplete-option:hover,
+.vr-autocomplete-option.highlighted { background: #f0f0ff; }
+.vr-autocomplete-option .ac-name { font-weight: 600; color: #1e293b; }
+.vr-autocomplete-option .ac-detail { font-size: 0.75rem; color: #64748b; }
+.vr-autocomplete-option .ac-stock {
+  margin-left: auto;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+.vr-autocomplete-option .ac-gender-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ── Bottom Sheet (mobile) ── */
+.vr-bottom-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(0,0,0,0.45);
+  opacity: 0;
+  transition: opacity var(--t-normal);
+  pointer-events: none;
+}
+.vr-bottom-sheet-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.vr-bottom-sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 10000;
+  background: #fff;
+  border-radius: 0;
+  height: 100%;
+  height: 100dvh;
+  max-height: 100%;
+  max-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(100%);
+  transition: transform var(--t-slow);
+  padding-top: max(0.25rem, env(safe-area-inset-top, 0.25rem));
+  padding-bottom: env(safe-area-inset-bottom, 0);
+  overscroll-behavior: contain;
+}
+.vr-bottom-sheet.open {
+  transform: translateY(0);
+}
+.vr-bottom-sheet-handle {
+  display: flex;
+  justify-content: center;
+  padding: 0.375rem 1rem 0.25rem;
+  touch-action: none;
+  cursor: grab;
+  flex-shrink: 0;
+}
+.vr-bottom-sheet-handle::after {
+  content: '';
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: #cbd5e1;
+}
+.vr-bottom-sheet-header {
+  padding: 0.25rem 1rem 0.5rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #1e293b;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  touch-action: none;
+  flex-shrink: 0;
+}
+.vr-bottom-sheet-search {
+  padding: 0 1rem 0.5rem;
+  flex-shrink: 0;
+}
+.vr-bottom-sheet-search input {
+  width: 100%;
+  min-height: var(--touch-md);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--r-input);
+  padding: 0.625rem 0.75rem;
+  font-size: 16px;
+  outline: none;
+  background: #f8fafc;
+  -webkit-appearance: none;
+}
+.vr-bottom-sheet-search input:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
+}
+.vr-bottom-sheet-body {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 1rem 1rem;
+  overscroll-behavior: contain;
+}
+.vr-bottom-sheet-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border-radius: var(--r-input);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  transition: background var(--t-fast);
+  min-height: var(--touch-lg);
+  border-bottom: 1px solid #f1f5f9;
+}
+.vr-bottom-sheet-option:active { background: #f0f0ff; }
+.vr-bottom-sheet-option:last-child { border-bottom: none; }
+.vr-bottom-sheet-option .bs-name { font-weight: 600; color: #1e293b; font-size: 0.9375rem; }
+.vr-bottom-sheet-option .bs-detail { font-size: 0.75rem; color: #64748b; }
+.vr-bottom-sheet-option .bs-stock {
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+@media (min-width: 768px) {
+  .vr-bottom-sheet-overlay { display: none !important; }
+  .vr-bottom-sheet { display: none !important; }
+}
+@media (max-width: 767px) {
+  .vr-autocomplete-dropdown { display: none !important; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   RIGHT PANEL — collapsible accordion on mobile
+   ═══════════════════════════════════════════════════════════════════ */
+
+.vr-panel {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+.vr-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  min-height: var(--touch-md);
+  transition: background var(--t-fast);
+}
+.vr-panel-header:hover { background: #f8fafc; }
+.vr-panel-header:active { background: #f1f5f9; }
+.vr-panel-header .panel-chevron {
+  margin-left: auto;
+  transition: transform var(--t-normal);
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+.vr-panel-header .panel-chevron.open {
+  transform: rotate(180deg);
+}
+.vr-panel-header .panel-badge {
+  font-size: 0.625rem;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #64748b;
+  text-transform: none;
+  letter-spacing: normal;
+}
+.vr-panel-header .panel-badge.complete {
+  background: #d1fae5;
+  color: #059669;
+}
+
+.vr-panel-body {
+  overflow: hidden;
+  transition: max-height var(--t-slow);
+  max-height: 2000px;
+}
+.vr-panel-body.collapsed {
+  max-height: 0;
+}
+.vr-panel-body-inner {
+  padding: 0.875rem 1rem;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CLIENT FORM
+   ═══════════════════════════════════════════════════════════════════ */
+
+.vr-client-field {
+  width: 100%;
+  min-height: var(--touch-md);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--r-input);
+  padding: 0.5rem 0.75rem;
+  font-size: 0.90625rem;
+  outline: none;
+  background: #fff;
+  transition: border-color var(--t-fast), box-shadow var(--t-fast);
+  -webkit-appearance: none;
+}
+.vr-client-field:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
+}
+.vr-client-field::placeholder { color: #94a3b8; }
+
+.vr-client-select {
+  width: 100%;
+  min-height: var(--touch-md);
+  border: 1px solid #cbd5e1;
+  border-radius: var(--r-input);
+  padding: 0.5rem 2rem 0.5rem 0.75rem;
+  font-size: 0.90625rem;
+  outline: none;
+  background: #fff url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2364748b' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right 0.75rem center/12px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.vr-client-select:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.12);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   IMAGE UPLOAD — mobile-friendly
+   ═══════════════════════════════════════════════════════════════════ */
+
+.vr-img-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.vr-img-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  height: 2.25rem;
+  padding: 0.25rem 0.5rem;
+  border: 1.5px dashed #cbd5e1;
+  border-radius: var(--r-btn);
+  background: #f8fafc;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  font-size: 0.75rem;
+  color: #64748b;
+  font-weight: 600;
+}
+.vr-img-btn i { font-size: 0.875rem; }
+.vr-img-btn:active { background: #f1f5f9; border-color: #14b8a6; }
+
+/* Desktop dropzone */
+.vr-dropzone {
+  border: 2px dashed #cbd5e1;
+  border-radius: var(--r-card);
+  padding: 1.5rem 1rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  background: #f8fafc;
+}
+.vr-dropzone:hover,
+.vr-dropzone.drag-over { border-color: #14b8a6; background: #f0fdfa; }
+.vr-dropzone p { font-size: 0.8125rem; color: #94a3b8; margin: 0; }
+.vr-dropzone p strong { color: #14b8a6; }
+.vr-dropzone-input { display: none; }
+
+@media (max-width: 767px) {
+  .vr-dropzone { display: none; }
+  .vr-img-actions { display: flex; }
+}
+@media (min-width: 768px) {
+  .vr-img-actions { display: none; }
+  .vr-dropzone { display: block; }
+}
+
+/* Image preview grid */
+.vr-img-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+@media (min-width: 640px) {
+  .vr-img-grid { grid-template-columns: repeat(3, 1fr); }
+}
+.vr-img-thumb {
+  position: relative;
+  border-radius: var(--r-input);
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  aspect-ratio: 1;
+}
+.vr-img-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.vr-img-thumb .img-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.5);
+  color: #fff;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SEÑA
+   ═══════════════════════════════════════════════════════════════════ */
+
+#senaContainer {
+  background: #faf5ff;
+  border: 1px solid #e9d5ff;
+  border-radius: var(--r-card);
+  padding: 0.75rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+#senaContainer label {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #7c3aed;
+  white-space: nowrap;
+}
+#senaContainer input {
+  min-height: var(--touch-sm);
+  width: 6rem;
+  border: 1px solid #d8b4fe;
+  border-radius: var(--r-input);
+  padding: 0.375rem 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  text-align: right;
+  outline: none;
+  background: #fff;
+  -webkit-appearance: none;
+}
+#senaContainer input:focus {
+  border-color: #a855f7;
+  box-shadow: 0 0 0 3px rgba(168,85,247,0.12);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ERROR BANNER — sticky on mobile
+   ═══════════════════════════════════════════════════════════════════ */
+
+#ventaRapidaBanner {
+  border-radius: var(--r-card);
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  padding: 0.875rem 1rem;
+  box-shadow: 0 4px 16px rgba(239,68,68,0.12);
+}
+#ventaRapidaBanner ul { margin-top: 0.5rem; padding-left: 1.25rem; }
+#ventaRapidaBanner li { font-size: 0.8125rem; color: #991b1b; margin-bottom: 0.25rem; }
+
+/* Toast error (mobile) */
+.vr-toast-error {
+  position: fixed;
+  bottom: max(5rem, calc(5rem + env(safe-area-inset-bottom, 0)));
+  left: 1rem;
+  right: 1rem;
+  z-index: 9998;
+  background: #dc2626;
+  color: #fff;
+  border-radius: var(--r-card);
+  padding: 0.875rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: 0 8px 28px rgba(220,38,38,0.25);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  transform: translateY(100px);
+  opacity: 0;
+  transition: all var(--t-slow);
+  pointer-events: none;
+}
+.vr-toast-error.show {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (min-width: 768px) {
+  .vr-toast-error { display: none; }
+}
+
+/* Row error msg */
+.row-error-msg {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #dc2626;
+  margin-top: 0.375rem;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   BOTTOM BAR — fixed floating, always visible
+   ═══════════════════════════════════════════════════════════════════ */
+
+.vr-bottom-bar {
+  position: fixed;
+  bottom: 0.75rem;
+  left: calc(var(--sidebar-offset) + 1rem);
+  right: 1rem;
+  z-index: 1000;
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  padding: 0.75rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  box-shadow: 0 -4px 20px rgba(0,0,0,0.18);
+  border-radius: 1.25rem;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0.75rem));
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+body.vr-sheet-open .vr-bottom-bar,
+body.vr-sheet-open #vrBottomBar,
+body.vr-sheet-open #bottom-nav {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: translateY(200%) !important;
+}
+.vr-bottom-bar .vr-total-label {
+  color: rgba(255,255,255,0.75);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.vr-bottom-bar .vr-total-amount {
+  color: #fff;
+  font-size: 1.375rem;
+  font-weight: 800;
+  transition: transform var(--t-fast);
+}
+.vr-bottom-bar .vr-total-amount.pop {
+  transform: scale(1.08);
+}
+.vr-bottom-bar .vr-item-count {
+  color: #ffffff;
+  font-size: 0.6875rem;
+  letter-spacing: 0.02em;
+}
+
+/* ── Seña / Restante section inside bottom bar ── */
+.vr-bottom-bar .vr-sena-section {
+  display: none;
+}
+.vr-bottom-bar .vr-sena-section.visible {
+  display: flex !important;
+}
+.vr-bottom-bar .vr-sena-amount {
+  color: #fbbf24;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.vr-bottom-bar .vr-sena-label {
+  color: rgba(255,255,255,0.65);
+  font-size: 0.625rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.vr-bottom-bar .vr-restante-amount {
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 800;
+}
+.vr-bottom-bar .vr-restante-label {
+  color: rgba(255,255,255,0.6);
+  font-size: 0.625rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.vr-bottom-bar .vr-confirm-btn {
+  min-height: var(--touch-lg);
+  background: rgba(255,255,255,0.2);
+  color: #fff;
+  border: 2px solid rgba(255,255,255,0.35);
+  border-radius: var(--r-btn);
+  padding: 0.625rem 1.5rem;
+  font-weight: 700;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.vr-bottom-bar .vr-confirm-btn:active { transform: scale(0.97); background: rgba(255,255,255,0.35); }
+.vr-bottom-bar .vr-confirm-btn:disabled { opacity: 0.6; cursor: wait; transform: none; }
+
+@media (max-width: 640px) {
+  .vr-bottom-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.75rem 1rem;
+    gap: 0.5rem;
+    border-radius: 1.25rem;
+    left: 0.75rem;
+    right: 0.75rem;
+    margin: 0 auto;
+    max-width: 500px;
+    bottom: calc(58px + max(0.5rem, env(safe-area-inset-bottom, 0.5rem)));
+    padding-bottom: 0.75rem;
+    box-sizing: border-box;
+  }
+  .vr-bottom-bar .vr-total-section {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    gap: 0.375rem;
+  }
+  .vr-bottom-bar .vr-total-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .vr-bottom-bar .vr-total-amount {
+    font-size: 1.25rem;
+    font-weight: 800;
+  }
+  .vr-bottom-bar .vr-sena-section {
+    border-left: none !important;
+    border-right: none !important;
+    border-bottom: none !important;
+    border-top: 1px solid rgba(255,255,255,0.2) !important;
+    padding: 0.375rem 0 0 0 !important;
+    margin: 0 !important;
+    display: none;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .vr-bottom-bar .vr-sena-section.visible {
+    display: flex !important;
+  }
+  .vr-bottom-bar .vr-confirm-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 0.625rem 1rem;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    min-height: 44px;
+    border-radius: 0.75rem;
+  }
+  .vr-page {
+    padding-bottom: calc(58px + 12rem);
+  }
+}
+
+/* Bottom bar — desktop: item count with details */
+@media (min-width: 1024px) {
+  .vr-bottom-bar .vr-item-count {
+    font-size: 0.8125rem;
+    max-width: 380px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ITEMS CONTAINER — scroll interno en desktop (≥1024px)
+   ═══════════════════════════════════════════════════════════════════ */
+
+@media (min-width: 1024px) {
+  #itemsContainer {
+    max-height: 65vh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding-right: 0.25rem;
+  }
+  #itemsContainer::-webkit-scrollbar {
+    width: 5px;
+  }
+  #itemsContainer::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  #itemsContainer::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 999px;
+  }
+  #itemsContainer::-webkit-scrollbar-thumb:hover {
+    background: #94a3b8;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   EMPTY STATE
+   ═══════════════════════════════════════════════════════════════════ */
+
+.vr-empty-state {
+  text-align: center;
+  padding: 2.5rem 1rem;
+  color: #94a3b8;
+}
+.vr-empty-state i {
+  font-size: 2.5rem;
+  margin-bottom: 0.75rem;
+  opacity: 0.5;
+}
+.vr-empty-state p {
+  font-size: 0.9375rem;
+  margin: 0;
+}
+.vr-empty-state .vr-empty-sub {
+  font-size: 0.75rem;
+  margin-top: 0.5rem;
+  opacity: 0.7;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   PREFILL BANNER
+   ═══════════════════════════════════════════════════════════════════ */
+
+.vr-prefill-banner {
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: var(--r-card);
+  padding: 0.875rem 1rem;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   ENVÍO TOGGLE
+   ═══════════════════════════════════════════════════════════════════ */
+
+.vr-envio-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #f1f5f9;
+}
+.vr-envio-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--touch-sm);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.vr-envio-label input[type="checkbox"] {
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 4px;
+  border: 1px solid #cbd5e1;
+  accent-color: #4f46e5;
+  cursor: pointer;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   RESPONSIVE TWEAKS
+   ═══════════════════════════════════════════════════════════════════ */
+@media (max-width: 767px) {
+  .vr-panel-header { min-height: var(--touch-md); }
+  .btn-remove-item { width: 36px !important; height: 36px !important; font-size: 0.875rem !important; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TALLE CHIPS — button-style selectors
+   ═══════════════════════════════════════════════════════════════════ */
+
+.vr-talle-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.vr-talle-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  min-width: 2.5rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  border: 1.5px solid #cbd5e1;
+  background: #fff;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  line-height: 1;
+}
+.vr-talle-chip:hover { border-color: #6366f1; background: #eef2ff; }
+.vr-talle-chip:active { transform: scale(0.95); }
+.vr-talle-chip.active {
+  border-color: #4f46e5;
+  background: #4f46e5;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(79,70,229,0.25);
+}
+.vr-talle-chip .chip-stock {
+  font-weight: 400;
+  font-size: 0.625rem;
+  opacity: 0.65;
+}
+.vr-talle-chip.active .chip-stock { opacity: 0.8; }
+.vr-talle-chip:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   METODO CHIPS — button-style payment method selectors
+   ═══════════════════════════════════════════════════════════════════ */
+
+.vr-metodo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.vr-metodo-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 2.5rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.5rem;
+  border: 1.5px solid #cbd5e1;
+  background: #fff;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  line-height: 1;
+  white-space: nowrap;
+}
+.vr-metodo-chip:hover { border-color: #6366f1; background: #eef2ff; }
+.vr-metodo-chip:active { transform: scale(0.95); }
+.vr-metodo-chip.active {
+  border-color: #4f46e5;
+  background: #4f46e5;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(79,70,229,0.25);
+}
+
+/* Desktop: show chips, hide native select */
+@media (min-width: 768px) {
+  .vr-price-row .item-metodo {
+    display: none !important;
+  }
+}
+
+/* Mobile: hide chips, show native select */
+@media (max-width: 767px) {
+  .vr-metodo-chips {
+    display: none !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CASCADE ROW — desktop: colors left, talles right in same row
+   ═══════════════════════════════════════════════════════════════════ */
+.vr-cascade-row,
+.vr-producir-cascade {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+@media (min-width: 1024px) {
+  .vr-cascade-row,
+  .vr-producir-cascade {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 1rem;
+  }
+  .vr-cascade-row > div:first-child,
+  .vr-producir-cascade > div:first-child {
+    flex-shrink: 0;
+    padding-right: 1rem;
+    border-right: 1px solid #e2e8f0;
+  }
+  .vr-cascade-row > div:last-child,
+  .vr-producir-cascade > div:last-child {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* Color chips */
+.vr-color-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+.vr-color-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1.5px solid #cbd5e1;
+  background: #fff;
+  color: #475569;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--t-fast);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+}
+.vr-color-chip:hover { border-color: #6366f1; background: #eef2ff; }
+.vr-color-chip:active { transform: scale(0.95); }
+.vr-color-chip.active {
+  border-color: #4f46e5;
+  background: #4f46e5;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(79,70,229,0.25);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TYPE-SPECIFIC OVERRIDES — chips & autocomplete inherit item type color
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── Producir: color chips ── */
+.item-row.type-producir .vr-color-chip:hover {
+  border-color: #a855f7;
+  background: #faf5ff;
+}
+.item-row.type-producir .vr-color-chip.active {
+  border-color: #9333ea;
+  background: #9333ea;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(147,51,234,0.25);
+}
+
+/* ── Producir: talle chips ── */
+.item-row.type-producir .vr-talle-chip:hover {
+  border-color: #a855f7;
+  background: #faf5ff;
+}
+.item-row.type-producir .vr-talle-chip.active {
+  border-color: #9333ea;
+  background: #9333ea;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(147,51,234,0.25);
+}
+
+/* ── Producir: autocomplete option highlight ── */
+.item-row.type-producir .vr-autocomplete-option:hover,
+.item-row.type-producir .vr-autocomplete-option.highlighted {
+  background: #faf5ff;
+}
+
+/* ── Producir: autocomplete input focus ── */
+.item-row.type-producir .vr-ac-input:focus {
+  border-color: #a855f7;
+  box-shadow: 0 0 0 3px rgba(168,85,247,0.15);
+}
+
+/* ── Producir: bottom sheet option active ── */
+.item-row.type-producir .vr-bottom-sheet-option:active {
+  background: #faf5ff;
+}
+
+/* ── Custom / Libre: input focus (amber) ── */
+.item-row.type-custom .vr-input:focus,
+.item-row.type-custom .item-precio:focus {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(217,119,6,0.15);
+}
+
+/* ── Arreglo: input & select focus (rose) ── */
+.item-row.type-arreglo .vr-input:focus,
+.item-row.type-arreglo .item-precio:focus,
+.item-row.type-arreglo .vr-select:focus {
+  border-color: #f43f5e;
+  box-shadow: 0 0 0 3px rgba(225,29,72,0.15);
+}
+
+/* ── MISC ── */
+.vr-gender-dot {
+  display: inline-block;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   DARK MODE OVERRIDES
+   ═══════════════════════════════════════════════════════════════════ */
+html.dark {
+  /* All backgrounds — conectados a tokens del sistema para máxima coherencia con Ajustes */
+  --vr-panel-bg: var(--d-surf-2, #1e293b);
+  --vr-panel-border: var(--d-border, #334155);
+  --vr-input-bg: var(--d-surf-sunken, #0f172a);
+  --vr-input-border: var(--d-border-strong, #475569);
+  --vr-input-text: var(--d-text-strong, #f1f5f9);
+  --vr-input-placeholder: var(--d-placeholder, #64748b);
+  --vr-surface: var(--d-bg, #0a0f1f);
+  --vr-surface-hover: var(--d-surf-3, #1e293b);
+  --vr-divider: var(--d-border, #334155);
+
+  /* Card backgrounds stay tinted but darker */
+  --vr-type-stock-bg: #1e1b4b;
+  --vr-type-custom-bg: #422006;
+  --vr-type-producir-bg: #2e1065;
+  --vr-type-arreglo-bg: #4c0519;
+  color-scheme: dark;
+}
+
+html.dark .vr-input,
+html.dark .vr-client-field {
+  background: var(--vr-input-bg);
+  border-color: var(--vr-input-border);
+  color: var(--vr-input-text);
+}
+html.dark .vr-input::placeholder,
+html.dark .vr-client-field::placeholder {
+  color: var(--vr-input-placeholder);
+}
+
+html.dark .vr-select,
+html.dark .vr-client-select,
+html.dark .vr-price-row select,
+html.dark .vr-price-row .item-metodo,
+html.dark .vr-price-row .item-moneda {
+  background: var(--vr-input-bg);
+  border-color: var(--vr-input-border);
+  color: var(--vr-input-text);
+}
+html.dark .vr-select,
+html.dark .vr-client-select,
+html.dark .vr-price-row .item-metodo,
+html.dark .vr-price-row .item-moneda {
+  background: var(--vr-input-bg) url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e") no-repeat right 0.5rem center/12px;
+}
+
+html.dark .vr-price-sign.ars { color: #7dd3fc; }   /* celeste claro */
+html.dark .vr-price-sign.usd { color: #6ee7b7; }   /* verde claro */
+html.dark .vr-price-sign:hover {
+  background: rgba(148,163,184,0.1);
+}
+
+html.dark .vr-price-row .item-precio {
+  background: var(--vr-input-bg);
+  border-color: var(--vr-input-border);
+  color: var(--vr-input-text);
+}
+
+/* Panels */
+html.dark .vr-panel {
+  background: var(--vr-panel-bg);
+  border-color: var(--vr-panel-border);
+}
+html.dark .vr-panel-header {
+  color: #94a3b8;
+  border-bottom-color: var(--vr-divider);
+}
+html.dark .vr-panel-header:hover { background: var(--vr-surface-hover); }
+html.dark .vr-panel-header:active { background: #334155; }
+
+/* Item cards */
+html.dark .item-row.type-stock { background: var(--vr-panel-bg); border-color: #312e81; }
+html.dark .item-row.type-custom { background: var(--vr-panel-bg); border-color: #78350f; }
+html.dark .item-row.type-producir { background: var(--vr-panel-bg); border-color: #581c87; }
+html.dark .item-row.type-arreglo { background: var(--vr-panel-bg); border-color: #881337; }
+
+html.dark .item-row.type-stock .card-header {
+  background: var(--vr-type-stock-bg);
+  color: #a5b4fc;
+  border-bottom-color: #312e81;
+}
+html.dark .item-row.type-custom .card-header {
+  background: var(--vr-type-custom-bg);
+  color: #fde68a;
+  border-bottom-color: #78350f;
+}
+html.dark .item-row.type-producir .card-header {
+  background: var(--vr-type-producir-bg);
+  color: #e9d5ff;
+  border-bottom-color: #581c87;
+}
+html.dark .item-row.type-arreglo .card-header {
+  background: var(--vr-type-arreglo-bg);
+  color: #fecdd3;
+  border-bottom-color: #881337;
+}
+
+/* Chips */
+html.dark .vr-chip {
+  background: #334155;
+  color: #cbd5e1;
+}
+
+/* Stepper */
+html.dark .vr-stepper {
+  background: var(--vr-input-bg);
+  border-color: var(--vr-input-border);
+}
+html.dark .vr-stepper .stepper-value {
+  color: var(--vr-input-text);
+  border-color: var(--vr-divider);
+}
+html.dark .vr-stepper button { color: #94a3b8; }
+html.dark .vr-stepper button:active { background: #334155; }
+
+/* Autocomplete */
+html.dark .vr-autocomplete-wrapper .vr-ac-input {
+  background-color: var(--vr-input-bg);
+  border-color: var(--vr-input-border);
+  color: var(--vr-input-text);
+}
+@media (max-width: 767px) {
+  html.dark .vr-autocomplete-wrapper .vr-ac-input {
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%2394a3b8' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M2 5l6 6 6-6'/%3e%3c/svg%3e");
+  }
+}
+html.dark .vr-autocomplete-dropdown {
+  background: var(--vr-panel-bg);
+  border-color: var(--vr-panel-border);
+}
+html.dark .vr-autocomplete-option {
+  border-bottom-color: var(--vr-divider);
+}
+html.dark .vr-autocomplete-option:hover,
+html.dark .vr-autocomplete-option.highlighted {
+  background: #1e1b4b;
+}
+html.dark .vr-autocomplete-option .ac-name { color: #e2e8f0; }
+html.dark .vr-autocomplete-option .ac-detail { color: #94a3b8; }
+html.dark .vr-autocomplete-option .ac-stock {
+  background: #334155;
+  color: #94a3b8;
+}
+
+/* Bottom sheet */
+html.dark .vr-bottom-sheet {
+  background: var(--vr-panel-bg);
+}
+html.dark .vr-bottom-sheet-handle::after { background: #475569; }
+html.dark .vr-bottom-sheet-header { color: #e2e8f0; }
+html.dark .vr-bottom-sheet-search input {
+  background: var(--vr-input-bg);
+  border-color: var(--vr-input-border);
+  color: var(--vr-input-text);
+}
+html.dark .vr-bottom-sheet-option {
+  border-bottom-color: var(--vr-divider);
+}
+html.dark .vr-bottom-sheet-option:active { background: #1e1b4b; }
+html.dark .vr-bottom-sheet-option .bs-name { color: #e2e8f0; }
+html.dark .vr-bottom-sheet-option .bs-detail { color: #94a3b8; }
+html.dark .vr-bottom-sheet-option .bs-stock {
+  background: #334155;
+  color: #94a3b8;
+}
+
+/* Canal pills */
+html.dark .canal-pill {
+  /* Keep canal-specific inline colors from JS; add subtle edge separation */
+  border: 1px solid rgba(255,255,255,0.06);
+}
+html.dark .canal-pill .pill-dot {
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.12);
+}
+html.dark .canal-pill:not(.active):hover {
+  background-color: rgba(255,255,255,0.06) !important;
+}
+html.dark .canal-pill.active {
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.3);
+}
+
+/* Envío toggle */
+html.dark .vr-envio-row { border-top-color: var(--vr-divider); }
+html.dark .vr-envio-label { color: #94a3b8; }
+html.dark .vr-envio-label input[type="checkbox"] { border-color: #475569; }
+
+/* Seña */
+html.dark #senaContainer {
+  background: #2e1065;
+  border-color: #581c87;
+}
+html.dark #senaContainer input {
+  background: #1e293b;
+  border-color: #581c87;
+  color: #e2e8f0;
+}
+
+/* Bottom bar in dark mode */
+html.dark .vr-bottom-bar {
+  background: linear-gradient(135deg, #065f46 0%, #064e3b 100%);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.7), 0 0 15px rgba(5, 150, 105, 0.2);
+}
+
+/* Bottom bar — seña section in dark mode */
+html.dark .vr-bottom-bar .vr-sena-section {
+  border-left-color: rgba(255,255,255,0.15);
+  border-right-color: rgba(255,255,255,0.15);
+}
+html.dark .vr-bottom-bar .vr-sena-amount {
+  color: #fbbf24;
+}
+html.dark .vr-bottom-bar .vr-restante-amount {
+  color: #e2e8f0;
+}
+
+@media (max-width: 640px) {
+  html.dark .vr-bottom-bar .vr-sena-section {
+    border-top-color: rgba(255,255,255,0.15) !important;
+    border-bottom: none !important;
+  }
+}
+
+/* Error banner */
+html.dark #ventaRapidaBanner {
+  background: #450a0a;
+  border-color: #991b1b;
+}
+html.dark #ventaRapidaBanner li { color: #fca5a5; }
+html.dark .stock-row-highlight {
+  background-color: #450a0a !important;
+}
+
+/* Toast */
+html.dark .vr-toast-error { background: #991b1b; }
+
+/* Image buttons */
+html.dark .vr-img-btn {
+  background: #1e293b;
+  border-color: #475569;
+  color: #94a3b8;
+}
+html.dark .vr-img-btn:active { background: #334155; }
+html.dark .vr-dropzone { background: #1e293b; border-color: #475569; }
+
+/* Color chips */
+html.dark .vr-color-chip {
+  background: #1e293b;
+  border-color: #475569;
+  color: #94a3b8;
+}
+html.dark .vr-color-chip:hover {
+  border-color: #6366f1;
+  background: #1e1b4b;
+}
+html.dark .vr-color-chip.active {
+  border-color: #6366f1;
+  background: #4f46e5;
+  color: #fff;
+}
+
+/* Talle chips */
+html.dark .vr-talle-chip {
+  background: #1e293b;
+  border-color: #475569;
+  color: #94a3b8;
+}
+html.dark .vr-talle-chip:hover {
+  border-color: #6366f1;
+  background: #1e1b4b;
+}
+html.dark .vr-talle-chip.active {
+  border-color: #6366f1;
+  background: #4f46e5;
+  color: #fff;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   DARK MODE — TYPE-SPECIFIC OVERRIDES (Producir)
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Producir: color chips */
+html.dark .item-row.type-producir .vr-color-chip:hover {
+  border-color: #a855f7;
+  background: #2e1065;
+}
+html.dark .item-row.type-producir .vr-color-chip.active {
+  border-color: #a855f7;
+  background: #9333ea;
+  color: #fff;
+}
+
+/* Producir: talle chips */
+html.dark .item-row.type-producir .vr-talle-chip:hover {
+  border-color: #a855f7;
+  background: #2e1065;
+}
+html.dark .item-row.type-producir .vr-talle-chip.active {
+  border-color: #a855f7;
+  background: #9333ea;
+  color: #fff;
+}
+
+/* Producir: autocomplete option highlight */
+html.dark .item-row.type-producir .vr-autocomplete-option:hover,
+html.dark .item-row.type-producir .vr-autocomplete-option.highlighted {
+  background: #2e1065;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   DARK MODE — TYPE-SPECIFIC FOCUS RINGS FOR ALL TYPES
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Stock: focus rings (indigo) */
+html.dark .item-row.type-stock .vr-input:focus,
+html.dark .item-row.type-stock .item-precio:focus,
+html.dark .item-row.type-stock .vr-select:focus,
+html.dark .item-row.type-stock .vr-ac-input:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99,102,241,0.3);
+}
+
+/* Custom / Libre: focus rings (amber) */
+html.dark .item-row.type-custom .vr-input:focus,
+html.dark .item-row.type-custom .item-precio:focus {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(217,119,6,0.3);
+}
+
+/* Producir: focus rings (purple) */
+html.dark .item-row.type-producir .vr-input:focus,
+html.dark .item-row.type-producir .item-precio:focus,
+html.dark .item-row.type-producir .vr-ac-input:focus {
+  border-color: #a855f7;
+  box-shadow: 0 0 0 3px rgba(168,85,247,0.3);
+}
+
+/* Arreglo: focus rings (rose) */
+html.dark .item-row.type-arreglo .vr-input:focus,
+html.dark .item-row.type-arreglo .item-precio:focus,
+html.dark .item-row.type-arreglo .vr-select:focus {
+  border-color: #f43f5e;
+  box-shadow: 0 0 0 3px rgba(225,29,72,0.3);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   DARK MODE — TYPE-SPECIFIC AUTOCOMPLETE & SHEET HIGHLIGHTS
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Stock: autocomplete highlight (indigo dark) */
+html.dark .item-row.type-stock .vr-autocomplete-option:hover,
+html.dark .item-row.type-stock .vr-autocomplete-option.highlighted {
+  background: #1e1b4b;
+}
+
+/* Arreglo: bottom sheet option active */
+html.dark .item-row.type-arreglo .vr-bottom-sheet-option:active {
+  background: #4c0519;
+}
+
+/* Metodo chips - dark mode */
+html.dark .vr-metodo-chip {
+  background: #1e293b;
+  border-color: #475569;
+  color: #94a3b8;
+}
+html.dark .vr-metodo-chip:hover {
+  border-color: #6366f1;
+  background: #1e1b4b;
+}
+html.dark .vr-metodo-chip.active {
+  border-color: #6366f1;
+  background: #4f46e5;
+  color: #fff;
+}
+
+/* Prefill banner */
+html.dark .vr-prefill-banner {
+  background: #1e1b4b;
+  border-color: #3730a3;
+}
+/* ═══════════════════════════════════════════════════════════════════
+   ADDITIONAL DARK MODE FIXES
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* Canal pills container (bg-white wrapper) */
+html.dark .bg-white.rounded-2xl.shadow-sm.border-slate-200 {
+  background: var(--vr-surface) !important;
+  border-color: var(--vr-panel-border) !important;
+}
+
+/* Prefill table wrapper and header */
+html.dark .bg-white.rounded-lg.border-indigo-100 {
+  background: #0f172a !important;
+  border-color: #312e81 !important;
+}
+html.dark .bg-indigo-50\/60 {
+  background: rgba(30, 27, 75, 0.7) !important;
+}
+
+/* Text colors — make them readable in dark mode and follow active theme */
+html.dark .text-slate-800 { color: var(--color-slate-800, #e2e8f0) !important; }
+html.dark .text-slate-700 { color: var(--color-slate-700, #cbd5e1) !important; }
+html.dark .text-slate-500 { color: var(--color-slate-500, #94a3b8) !important; }
+html.dark .text-slate-400 { color: var(--color-slate-400, #64748b) !important; }
+
+/* Error banner text */
+html.dark .text-red-800 { color: var(--color-red-300, #fca5a5) !important; }
+html.dark .text-red-600 { color: var(--color-red-400, #f87171) !important; }
+html.dark .text-red-700\/80 { color: color-mix(in srgb, var(--color-red-400, #f87171) 80%, transparent) !important; }
+
+/* Indigo text colors */
+html.dark .text-indigo-700 { color: var(--color-indigo-400, #a5b4fc) !important; }
+html.dark .text-indigo-900\/70 { color: color-mix(in srgb, var(--color-indigo-300, #c7d2fe) 70%, transparent) !important; }
+html.dark .text-indigo-900 { color: var(--color-indigo-300, #c7d2fe) !important; }
+
+/* Emerald/Amber text colors (prefill table) */
+html.dark .text-emerald-700 { color: var(--color-emerald-400, #6ee7b7) !important; }
+html.dark .text-amber-700 { color: var(--color-amber-400, #fcd34d) !important; }
+
+/* Teal text */
+html.dark .text-teal-400 { color: var(--color-teal-400, #2dd4bf) !important; }
+
+/* Rose text (arreglo labels) */
+html.dark .text-rose-700 { color: var(--color-rose-400, #fda4af) !important; }
+html.dark .text-rose-500 { color: var(--color-rose-400, #fb7185) !important; }
+
+/* Uruguay badge */
+html.dark .bg-indigo-50.border-indigo-200 {
+  background: #1e1b4b !important;
+  border-color: #3730a3 !important;
+}
+
+/* Prefill table row dividers */
+html.dark .divide-indigo-50 > :where(:not(:first-child)) {
+  border-color: #1e293b !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   DARK MODE — COLORFUL ADD BUTTONS (Stock, Libre, Producir, Arreglo)
+   ═══════════════════════════════════════════════════════════════════ */
+html.dark .vr-add-btn-stock {
+  background: var(--vr-type-stock-bg);
+  color: #a5b4fc;
+  border-color: #312e81;
+}
+html.dark .vr-add-btn-stock:hover {
+  background: #232262;
+  border-color: #4338ca;
+}
+html.dark .vr-add-btn-stock:active {
+  background: #312e81;
+}
+
+html.dark .vr-add-btn-custom {
+  background: var(--vr-type-custom-bg);
+  color: #fde68a;
+  border-color: #78350f;
+}
+html.dark .vr-add-btn-custom:hover {
+  background: #542907;
+  border-color: #92400e;
+}
+html.dark .vr-add-btn-custom:active {
+  background: #78350f;
+}
+
+html.dark .vr-add-btn-producir {
+  background: var(--vr-type-producir-bg);
+  color: #e9d5ff;
+  border-color: #581c87;
+}
+html.dark .vr-add-btn-producir:hover {
+  background: #3c1680;
+  border-color: #7e22ce;
+}
+html.dark .vr-add-btn-producir:active {
+  background: #581c87;
+}
+
+html.dark .vr-add-btn-arreglo {
+  background: var(--vr-type-arreglo-bg);
+  color: #fecdd3;
+  border-color: #881337;
+}
+html.dark .vr-add-btn-arreglo:hover {
+  background: #5f0824;
+  border-color: #be123c;
+}
+html.dark .vr-add-btn-arreglo:active {
+  background: #881337;
+}
+
+</style>
+
+<form method="post" action="/ui/ventas/nuevo-pedido" id="ventaRapidaForm" class="space-y-4 vr-page w-full" enctype="multipart/form-data">
+  
+  {% if has_venta_prefill %}
+  <input type="hidden" name="prefill_source" value="{{ prefill_source }}">
+  <input type="hidden" name="prefill_external_id" value="{{ prefill_external_id }}">
+  {% endif %}
+
+  <!-- ═══════ ERROR BANNER ═══════ -->
+  <div id="ventaRapidaBanner" class="hidden" role="alert">
+    <div class="font-bold flex items-center gap-2 text-red-800 dark:text-red-300">
+      <i class="fas fa-exclamation-triangle text-red-600"></i>
+      Revisá la venta antes de confirmar
+    </div>
+    <ul id="ventaRapidaBannerList"></ul>
+    <p class="mt-2 text-xs text-red-700 dark:text-red-300/80">Las filas <strong>resaltadas en rojo</strong> son las que hay que corregir.</p>
+  </div>
+
+  <!-- ═══════ TOAST ERROR (mobile) ═══════ -->
+  <div class="vr-toast-error" id="vrToastError">
+    <i class="fas fa-exclamation-circle"></i>
+    <span id="vrToastErrorText">Revisá los errores antes de confirmar</span>
+  </div>
+
+  <!-- ═══════ PREFILL BANNER ═══════ -->
+  {% if has_venta_prefill %}
+  <div class="vr-prefill-banner">
+    <div class="flex items-center justify-between gap-3 flex-wrap">
+      <div>
+        <p class="text-xs font-bold uppercase text-indigo-700 dark:text-indigo-300 tracking-wide">
+          <i class="fas fa-cloud-download-alt mr-1"></i>
+          Importado desde {{ prefill_source_label }}{% if prefill_external_id %} · #{{ prefill_external_id }}{% endif %}
+        </p>
+        <p class="text-xs text-indigo-900/70 dark:text-indigo-300/70 mt-0.5">Datos del cliente y notas precargados. Agregá los items manualmente.</p>
+      </div>
+      <div>
+        <a href="/ui/ventas/nuevo-pedido?limpiar_prefill=1"
+           onclick="return confirm('¿Descartar los datos importados de {{ prefill_source_label }} y empezar una venta limpia?');"
+           class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-rose-700 dark:text-rose-300 bg-white dark:bg-rose-950/60 hover:bg-rose-50 dark:hover:bg-rose-900/40 border border-rose-300 dark:border-rose-800 rounded-lg shadow-sm transition">
+          <i class="fas fa-times"></i>
+          <span>Descartar importación y limpiar formulario</span>
+        </a>
+      </div>
+    </div>
+
+    {% if prefill_reference_items %}
+    <div class="mt-3 bg-white dark:bg-slate-900 rounded-lg border border-indigo-100 overflow-hidden">
+      <table class="w-full text-xs">
+        <thead class="bg-indigo-50/60 text-[10px] uppercase text-indigo-700 dark:text-indigo-300">
+          <tr>
+            <th class="px-3 py-2 text-left">Producto en el pedido</th>
+            <th class="px-3 py-2 text-center w-16">Cant.</th>
+            <th class="px-3 py-2 text-right w-24">Precio unit.</th>
+            <th class="px-3 py-2 text-center w-24">En catálogo</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-indigo-50">
+          {% for ref in prefill_reference_items %}
+          <tr>
+            <td class="px-3 py-2 text-slate-700 dark:text-slate-200">{{ ref.label }}</td>
+            <td class="px-3 py-2 text-center font-bold">{{ ref.cantidad }}</td>
+            <td class="px-3 py-2 text-right font-semibold">${{ ref.precio }}</td>
+            <td class="px-3 py-2 text-center">
+              {% if ref.matched %}
+              <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-300"><i class="fas fa-check-circle"></i>Sí</span>
+              {% else %}
+              <span class="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-300"><i class="fas fa-exclamation-triangle"></i>Manual</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+
+  <!-- ═══════ GRID ═══════ -->
+  <div class="vr-grid">
+
+    <!-- ── LEFT COLUMN: ITEMS ── -->
+    <div class="vr-left-col space-y-3 w-full">
+
+      <!-- Canal Pills -->
+      <div class="vr-canal-wrapper-card bg-white rounded-2xl shadow-sm border border-slate-200 px-3 py-2.5 sm:px-4 sm:py-3 dark:bg-slate-800 dark:border-slate-700">
+        <div class="vr-canal-wrapper">
+          <div id="canalPillsContainer" class="vr-canal-scroll flex flex-wrap items-center gap-1.5 py-0.5"></div>
+        </div>
+      </div>
+
+      <!-- Add buttons row -->
+      <div class="vr-add-row">
+        <button type="button" class="vr-add-btn vr-add-btn-stock" id="btnAgregarItem">
+          <i class="fas fa-box"></i> Stock
+        </button>
+        <button type="button" class="vr-add-btn vr-add-btn-custom" id="btnAgregarCustom">
+          <i class="fas fa-edit"></i> Libre
+        </button>
+        <button type="button" class="vr-add-btn vr-add-btn-producir" id="btnAgregarProducir">
+          <i class="fas fa-industry"></i> Producir
+        </button>
+        <button type="button" class="vr-add-btn vr-add-btn-arreglo" id="btnAgregarArreglo">
+          <i class="fas fa-tools"></i> Arreglo
+        </button>
+      </div>
+
+      <!-- Items Container -->
+      <div id="itemsContainer" class="space-y-3 w-full">
+        {% if modelo %}
+        <!-- Item principal (pre-cargado) -->
+        <div class="item-row type-stock" data-index="0" data-item-label="{{ modelo.nombre }} · {{ modelo.color }} · {% if modelo.talle == 'UNI' %}Único{% else %}{{ modelo.talle }}{% endif %}">
+          <div class="card-header">
+            <i class="fas fa-box"></i> Stock
+            <button type="button" class="btn-remove-item" title="Quitar"><i class="fas fa-times"></i></button>
+          </div>
+          <div class="card-body">
+            <input type="hidden" name="items[0][modelo_pk]" class="item-modelo-pk-input" value="{{ modelo.pk }}">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-bold text-sm text-slate-800 dark:text-slate-100">{{ modelo.nombre }}</span>
+              <span class="vr-chip">{{ modelo.color }}</span>
+              <span class="vr-chip">{% if modelo.talle == 'UNI' %}Único{% else %}{{ modelo.talle }}{% endif %}</span>
+            </div>
+          </div>
+          <div class="card-footer">
+            <div class="vr-qty-row">
+              <div class="vr-stepper">
+                <button type="button" class="stepper-dec" aria-label="Disminuir">−</button>
+                <span class="stepper-value">1</span>
+                <button type="button" class="stepper-inc" aria-label="Aumentar">+</button>
+              </div>
+              <input type="hidden" name="items[0][cantidad]" value="1" class="item-cantidad">
+            </div>
+            <div class="vr-price-row">
+              <div class="vr-price-input-wrap">
+                <span class="vr-price-sign">$</span>
+                <input type="text" inputmode="decimal" name="items[0][precio]" value="{{ modelo.precio_lista }}" data-pf class="item-precio" placeholder="0">
+              </div>
+              <div class="vr-metodo-chips"></div>
+              <select name="items[0][metodo_pago]" class="item-metodo">
+                {% for mp in metodos_pago %}
+                <option value="{{ mp.pk }}" {% if loop.first %}selected{% endif %}>{{ mp.nombre }}</option>
+                {% endfor %}
+              </select>
+              <select name="items[0][moneda]" class="item-moneda">
+                <option value="ARS" selected>ARS</option>
+                <option value="USD">USD</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Empty state -->
+      <div id="vrEmptyState" class="vr-empty-state {% if modelo %}hidden{% endif %}">
+        <i class="fas fa-inbox"></i>
+        <p>Agregá productos usando los botones de arriba</p>
+        <p class="vr-empty-sub">Buscá por nombre, color o talle</p>
+      </div>
+
+      <!-- IMÁGENES Y NOTAS (responsivo: 2 cols side-by-side en mobile y desktop) -->
+      <div class="vr-aux-panel grid grid-cols-2 gap-2 sm:gap-3 items-stretch mt-3">
+        <!-- IMÁGENES -->
+        <div class="vr-panel flex flex-col h-full" id="vrPanelImagenes">
+          <div class="vr-panel-header px-2.5 py-2 sm:px-4 sm:py-3 text-xs sm:text-sm flex items-center gap-1.5" data-panel-toggle="imagenes">
+            <i class="fas fa-images text-teal-500 text-xs sm:text-sm flex-shrink-0"></i>
+            <span class="truncate font-bold">Imágenes</span>
+            <span class="panel-badge" id="vrImagenesCount">0</span>
+            <i class="fas fa-chevron-down panel-chevron open ml-auto" data-panel-chevron="imagenes"></i>
+          </div>
+          <div class="vr-panel-body flex-1" data-panel-body="imagenes">
+            <div class="vr-panel-body-inner space-y-2 p-2 sm:p-3">
+              <div id="vrImagenesEmptyState" class="text-xs text-slate-400 dark:text-slate-500 text-center py-1">Sin imágenes</div>
+              <div id="imagenesPreview" class="hidden vr-img-grid"></div>
+
+              <!-- Mobile: camera + gallery buttons -->
+              <div class="vr-img-actions">
+                <button type="button" class="vr-img-btn" id="vrCameraBtn">
+                  <i class="fas fa-camera"></i> Cámara
+                </button>
+                <button type="button" class="vr-img-btn" id="vrGalleryBtn">
+                  <i class="fas fa-images"></i> Galería
+                </button>
+              </div>
+
+              <!-- Desktop: dropzone -->
+              <div class="vr-dropzone" id="vrDropzone">
+                <p><i class="fas fa-cloud-upload-alt text-teal-400 text-xl mb-2 block"></i>
+                Arrastrá imágenes acá o <strong>hacé click</strong> para seleccionar</p>
+                <input type="file" name="imagenes" id="imagenesInput" multiple accept="image/*" capture="environment" class="vr-dropzone-input">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- NOTAS -->
+        <div class="vr-panel flex flex-col h-full" id="vrPanelNotas">
+          <div class="vr-panel-header px-2.5 py-2 sm:px-4 sm:py-3 text-xs sm:text-sm flex items-center gap-1.5" data-panel-toggle="notas">
+            <i class="fas fa-sticky-note text-amber-500 text-xs sm:text-sm flex-shrink-0"></i>
+            <span class="truncate font-bold">Notas</span>
+            <i class="fas fa-chevron-down panel-chevron open ml-auto" data-panel-chevron="notas"></i>
+          </div>
+          <div class="vr-panel-body flex-1" data-panel-body="notas">
+            <div class="vr-panel-body-inner p-2 sm:p-3 h-full">
+              <textarea name="notas" rows="3" placeholder="Notas internas…" class="vr-input resize-y min-h-[5rem] sm:min-h-[5.5rem] w-full text-xs sm:text-sm p-2">{{ prefill_fields.notas|default('') }}</textarea>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── RIGHT COLUMN: CLIENT (prominently ordered after items on mobile) ── -->
+    <div class="vr-right-col space-y-3">
+
+      <!-- CLIENTE -->
+      <div class="vr-panel" id="vrPanelCliente">
+        <div class="vr-panel-header" data-panel-toggle="cliente">
+          <i class="fas fa-user text-indigo-500"></i> Cliente
+          <span class="panel-badge" id="clienteBadge">Opcional</span>
+          <i class="fas fa-chevron-down panel-chevron open" data-panel-chevron="cliente"></i>
+        </div>
+        <div class="vr-panel-body" data-panel-body="cliente">
+          <div class="vr-panel-body-inner space-y-3">
+            <input type="hidden" name="canal" id="id_canal" value="{{ canal_seleccionado_pk }}">
+
+            <!-- Uruguay badge -->
+            <div id="bloque-uruguay-venta" class="{% if canal_modo_inicial != 'uruguay' %}hidden{% endif %}">
+              <span class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 px-3 py-1.5 text-sm font-bold text-indigo-700 dark:text-indigo-300">
+                <i class="fas fa-globe-americas"></i> Uruguay
+              </span>
+            </div>
+
+            <!-- Mayorista select -->
+            <div id="bloque-select-mayorista-venta" class="{% if canal_modo_inicial != 'mayorista' %}hidden{% endif %}">
+              <select id="id_cliente" name="cliente_id" class="vr-client-select">
+                <option value="">— Elegir mayorista —</option>
+                {% for cliente in clientes %}
+                <option value="{{ cliente.pk }}" data-telefono="{{ cliente.telefono }}" data-email="{{ cliente.email }}" data-direccion="{{ cliente.direccion }}">{{ cliente.nombre }}</option>
+                {% endfor %}
+              </select>
+            </div>
+
+            <!-- Contact fields -->
+            <div id="bloque-contacto-venta" class="space-y-3">
+              <div class="grid grid-cols-[1fr,120px] gap-2">
+                <input type="text" name="nombre_comprador" id="id_nombre_comprador" value="{{ prefill_fields.nombre_comprador | default(prefill_fields.nombre_cliente_rapido | default('')) }}" placeholder="Nombre del comprador…" class="vr-client-field" autocomplete="name">
+                <input type="text" name="dni_cuit_cuil" id="id_dni_cuit_cuil" value="{{ prefill_fields.dni_cuit_cuil|default('') }}" placeholder="DNI / CUIT…" class="vr-client-field" autocomplete="off">
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <input type="tel" id="id_telefono_cliente" name="telefono_cliente" value="{{ prefill_fields.telefono_cliente|default('') }}" placeholder="Teléfono…" autocomplete="tel" class="vr-client-field">
+                <input type="email" id="id_email_cliente" name="email_cliente" value="{{ prefill_fields.email_cliente|default('') }}" placeholder="Email…" autocomplete="email" class="vr-client-field">
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <input type="text" id="id_localidad_cliente" name="localidad_cliente" value="{{ prefill_fields.localidad_cliente|default('') }}" placeholder="Localidad…" autocomplete="address-level2" class="vr-client-field">
+                <input type="text" id="id_direccion_cliente" name="direccion_cliente" value="{{ prefill_fields.direccion_cliente|default('') }}" placeholder="Dirección…" autocomplete="street-address" class="vr-client-field">
+              </div>
+            </div>
+
+            <!-- Envío -->
+            <div class="vr-envio-row">
+              <label class="vr-envio-label">
+                <input type="checkbox" id="requiereEnvio" name="requiere_envio" class="h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-indigo-600" {% if prefill_fields.requiere_envio %}checked{% endif %}>
+                <i class="fas fa-truck text-slate-500 dark:text-slate-400"></i> Requiere envío
+              </label>
+              <input type="text" inputmode="decimal" id="costoEnvioInput" name="costo_envio" value="" data-pf placeholder="Costo $" class="vr-input flex-1 text-right">
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /right column -->
+
+  </div><!-- /vr-grid -->
+
+  <!-- ═══════ BOTTOM BAR ═══════ -->
+  <div class="vr-bottom-bar" id="vrBottomBar">
+    <div class="vr-total-section flex flex-row items-center gap-6">
+      <div class="vr-total-main">
+        <div class="vr-total-label flex flex-row items-center gap-1.5">
+          Total estimado
+          <span class="vr-item-count bg-black/25 text-white border border-white/20 px-2 py-0.5 rounded-full text-[10px] font-semibold tracking-wide inline-flex items-center" id="vrItemCount">0 items</span>
+        </div>
+        <div class="vr-total-amount" id="totalEstimado">{% if modelo %}AR$ {{ modelo.precio_lista }}{% else %}AR$ 0{% endif %}</div>
+      </div>
+
+      <!-- Seña / Restante (only visible when seña > 0) -->
+      <div class="vr-sena-section flex flex-row gap-4 border-l border-white/20 pl-4" id="vrSenaSection">
+        <div>
+          <div class="vr-total-label text-left">Pagado</div>
+          <div class="font-bold text-base flex flex-row items-center gap-1 text-emerald-200">
+            <span id="senaCurrencySign" class="vr-sena-sign ars hover:bg-white/10 active:scale-95 rounded px-1 -ml-1 transition-all" style="font-size:inherit;">AR$</span>
+            <input type="text" inputmode="decimal" name="monto_sena" id="montoSena" value="" data-pf placeholder="0" class="bg-transparent border-none text-inherit font-inherit outline-none w-20 p-0 m-0 shadow-none focus:ring-0 text-left" form="ventaRapidaForm">
+            <select name="moneda_sena" id="monedaSena" class="hidden" form="ventaRapidaForm">
+              <option value="ARS" selected>ARS</option>
+              <option value="USD">USD</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <div class="vr-total-label text-left">Restante</div>
+          <div class="font-bold text-base text-amber-200" id="vrRestanteAmount">$0</div>
+        </div>
+      </div>
+    </div>
+
+    <button type="submit" class="vr-confirm-btn" id="btnConfirmarVentaRapida" form="ventaRapidaForm">
+      <i class="fas fa-check-circle"></i> Confirmar Venta
+    </button>
+  </div>
+
+</form>
+
+<!-- ═══════ BOTTOM SHEET (mobile model search) ═══════ -->
+<div class="vr-bottom-sheet-overlay" id="vrSheetOverlay"></div>
+<div class="vr-bottom-sheet" id="vrBottomSheet">
+  <div class="vr-bottom-sheet-handle"></div>
+  <div class="vr-bottom-sheet-header flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <i class="fas fa-search text-indigo-500"></i>
+      <span class="font-bold text-slate-800 dark:text-slate-100 text-sm">Buscar campera</span>
+    </div>
+    <button type="button" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 active:scale-90 transition-all touch-target-sm" onclick="closeBottomSheet()" aria-label="Cerrar">
+      <i class="fas fa-times"></i>
+    </button>
+  </div>
+  <div class="vr-bottom-sheet-search">
+    <div class="relative flex items-center">
+      <input type="text" id="vrSheetSearchInput" placeholder="Buscar campera por nombre, color o talle…" autocomplete="off" class="w-full pr-8">
+      <button type="button" id="vrSheetSearchClear" class="absolute right-2.5 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-200 hidden p-1 touch-target-sm" aria-label="Limpiar búsqueda">
+        <i class="fas fa-times-circle text-sm"></i>
+      </button>
+    </div>
+  </div>
+  <div class="vr-bottom-sheet-body" id="vrSheetBody">
+    <div id="vrSheetList"></div>
+    <div class="text-sm text-slate-400 dark:text-slate-500 text-center py-8 hidden" id="vrSheetEmpty">
+      <i class="fas fa-search text-slate-300 dark:text-slate-600 text-2xl mb-2 block"></i>
+      No se encontraron camperas disponibles
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // ── DATA FROM DJANGO ──────────────────────────
+  const modelosStock = {{ modelos_con_stock_json|safe }};
+  const todosModelos = {{ todos_modelos_json|safe }};
+  const prodTodos = todosModelos.map(m => ({ ...m, stock_disponible: 9999 }));
+  const esquemasPrecios = {{ esquemas_precios_json|safe }};
+  const metodosPago = {{ metodos_pago_json|safe }};
+  const defaultsMap = {{ defaults_map_json|safe }};
+  const talleresConfeccion = {{ talleres_confeccion_json|safe }};
+  const CLIENTE_URUGUAY_PK = '{{ cliente_uruguay_pk|default("") }}';
+  let PREV_MODO_CLIENTE_VENTA = '{{ canal_modo_inicial }}';
+  const canalesPills = {{ canales_pills_json|safe }};
+  const canalDataMap = {};
+  canalesPills.forEach(function(c) { canalDataMap[String(c.pk)] = c; });
+
+  // ── COUNTERS ──────────────────────────────────
+  let itemIndex = {% if modelo %}1{% else %}0{% endif %};
+  let customIndex = 0;
+  let producirIndex = 0;
+  let arregloIndex = 0;
+  let prefillRefIdx = 0;
+  var _refreshMode = false;
+  const prefillReferenceItems = {{ prefill_reference_items_json|default("[]")|safe }};
+  const GENERO_COLORS = { M: '#4f46e5', F: '#ec4899', U: '#64748b', A: '#059669' };
+
+  // ── IS MOBILE ─────────────────────────────────
+  function isMobile() { return window.innerWidth < 768; }
+
+  // ── STOCK HELPERS ─────────────────────────────
+  function getCommittedQtyByModeloPk() {
+    const committed = new Map();
+    document.querySelectorAll('#itemsContainer > .item-row:not(.producir-row)').forEach(function(row) {
+      const pkInput = row.querySelector('.item-modelo-pk-input');
+      if (!pkInput || !String(pkInput.value || '').trim()) return;
+      const pk = String(pkInput.value).trim();
+      const qty = parseInt(row.querySelector('.item-cantidad')?.value || '1', 10);
+      if (!Number.isFinite(qty) || qty < 1) return;
+      committed.set(pk, (committed.get(pk) || 0) + qty);
+    });
+    return committed;
+  }
+
+  function getAvailableStockForPk(data, modeloPkStr) {
+    const m = data.find(x => String(x.pk) === String(modeloPkStr));
+    if (!m) return 0;
+    const committed = getCommittedQtyByModeloPk();
+    const used = committed.get(String(modeloPkStr)) || 0;
+    return Math.max(0, m.stock_disponible - used);
+  }
+
+  // ── CASCADING MODEL HELPERS ──────────────────
+  function getUniqueModelos(data) {
+    const seen = new Set(), result = [];
+    (data || []).forEach(m => {
+      const nom = (m.nombre || '').trim();
+      if (!nom) return;
+      const gen = m.genero || 'U';
+      const key = nom.toLowerCase() + '|' + gen;
+      if (!seen.has(key)) {
+        seen.add(key);
+        result.push({ nombre: nom, genero: gen });
+      }
+    });
+    return result.sort((a, b) => a.nombre.localeCompare(b.nombre));
+  }
+
+  function getColorsForModelo(data, nombre, genero) {
+    const gen = genero || 'U';
+    const normNombre = (nombre || '').trim().toLowerCase();
+    const colors = [...new Set((data || []).filter(m => (m.nombre || '').trim().toLowerCase() === normNombre && (m.genero || 'U') === gen).map(m => m.color).filter(Boolean))];
+    return colors.sort();
+  }
+
+  function getTallesForModeloColor(data, nombre, genero, color) {
+    const gen = genero || 'U';
+    const normNombre = (nombre || '').trim().toLowerCase();
+    const TALLES = ['XS','S','M','L','XL','XXL','XXXL','UNI'];
+    return (data || [])
+      .filter(m => (m.nombre || '').trim().toLowerCase() === normNombre && (m.genero || 'U') === gen && m.color === color)
+      .map(m => ({ pk: m.pk, talle: m.talle, precio_lista: m.precio_lista, stock_disponible: m.stock_disponible }))
+      .sort((a, b) => TALLES.indexOf(a.talle) - TALLES.indexOf(b.talle));
+  }
+
+  function getFullStockForPk(data, pk) {
+    return data.find(m => String(m.pk) === String(pk));
+  }
+
+  function getDefaultMetodo() {
+    const canalEl = document.getElementById('id_canal');
+    const canalId = canalEl ? String(canalEl.value) : '';
+    return defaultsMap[canalId] || '';
+  }
+
+  function getPrecio(precioLista, metodoId) {
+    const canalEl = document.getElementById('id_canal');
+    const canalId = canalEl ? String(canalEl.value) : '';
+    const metodoKey = String(metodoId || '');
+    const canalEsquemas = esquemasPrecios[canalId] || {};
+    const porcentaje = canalEsquemas[metodoKey] || 0;
+    return Math.round(parseFloat(precioLista) * (1 + porcentaje / 100));
+  }
+
+  // ── STEADY TOTAL POP ANIMATION ────────────────
+  let _totalPopTimer = null;
+  function popTotal() {
+    const el = document.getElementById('totalEstimado');
+    if (!el) return;
+    el.classList.add('pop');
+    clearTimeout(_totalPopTimer);
+    _totalPopTimer = setTimeout(function() { el.classList.remove('pop'); }, 300);
+  }
+
+  // ── RECALC TOTAL ──────────────────────────────
+  function recalcTotal() {
+    let totalArs = 0, totalUsd = 0;
+    let itemCount = 0;
+    const itemLabels = [];
+    document.querySelectorAll('.item-row').forEach(row => {
+      const precio = PrecioFormatter.parse(row.querySelector('.item-precio')?.value || '0');
+      const cantidad = parseInt(row.querySelector('.item-cantidad')?.value || 1);
+      const moneda = row.querySelector('.item-moneda')?.value || 'ARS';
+      if (!isNaN(precio) && !isNaN(cantidad)) {
+        if (moneda === 'USD') totalUsd += precio * cantidad;
+        else totalArs += precio * cantidad;
+        if (row.querySelector('.item-precio')?.value) {
+          itemCount += cantidad;
+          const label = row.dataset.itemLabel;
+          if (label) {
+            for (let i = 0; i < cantidad; i++) itemLabels.push(label);
+          }
+        }
+      }
+    });
+
+    const reqEnvChk = document.getElementById('requiereEnvio');
+    let costoEnvio = 0;
+    if (reqEnvChk && reqEnvChk.checked) {
+      costoEnvio = PrecioFormatter.parse(document.querySelector('input[name="costo_envio"]')?.value || '0');
+    }
+    if (!isNaN(costoEnvio)) totalArs += costoEnvio; // shipping always ARS
+
+    // ── Seña / Restante ──
+    const senaInput = document.getElementById('montoSena');
+    const senaSection = document.getElementById('vrSenaSection');
+    const senaAmount = document.getElementById('vrSenaAmount');
+    const restanteAmount = document.getElementById('vrRestanteAmount');
+    const senaMonedaSelect = document.getElementById('monedaSena');
+    const senaCurrency = senaMonedaSelect ? senaMonedaSelect.value : 'ARS';
+    let sena = 0;
+    let senaEsVacia = false;
+    if (senaInput) {
+      const valStr = senaInput.value.trim();
+      if (valStr === "") {
+        senaEsVacia = true;
+      } else {
+        sena = PrecioFormatter.parse(valStr);
+      }
+    }
+    if (isNaN(sena)) sena = 0;
+
+    // Update seña section visibility
+    if (senaSection) {
+      // senaSection is now toggled by tieneProduccion logic, not by sena amount.
+    }
+
+    const senaFmt = function(v) { return Math.round(v).toLocaleString('es-AR'); };
+
+    if (senaCurrency === 'USD') {
+      // Seña en USD — restante y bottom bar en USD
+      const restante = senaEsVacia ? 0 : Math.max(0, totalUsd - sena);
+      if (restanteAmount) {
+        restanteAmount.textContent = 'U$S ' + senaFmt(restante);
+      }
+    } else {
+      // Seña en ARS (default)
+      const restante = senaEsVacia ? 0 : Math.max(0, totalArs - sena);
+      if (restanteAmount) {
+        restanteAmount.textContent = 'AR$ ' + senaFmt(restante);
+      }
+    }
+
+    // Update seña input label
+    const senaLabel = document.getElementById('senaCurrencySign');
+    if (senaLabel) {
+      senaLabel.textContent = senaCurrency === 'USD' ? 'U$S' : 'AR$';
+      senaLabel.classList.toggle('ars', senaCurrency === 'ARS');
+      senaLabel.classList.toggle('usd', senaCurrency === 'USD');
+    }
+
+    // ── Total display (disaggregated when mixed) ──
+    const totalEl = document.getElementById('totalEstimado');
+    const countEl = document.getElementById('vrItemCount');
+    const fmt = function(v) { return Math.round(v).toLocaleString('es-AR'); };
+
+    if (totalUsd > 0 && totalArs > 0) {
+      // Mixed currencies — show both totals
+      totalEl.innerHTML = '<span class="total-ars" style="color:#38bdf8">AR$ ' + fmt(totalArs) + '</span>'
+        + ' <span style="color:#94a3b8;font-size:0.75rem">|</span> '
+        + '<span class="total-usd" style="color:#34d399">U$S ' + fmt(totalUsd) + '</span>';
+    } else if (totalUsd > 0) {
+      totalEl.textContent = 'U$S ' + fmt(totalUsd);
+    } else {
+      totalEl.textContent = 'AR$ ' + fmt(totalArs);
+    }
+
+    if (countEl) {
+      if (!isMobile() && itemLabels.length > 0) {
+        if (itemLabels.length === 1) {
+          countEl.textContent = itemLabels[0];
+        } else {
+          countEl.textContent = itemCount + ' items: ' + itemLabels.join(', ');
+        }
+      } else {
+        countEl.textContent = itemCount + ' item' + (itemCount !== 1 ? 's' : '');
+      }
+    }
+
+    popTotal();
+  }
+  window.recalcTotal = recalcTotal;
+
+  // ── METHODS OF PAYMENT FILTER ────────────────
+  function filterMetodosByCanal() {
+    document.querySelectorAll('.item-row').forEach(function(row) {
+      renderMetodoChips(row);
+    });
+  }
+
+  function updatePricesByCanal() {
+    document.querySelectorAll('.item-row').forEach(row => {
+      const pkInput = row.querySelector('.item-modelo-pk-input');
+      const producirPkInput = row.querySelector('.producir-modelo-pk-input');
+      const producirRefInput = row.querySelector('.producir-ref-modelo-pk-input');
+      let precioBase = null;
+
+      if (pkInput && pkInput.value) {
+        const mData = getFullStockForPk(modelosStock, pkInput.value);
+        if (mData) precioBase = mData.precio_lista;
+      }
+      if (precioBase === null && (producirPkInput || producirRefInput)) {
+        const lookupPk = (producirPkInput && producirPkInput.value) ? producirPkInput.value : (producirRefInput ? producirRefInput.value : '');
+        if (lookupPk) {
+          const mData = getFullStockForPk(todosModelos, lookupPk);
+          if (mData) precioBase = mData.precio_lista;
+        }
+      }
+      if (precioBase === null) return;
+      const precioInput = row.querySelector('.item-precio');
+      const metodoSelect = row.querySelector('.item-metodo');
+      if (!precioInput) return;
+      const metodoId = metodoSelect ? metodoSelect.value : '';
+      PrecioFormatter.set(precioInput, getPrecio(precioBase, metodoId));
+    });
+    recalcTotal();
+  }
+
+  // ── CANAL PILLS ───────────────────────────────
+  function updateCanalScrollIndicators() {
+    // No-op since pills wrap
+  }
+
+  function renderCanalPills() {
+    const container = document.getElementById('canalPillsContainer');
+    if (!container) return;
+    const currentPk = document.getElementById('id_canal').value;
+    // Remove pills but keep the bolt icon
+    container.querySelectorAll('.canal-pill').forEach(function(el) { el.remove(); });
+    canalesPills.forEach(function(c) {
+      var pill = document.createElement('button');
+      pill.type = 'button';
+      pill.className = 'canal-pill';
+      pill.dataset.canalPk = c.pk;
+      pill.dataset.canalModo = c.modo;
+      pill.style.color = c.color;
+      pill.style.backgroundColor = c.color + '1A';
+      if (String(c.pk) === String(currentPk)) pill.classList.add('active');
+      pill.innerHTML = '<span class="pill-dot" style="background-color:' + c.color + '"></span>'
+        + '<span>' + c.nombre + '</span>'
+        + '<span class="pill-pct">+' + c.porcentaje_default + '%</span>';
+      pill.addEventListener('click', function() { selectCanalPill(c.pk); });
+      container.appendChild(pill);
+    });
+    updateCanalScrollIndicators();
+  }
+
+  function selectCanalPill(pk) {
+    var hiddenInput = document.getElementById('id_canal');
+    if (!hiddenInput) return;
+    hiddenInput.value = pk;
+    document.querySelectorAll('.canal-pill').forEach(function(pill) {
+      pill.classList.toggle('active', String(pill.dataset.canalPk) === String(pk));
+    });
+    aplicarModoClienteVenta(true);
+    filterMetodosByCanal();
+    updatePricesByCanal();
+  }
+
+  // ── CLIENT MODE ───────────────────────────────
+  function aplicarContactoDesdeClienteVenta(pk) {
+    const clienteSel = document.getElementById('id_cliente');
+    const telefonoCliente = document.getElementById('id_telefono_cliente');
+    const direccionCliente = document.getElementById('id_direccion_cliente');
+    if (!clienteSel || !telefonoCliente || !direccionCliente) return;
+    const pkStr = String(pk || '');
+    if (!pkStr) { telefonoCliente.value = ''; direccionCliente.value = ''; return; }
+    clienteSel.value = pkStr;
+    const opt = clienteSel.selectedOptions[0];
+    if (opt && clienteSel.value === pkStr) {
+      telefonoCliente.value = opt.dataset.telefono || '';
+      direccionCliente.value = opt.dataset.direccion || '';
+    }
+  }
+
+  function aplicarModoClienteVenta(fromUserChange) {
+    const cInput = document.getElementById('id_canal');
+    const bloqueUy = document.getElementById('bloque-uruguay-venta');
+    const bloqueSel = document.getElementById('bloque-select-mayorista-venta');
+    const clienteSel = document.getElementById('id_cliente');
+    if (!cInput || !bloqueUy || !bloqueSel || !clienteSel) return;
+    const canalData = canalDataMap[String(cInput.value)] || {};
+    const modo = canalData.modo || 'otro';
+    const prev = PREV_MODO_CLIENTE_VENTA;
+    bloqueUy.classList.toggle('hidden', modo !== 'uruguay');
+    bloqueSel.classList.toggle('hidden', modo !== 'mayorista');
+    if (modo === 'uruguay' && CLIENTE_URUGUAY_PK) {
+      clienteSel.value = String(CLIENTE_URUGUAY_PK);
+      if (fromUserChange) aplicarContactoDesdeClienteVenta(String(CLIENTE_URUGUAY_PK));
+    } else if (modo === 'mayorista') {
+      if (fromUserChange && prev === 'uruguay') {
+        clienteSel.selectedIndex = 0;
+        aplicarContactoDesdeClienteVenta('');
+      }
+    } else if (modo === 'otro') {
+      clienteSel.selectedIndex = 0;
+      if (fromUserChange) aplicarContactoDesdeClienteVenta('');
+    }
+    PREV_MODO_CLIENTE_VENTA = modo;
+    updateClienteBadge();
+  }
+
+  function updateClienteBadge() {
+    const badge = document.getElementById('clienteBadge');
+    if (!badge) return;
+    const nombre = document.getElementById('id_nombre_comprador');
+    const clienteSel = document.getElementById('id_cliente');
+    if ((nombre && nombre.value.trim()) || (clienteSel && clienteSel.value)) {
+      badge.textContent = '✓ Completo';
+      badge.className = 'panel-badge complete';
+    } else {
+      badge.textContent = 'Opcional';
+      badge.className = 'panel-badge';
+    }
+  }
+
+  // ── SEÑA TOGGLE ───────────────────────────────
+  function toggleSenaVisibility() {
+    const tieneProduccion = document.querySelectorAll('.producir-row, .arreglo-row, .custom-row').length > 0;
+    const senaSection = document.getElementById('vrSenaSection');
+    if (senaSection) {
+      senaSection.classList.toggle('visible', tieneProduccion);
+    }
+    // Si se oculta la seña, limpiar el valor y actualizar el bar
+    if (!tieneProduccion) {
+      const senaInput = document.getElementById('montoSena');
+      if (senaInput) senaInput.value = '';
+    }
+    recalcTotal();
+  }
+
+  // ── VALIDATION ────────────────────────────────
+  function hideVentaRapidaBanner() {
+    const b = document.getElementById('ventaRapidaBanner');
+    if (b) b.classList.add('hidden');
+    const ul = document.getElementById('ventaRapidaBannerList');
+    if (ul) ul.innerHTML = '';
+  }
+
+  function clearStockRowHighlight() {
+    document.querySelectorAll('.item-row.stock-row-highlight').forEach(el => el.classList.remove('stock-row-highlight'));
+  }
+
+  function validateAggregatedStock() {
+    const rowsAll = [...document.querySelectorAll('#itemsContainer > .item-row:not(.producir-row)')];
+    const agg = new Map();
+    rowsAll.forEach(row => {
+      const pkIn = row.querySelector('.item-modelo-pk-input');
+      if (!pkIn || !String(pkIn.value || '').trim()) return;
+      const pk = String(pkIn.value).trim();
+      const qty = parseInt(row.querySelector('.item-cantidad')?.value || '1', 10);
+      if (!Number.isFinite(qty) || qty < 1) return;
+      if (!agg.has(pk)) agg.set(pk, { total: 0, rows: [] });
+      const entry = agg.get(pk);
+      entry.total += qty;
+      entry.rows.push(row);
+    });
+    const bullets = [];
+    agg.forEach((data, pk) => {
+      const m = modelosStock.find(x => String(x.pk) === pk);
+      const avail = m ? Number(m.stock_disponible) : 0;
+      if (data.total > avail) {
+        const label = m ? `${m.nombre} · ${m.talle} · ${m.color}` : `Producto #${pk}`;
+        const nums = [...new Set(data.rows.map(r => rowsAll.indexOf(r) + 1))].sort((a, b) => a - b).join(', ');
+        bullets.push({ text: `Ítem(s) ${nums}: ${label} — pedís ${data.total}, hay ${avail} en stock.`, rows: data.rows });
+      }
+    });
+    return bullets;
+  }
+
+  function showVentaRapidaBanner(bullets) {
+    const wrap = document.getElementById('ventaRapidaBanner');
+    const ul = document.getElementById('ventaRapidaBannerList');
+    if (!wrap || !ul) return;
+    ul.innerHTML = '';
+    bullets.forEach(b => {
+      const li = document.createElement('li');
+      li.textContent = typeof b === 'string' ? b : b.text;
+      ul.appendChild(li);
+      if (b.rows && b.rows.length) b.rows.forEach(r => r.classList.add('stock-row-highlight'));
+    });
+    wrap.classList.remove('hidden');
+  }
+
+  function showMobileToast(msg) {
+    if (!isMobile()) return;
+    const el = document.getElementById('vrToastError');
+    const textEl = document.getElementById('vrToastErrorText');
+    if (!el || !textEl) return;
+    textEl.textContent = msg;
+    el.classList.add('show');
+    setTimeout(function() { el.classList.remove('show'); }, 4000);
+  }
+
+  // ── QUANTITY STEPPER ──────────────────────────
+  function setupStepper(row) {
+    const stepper = row.querySelector('.vr-stepper');
+    if (!stepper) return;
+    const decBtn = stepper.querySelector('.stepper-dec');
+    const incBtn = stepper.querySelector('.stepper-inc');
+    const valueEl = stepper.querySelector('.stepper-value');
+    const hiddenInput = row.querySelector('.item-cantidad');
+    if (!decBtn || !incBtn || !valueEl || !hiddenInput) return;
+
+    function getVal() { return parseInt(hiddenInput.value || '1', 10); }
+
+    function getMaxStock() {
+      // For stock items, limit to available stock
+      if (row.classList.contains('type-stock') && !row.classList.contains('producir-row')) {
+        const pkInput = row.querySelector('.item-modelo-pk-input');
+        if (pkInput && pkInput.value) {
+          const pkStr = String(pkInput.value).trim();
+          if (pkStr) {
+            const committed = getCommittedQtyByModeloPk();
+            const m = modelosStock.find(function(x) { return String(x.pk) === pkStr; });
+            if (m) {
+              const used = committed.get(pkStr) || 0;
+              // Don't count this row's own qty in "used" since we're about to change it
+              const ownQty = getVal();
+              const totalUsed = used - ownQty; // subtract own row to get others' usage
+              return m.stock_disponible - totalUsed;
+            }
+          }
+        }
+      }
+      return Infinity;
+    }
+
+    function setVal(v) {
+      const maxStock = getMaxStock();
+      const val = Math.min(Math.max(1, v), maxStock);
+      hiddenInput.value = val;
+      valueEl.textContent = val;
+      // Visual feedback on the inc button when at max
+      incBtn.disabled = val >= maxStock;
+      recalcTotal();
+    }
+
+    decBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      setVal(getVal() - 1);
+    });
+    incBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      setVal(getVal() + 1);
+    });
+  }
+
+  // ── SEÑA CURRENCY TOGGLE — click AR$/U$S to toggle ARS/USD ──
+  function setupSenaCurrencyToggle() {
+    const sign = document.getElementById('senaCurrencySign');
+    const moneda = document.getElementById('monedaSena');
+    if (!sign || !moneda) return;
+
+    function syncSign() {
+      if (moneda.value === 'USD') {
+        sign.textContent = 'U$S';
+        sign.classList.add('usd');
+        sign.classList.remove('ars');
+      } else {
+        sign.textContent = 'AR$';
+        sign.classList.add('ars');
+        sign.classList.remove('usd');
+      }
+    }
+
+    sign.addEventListener('click', function(e) {
+      e.preventDefault();
+      moneda.value = moneda.value === 'USD' ? 'ARS' : 'USD';
+      syncSign();
+      moneda.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    moneda.addEventListener('change', function() {
+      syncSign();
+      recalcTotal();
+    });
+
+    syncSign();
+  }
+
+  // ── CURRENCY TOGGLE — click $/U$S to toggle ARS/USD ──
+  function setupCurrencyToggle(row) {
+    const sign = row.querySelector('.vr-price-sign');
+    const moneda = row.querySelector('.item-moneda');
+    if (!sign || !moneda) return;
+
+    function syncSign() {
+      if (moneda.value === 'USD') {
+        sign.textContent = 'U$S';
+        sign.classList.add('usd');
+        sign.classList.remove('ars');
+      } else {
+        sign.textContent = 'AR$';
+        sign.classList.add('ars');
+        sign.classList.remove('usd');
+      }
+    }
+
+    sign.addEventListener('click', function(e) {
+      e.preventDefault();
+      moneda.value = moneda.value === 'USD' ? 'ARS' : 'USD';
+      syncSign();
+      moneda.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    moneda.addEventListener('change', function() {
+      syncSign();
+      recalcTotal();
+    });
+
+    syncSign();
+  }
+
+  // ── REMOVE ITEM WITH ANIMATION ────────────────
+  function removeItemWithAnimation(row) {
+    row.classList.add('removing');
+    setTimeout(function() {
+      row.remove();
+      recalcTotal();
+      toggleSenaVisibility();
+      updateEmptyState();
+    }, 450);
+  }
+
+  function updateEmptyState() {
+    const container = document.getElementById('itemsContainer');
+    const emptyState = document.getElementById('vrEmptyState');
+    if (!emptyState) return;
+    const hasItems = container.querySelectorAll('.item-row').length > 0;
+    emptyState.classList.toggle('hidden', hasItems);
+  }
+
+  // ── MODELO AUTOCOMPLETE — searchable model list (click-to-open, name-only) ──
+  function createModeloAutocomplete(input, dataArray, onModeloSelect) {
+    const wrapper = input.parentElement;
+    let dropdown = wrapper.querySelector('.vr-autocomplete-dropdown');
+    if (!dropdown) {
+      dropdown = document.createElement('div');
+      dropdown.className = 'vr-autocomplete-dropdown';
+      wrapper.appendChild(dropdown);
+    }
+    let highlightedIdx = -1;
+    let currentResults = [];
+
+    function getUniqueWithStock() {
+      const seen = new Set();
+      const committed = getCommittedQtyByModeloPk();
+      const isStockData = dataArray.some(x => x.stock_disponible !== undefined && x.stock_disponible !== 9999);
+      return dataArray.filter(m => {
+        const nom = (m.nombre || '').trim();
+        if (!nom) return false;
+        const gen = m.genero || 'U';
+        const key = nom.toLowerCase() + '|' + gen;
+        if (seen.has(key)) return false;
+        if (isStockData) {
+          const totalStock = dataArray
+            .filter(x => (x.nombre || '').trim().toLowerCase() === nom.toLowerCase() && (x.genero || 'U') === gen)
+            .reduce((sum, x) => sum + Math.max(0, (x.stock_disponible || 0) - (committed.get(String(x.pk)) || 0)), 0);
+          if (totalStock <= 0) return false;
+        }
+        seen.add(key);
+        return true;
+      });
+    }
+
+    function filterResults(query) {
+      const all = getUniqueWithStock();
+      if (!query || query.length < 1) return all.slice(0, 30);
+      const q = normalizeSearchStr(query);
+      return all.filter(o => normalizeSearchStr(o.nombre).includes(q)).slice(0, 30);
+    }
+
+    function renderDropdown(results) {
+      currentResults = results;
+      highlightedIdx = results.length > 0 ? 0 : -1;
+      if (!results.length) { dropdown.classList.remove('open'); dropdown.innerHTML = ''; return; }
+      dropdown.classList.add('open');
+      const committed = getCommittedQtyByModeloPk();
+      const isStockData = dataArray.some(x => x.stock_disponible !== undefined && x.stock_disponible !== 9999);
+      dropdown.innerHTML = results.map((r, i) => {
+        const rNom = (r.nombre || '').trim().toLowerCase();
+        const rGen = r.genero || 'U';
+        let stockBadge = '';
+        if (isStockData) {
+          const totalStock = dataArray
+            .filter(m => (m.nombre || '').trim().toLowerCase() === rNom && (m.genero || 'U') === rGen)
+            .reduce((sum, m) => sum + Math.max(0, (m.stock_disponible || 0) - (committed.get(String(m.pk)) || 0)), 0);
+          stockBadge = '<span class="ac-stock">' + totalStock + ' disp.</span>';
+        }
+        const genderColor = GENERO_COLORS[r.genero] || GENERO_COLORS.U;
+        const generoLabel = r.genero === 'M' ? 'Hombre' : r.genero === 'F' ? 'Mujer' : r.genero === 'A' ? 'Niñx' : 'Unisex';
+        const cls = i === 0 ? 'vr-autocomplete-option vr-modelo-ac-option highlighted' : 'vr-autocomplete-option vr-modelo-ac-option';
+        return '<div class="' + cls + '" data-index="' + i + '">'
+          + '<span class="ac-gender-dot" style="background:' + genderColor + '"></span>'
+          + '<span><span class="ac-name">' + r.nombre + '</span>'
+          + ' <span class="ac-detail">· ' + generoLabel + '</span></span>'
+          + stockBadge
+          + '</div>';
+      }).join('');
+
+      dropdown.querySelectorAll('.vr-modelo-ac-option').forEach(el => {
+        el.addEventListener('mousedown', function(e) {
+          e.preventDefault();
+          const idx = parseInt(this.dataset.index);
+          if (currentResults[idx]) onModeloSelect(currentResults[idx]);
+          dropdown.classList.remove('open');
+        });
+        el.addEventListener('mouseenter', function() {
+          highlightedIdx = parseInt(this.dataset.index);
+          dropdown.querySelectorAll('.highlighted').forEach(h => h.classList.remove('highlighted'));
+          this.classList.add('highlighted');
+        });
+      });
+    }
+
+    input.addEventListener('focus', function() {
+      if (isMobile()) return;
+      const results = filterResults(this.value);
+      renderDropdown(results);
+    });
+
+    input.addEventListener('input', function() {
+      if (isMobile()) return;
+      const results = filterResults(this.value);
+      renderDropdown(results);
+    });
+
+    input.addEventListener('keydown', function(e) {
+      const items = dropdown.querySelectorAll('.vr-autocomplete-option');
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        highlightedIdx = Math.min(highlightedIdx + 1, items.length - 1);
+        items.forEach((el, i) => el.classList.toggle('highlighted', i === highlightedIdx));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        highlightedIdx = Math.max(highlightedIdx - 1, -1);
+        items.forEach((el, i) => el.classList.toggle('highlighted', i === highlightedIdx));
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (highlightedIdx >= 0 && currentResults[highlightedIdx]) {
+          onModeloSelect(currentResults[highlightedIdx]);
+          dropdown.classList.remove('open');
+        }
+      } else if (e.key === 'Escape') {
+        dropdown.classList.remove('open');
+      }
+    });
+
+    document.addEventListener('click', function(e) {
+      if (!wrapper.contains(e.target)) {
+        dropdown.classList.remove('open');
+      }
+    });
+  }
+
+  // ── BOTTOM SHEET (mobile model search) ────────
+  let _sheetOnSelect = null;
+  let _sheetOptions = [];
+  let _sheetCurrentResults = [];
+  let _sheetCurrentSelected = '';
+
+  function normalizeSearchStr(str) {
+    return (str || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  function adjustSheetForVisualViewport() {
+    const sheet = document.getElementById('vrBottomSheet');
+    if (!sheet || !sheet.classList.contains('open')) return;
+    if (window.visualViewport) {
+      const vv = window.visualViewport;
+      sheet.style.top = Math.max(0, vv.offsetTop || 0) + 'px';
+      sheet.style.height = vv.height + 'px';
+    } else {
+      sheet.style.top = '0px';
+      sheet.style.height = '100dvh';
+    }
+  }
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', adjustSheetForVisualViewport);
+    window.visualViewport.addEventListener('scroll', adjustSheetForVisualViewport);
+  }
+  window.addEventListener('resize', adjustSheetForVisualViewport);
+  window.addEventListener('orientationchange', adjustSheetForVisualViewport);
+
+  // Bottom sheet for modelo selection (mobile) — shows unique model names
+  function openBottomSheetModelos(dataArray, onSelect, currentNombre) {
+    _sheetCurrentSelected = currentNombre || '';
+    _sheetOnSelect = function(m) { onSelect({ nombre: m.nombre, genero: m.genero }); };
+    const unique = getUniqueModelos(dataArray);
+    const committed = getCommittedQtyByModeloPk();
+    const isStockData = dataArray.some(x => x.stock_disponible !== undefined && x.stock_disponible !== 9999);
+
+    _sheetOptions = unique.map(m => {
+      let totalStock = 0;
+      const mNom = (m.nombre || '').trim().toLowerCase();
+      const mGen = m.genero || 'U';
+      if (isStockData) {
+        totalStock = dataArray
+          .filter(x => (x.nombre || '').trim().toLowerCase() === mNom && (x.genero || 'U') === mGen)
+          .reduce((sum, x) => sum + Math.max(0, (x.stock_disponible || 0) - (committed.get(String(x.pk)) || 0)), 0);
+      } else {
+        totalStock = 9999;
+      }
+      const modelItems = dataArray.filter(x => (x.nombre || '').trim().toLowerCase() === mNom && (x.genero || 'U') === mGen);
+      const colors = [...new Set(modelItems.map(x => x.color).filter(Boolean))];
+      const talles = [...new Set(modelItems.map(x => x.talle).filter(Boolean))];
+      const generoLabel = m.genero === 'M' ? 'hombre masculino' : m.genero === 'F' ? 'mujer femenino' : m.genero === 'A' ? 'ninx accesorio ninos ninas' : 'unisex';
+      return {
+        ...m,
+        stock_disponible: totalStock,
+        isStock: isStockData,
+        colors: colors,
+        talles: talles,
+        searchIndex: normalizeSearchStr(m.nombre + ' ' + generoLabel + ' ' + colors.join(' ') + ' ' + talles.join(' '))
+      };
+    }).filter(m => !m.isStock || m.stock_disponible > 0);
+
+    const overlay = document.getElementById('vrSheetOverlay');
+    const sheet = document.getElementById('vrBottomSheet');
+    const searchInput = document.getElementById('vrSheetSearchInput');
+    const clearBtn = document.getElementById('vrSheetSearchClear');
+    if (!overlay || !sheet || !searchInput) return;
+
+    // Ocultar barra flotante verde del total mientras se busca modelo
+    document.body.classList.add('vr-sheet-open');
+    const bottomBar = document.getElementById('vrBottomBar');
+    if (bottomBar) bottomBar.style.display = 'none';
+
+    searchInput.value = '';
+    if (clearBtn) clearBtn.classList.add('hidden');
+    renderSheetModelos(_sheetOptions);
+    overlay.classList.add('open');
+    sheet.classList.add('open');
+    sheet.style.transform = '';
+    adjustSheetForVisualViewport();
+    document.body.style.overflow = 'hidden';
+    setTimeout(function() {
+      try {
+        searchInput.focus({ preventScroll: true });
+      } catch (err) {
+        searchInput.focus();
+      }
+      adjustSheetForVisualViewport();
+    }, 120);
+  }
+
+  function closeBottomSheet() {
+    const overlay = document.getElementById('vrSheetOverlay');
+    const sheet = document.getElementById('vrBottomSheet');
+    const searchInput = document.getElementById('vrSheetSearchInput');
+    if (searchInput) searchInput.blur();
+    if (!overlay || !sheet) return;
+    overlay.classList.remove('open');
+    sheet.classList.remove('open');
+    sheet.style.transform = '';
+    sheet.style.top = '';
+    sheet.style.height = '';
+    document.body.classList.remove('vr-sheet-open');
+    document.body.style.overflow = '';
+    // Restaurar barra flotante verde del total
+    const bottomBar = document.getElementById('vrBottomBar');
+    if (bottomBar) bottomBar.style.display = '';
+    _sheetOnSelect = null;
+    _sheetCurrentSelected = '';
+  }
+
+  function renderSheetModelos(results) {
+    _sheetCurrentResults = results;
+    const listEl = document.getElementById('vrSheetList') || document.getElementById('vrSheetBody');
+    const emptyText = document.getElementById('vrSheetEmpty');
+    if (!listEl) return;
+
+    if (!results.length) {
+      if (emptyText) emptyText.classList.remove('hidden');
+      listEl.innerHTML = '';
+      return;
+    }
+
+    if (emptyText) emptyText.classList.add('hidden');
+    listEl.innerHTML = results.map((r, i) => {
+      const genderColor = GENERO_COLORS[r.genero] || GENERO_COLORS.U;
+      const generoLabel = r.genero === 'M' ? 'Hombre' : r.genero === 'F' ? 'Mujer' : r.genero === 'A' ? 'Niñx' : 'Unisex';
+      const colorPreview = r.colors && r.colors.length ? ' · ' + r.colors.slice(0, 3).join(', ') + (r.colors.length > 3 ? '...' : '') : '';
+      const stockBadge = r.isStock
+        ? '<span class="bs-stock">' + r.stock_disponible + ' disp.</span>'
+        : '<span class="bs-stock font-bold text-purple-600 bg-purple-50 dark:bg-purple-950/50 dark:text-purple-300">A fabricar</span>';
+
+      const isCurrent = _sheetCurrentSelected && (r.nombre || '').trim().toLowerCase() === _sheetCurrentSelected.trim().toLowerCase();
+      const currentIndicator = isCurrent ? '<i class="fas fa-check text-indigo-600 dark:text-indigo-400 text-xs ml-1.5"></i>' : '';
+      const currentStyle = isCurrent ? ' style="border-left: 3px solid #6366f1; background-color: rgba(99,102,241,0.06);"' : '';
+
+      return '<div class="vr-bottom-sheet-option" data-index="' + i + '"' + currentStyle + '>'
+        + '<span class="ac-gender-dot" style="background:' + genderColor + '; width:12px;height:12px;"></span>'
+        + '<div style="flex:1;min-width:0">'
+        + '<div class="bs-name flex items-center">' + r.nombre + currentIndicator + '</div>'
+        + '<div class="bs-detail">' + generoLabel + colorPreview + '</div></div>'
+        + stockBadge
+        + '</div>';
+    }).join('');
+
+    listEl.querySelectorAll('.vr-bottom-sheet-option').forEach(el => {
+      el.addEventListener('click', function() {
+        const idx = parseInt(this.dataset.index);
+        if (_sheetCurrentResults[idx] && _sheetOnSelect) {
+          _sheetOnSelect(_sheetCurrentResults[idx]);
+        }
+        closeBottomSheet();
+      });
+    });
+  }
+
+  function doSheetFilter() {
+    const searchInput = document.getElementById('vrSheetSearchInput');
+    const clearBtn = document.getElementById('vrSheetSearchClear');
+    if (!searchInput) return;
+    const rawQ = searchInput.value;
+    const q = normalizeSearchStr(rawQ);
+    if (clearBtn) clearBtn.classList.toggle('hidden', !rawQ);
+
+    if (!q) {
+      renderSheetModelos(_sheetOptions);
+      adjustSheetForVisualViewport();
+      return;
+    }
+
+    const words = q.split(/\s+/).filter(Boolean);
+    const filtered = _sheetOptions.filter(o => {
+      return words.every(w => o.searchIndex.includes(w));
+    }).slice(0, 60);
+
+    renderSheetModelos(filtered);
+    adjustSheetForVisualViewport();
+  }
+
+  // Sheet overlay/close
+  document.getElementById('vrSheetOverlay')?.addEventListener('click', closeBottomSheet);
+
+  // Sheet search input, keydown, and clear button
+  const vrSearchInputEl = document.getElementById('vrSheetSearchInput');
+  if (vrSearchInputEl) {
+    vrSearchInputEl.addEventListener('input', doSheetFilter);
+    vrSearchInputEl.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (_sheetCurrentResults && _sheetCurrentResults.length === 1 && _sheetOnSelect) {
+          _sheetOnSelect(_sheetCurrentResults[0]);
+          closeBottomSheet();
+        } else {
+          vrSearchInputEl.blur();
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeBottomSheet();
+      }
+    });
+  }
+
+  document.getElementById('vrSheetSearchClear')?.addEventListener('click', function() {
+    const searchInput = document.getElementById('vrSheetSearchInput');
+    if (searchInput) {
+      searchInput.value = '';
+      searchInput.focus();
+      doSheetFilter();
+    }
+  });
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      const sheet = document.getElementById('vrBottomSheet');
+      if (sheet && sheet.classList.contains('open')) {
+        closeBottomSheet();
+      }
+    }
+  });
+
+  // Swipe-down to dismiss gesture
+  (function initSheetGestures() {
+    const sheet = document.getElementById('vrBottomSheet');
+    if (!sheet) return;
+    let startY = 0;
+    let currentY = 0;
+    let isDragging = false;
+    const handle = sheet.querySelector('.vr-bottom-sheet-handle') || sheet.querySelector('.vr-bottom-sheet-header');
+
+    if (handle) {
+      handle.addEventListener('touchstart', function(e) {
+        if (!e.touches || e.touches.length === 0) return;
+        startY = e.touches[0].clientY;
+        isDragging = true;
+      }, { passive: true });
+
+      handle.addEventListener('touchmove', function(e) {
+        if (!isDragging || !e.touches || e.touches.length === 0) return;
+        currentY = e.touches[0].clientY;
+        const diff = currentY - startY;
+        if (diff > 0) {
+          sheet.style.transform = 'translateY(' + diff + 'px)';
+          sheet.style.transition = 'none';
+        }
+      }, { passive: true });
+
+      handle.addEventListener('touchend', function() {
+        if (!isDragging) return;
+        isDragging = false;
+        sheet.style.transition = '';
+        const diff = currentY - startY;
+        sheet.style.transform = '';
+        if (diff > 70) {
+          closeBottomSheet();
+        }
+        startY = 0;
+        currentY = 0;
+      }, { passive: true });
+    }
+  })();
+
+  // ── CASCADING — color chips + talle chips ──
+  // Update color chips (button-style)
+  function updateColorChips(container, dataArray, nombre, genero, onColorClick) {
+    container.innerHTML = '';
+    getColorsForModelo(dataArray, nombre, genero).forEach(c => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'vr-color-chip';
+      btn.dataset.color = c;
+      btn.textContent = c;
+      btn.addEventListener('click', function() {
+        container.querySelectorAll('.vr-color-chip').forEach(x => x.classList.remove('active'));
+        this.classList.add('active');
+        if (onColorClick) onColorClick(c);
+      });
+      container.appendChild(btn);
+    });
+    container.style.display = '';
+  }
+
+  // Update talle chips (button-style)
+  function updateTalleChips(container, dataArray, nombre, genero, color, onTalleClick) {
+    container.innerHTML = '';
+    getTallesForModeloColor(dataArray, nombre, genero, color).forEach(t => {
+      const used = getCommittedQtyByModeloPk().get(String(t.pk)) || 0;
+      const eff = t.stock_disponible - used;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'vr-talle-chip' + (eff <= 0 ? ' disabled' : '');
+      btn.dataset.pk = t.pk;
+      btn.dataset.precio = t.precio_lista;
+      btn.dataset.talle = t.talle;
+      btn.disabled = eff <= 0;
+      btn.innerHTML = t.talle + ' <span class="chip-stock">(' + eff + ')</span>';
+      btn.addEventListener('click', function() {
+        container.querySelectorAll('.vr-talle-chip').forEach(c => c.classList.remove('active'));
+        this.classList.add('active');
+        if (onTalleClick) onTalleClick(t.pk, t.precio_lista, t.talle);
+      });
+      container.appendChild(btn);
+    });
+    container.style.display = '';
+    // Auto-select first available talle
+    const firstAvail = container.querySelector('.vr-talle-chip:not(.disabled)');
+    if (firstAvail) {
+      firstAvail.classList.add('active');
+      if (onTalleClick) onTalleClick(firstAvail.dataset.pk, firstAvail.dataset.precio, firstAvail.dataset.talle);
+    }
+  }
+
+  // ── METODO CHIP HELPERS ──────────────────────
+  // Deterministic color for a payment method based on its name.
+  function getMetodoColor(nombre) {
+    const palette = [
+      '#059669', '#2563eb', '#d97706', '#dc2626',
+      '#7c3aed', '#0891b2', '#be185d', '#65a30d'
+    ];
+    var hash = 0;
+    for (var i = 0; i < nombre.length; i++) {
+      hash = ((hash << 5) - hash) + nombre.charCodeAt(i);
+      hash |= 0;
+    }
+    return palette[Math.abs(hash) % palette.length];
+  }
+
+  // Render (or refresh) metodo chips in a row and sync with the hidden <select>.
+  // The hidden select keeps the form value; chips are the visual UI on desktop.
+  function renderMetodoChips(row) {
+    const canalEl = document.getElementById('id_canal');
+    const canalId = canalEl ? String(canalEl.value) : '';
+    const canalEsquemas = esquemasPrecios[canalId] || {};
+    const metodosDisponibles = new Set(Object.keys(canalEsquemas));
+
+    const metodoSelect = row.querySelector('.item-metodo');
+    if (!metodoSelect) return;
+
+    // Sync select options (visible on mobile, also holds form value)
+    const oldVal = String(metodoSelect.value || '');
+    var newHtml = '';
+    metodosPago.forEach(function(m) {
+      var pkStr = String(m.pk);
+      if (metodosDisponibles.has(pkStr)) {
+        newHtml += '<option value="' + pkStr + '">' + m.nombre + '</option>';
+      }
+    });
+    metodoSelect.innerHTML = newHtml;
+    if (oldVal && metodosDisponibles.has(oldVal)) {
+      metodoSelect.value = oldVal;
+    }
+
+    // Find or create the chips container
+    let chipsContainer = row.querySelector('.vr-metodo-chips');
+    if (!chipsContainer) {
+      chipsContainer = document.createElement('div');
+      chipsContainer.className = 'vr-metodo-chips';
+      metodoSelect.parentNode.insertBefore(chipsContainer, metodoSelect);
+    }
+    chipsContainer.innerHTML = '';
+
+    const currentVal = String(metodoSelect.value || '');
+    const defaultPk = String(getDefaultMetodo() || '');
+
+    metodosPago.forEach(function(m) {
+      var pkStr = String(m.pk);
+      var available = metodosDisponibles.has(pkStr);
+      if (!available) return;  // Skip unavailable methods in chips
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'vr-metodo-chip';
+      btn.dataset.pk = pkStr;
+      var color = getMetodoColor(m.nombre);
+      btn.textContent = m.nombre;
+      btn.style.setProperty('--chip-color', color);
+      btn.style.borderColor = color;
+      btn.style.color = color;
+      if (pkStr === currentVal) {
+        btn.classList.add('active');
+        btn.style.borderColor = '#4f46e5';
+        btn.style.color = '#fff';
+        btn.style.background = '#4f46e5';
+      }
+      btn.addEventListener('click', function() {
+        // Deselect siblings, select this
+        chipsContainer.querySelectorAll('.vr-metodo-chip').forEach(function(c) {
+          c.classList.remove('active');
+          var cColor = c.style.getPropertyValue('--chip-color') || getMetodoColor(c.textContent);
+          c.style.borderColor = cColor;
+          c.style.color = cColor;
+          c.style.background = '';
+        });
+        this.classList.add('active');
+        this.style.borderColor = '#4f46e5';
+        this.style.color = '#fff';
+        this.style.background = '#4f46e5';
+        // Sync hidden select + trigger price recalculation
+        metodoSelect.value = pkStr;
+        metodoSelect.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      chipsContainer.appendChild(btn);
+    });
+
+    // If no selection and there's a default, apply default
+    if (!currentVal || !metodosDisponibles.has(currentVal)) {
+      var targetPk = defaultPk && metodosDisponibles.has(defaultPk) ? defaultPk : '';
+      if (!targetPk && metodosDisponibles.size > 0) {
+        targetPk = metodosDisponibles.values().next().value;
+      }
+      if (targetPk) {
+        metodoSelect.value = targetPk;
+        var targetChip = chipsContainer.querySelector('[data-pk="' + targetPk + '"]');
+        if (targetChip) {
+          chipsContainer.querySelectorAll('.vr-metodo-chip').forEach(function(c) { c.classList.remove('active'); c.style.background = ''; c.style.color = c.style.getPropertyValue('--chip-color') || getMetodoColor(c.textContent); c.style.borderColor = c.style.getPropertyValue('--chip-color') || getMetodoColor(c.textContent); });
+          targetChip.classList.add('active');
+          targetChip.style.borderColor = '#4f46e5';
+          targetChip.style.color = '#fff';
+          targetChip.style.background = '#4f46e5';
+        }
+      }
+    }
+  }
+
+  // ── ADD STOCK ITEM ────────────────────────────
+  function addStockItem(prefillModelo) {
+    const idx = itemIndex++;
+    const defMetodo = getDefaultMetodo();
+    const metodoOpts = metodosPago.map((m) =>
+      `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
+    ).join('');
+
+    const row = document.createElement('div');
+    row.className = 'item-row type-stock';
+    row.dataset.index = idx;
+    row.innerHTML = `
+      <div class="card-header">
+        <i class="fas fa-box"></i> Stock
+        <button type="button" class="btn-remove-item" title="Quitar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="card-body">
+        <input type="hidden" name="items[${idx}][modelo_pk]" class="item-modelo-pk-input" value="">
+        <!-- Modelo (autocomplete, searchable) -->
+        <div class="vr-autocomplete-wrapper" style="margin-bottom:0.5rem">
+          <input type="text" class="vr-ac-input vr-modelo-ac" placeholder="Seleccionar campera…" autocomplete="off">
+        </div>
+        <!-- Cascading: color chips + talle chips -->
+        <div class="vr-cascade-row" style="display:none">
+          <div style="margin-bottom:0.5rem">
+            <div class="vr-color-chips vr-color-select" style="display:none"></div>
+          </div>
+          <div class="vr-talle-chips vr-talle-select" style="display:none"></div>
+        </div>
+      </div>
+      <div class="card-footer">
+        <div class="vr-qty-row">
+          <div class="vr-stepper">
+            <button type="button" class="stepper-dec" aria-label="Disminuir">−</button>
+            <span class="stepper-value">1</span>
+            <button type="button" class="stepper-inc" aria-label="Aumentar">+</button>
+          </div>
+          <input type="hidden" name="items[${idx}][cantidad]" value="1" class="item-cantidad">
+        </div>
+        <div class="vr-price-row">
+          <div class="vr-price-input-wrap">
+            <span class="vr-price-sign">$</span>
+            <input type="text" inputmode="decimal" name="items[${idx}][precio]" value="" data-pf placeholder="0" class="item-precio">
+          </div>
+          <div class="vr-metodo-chips"></div>
+          <select name="items[${idx}][metodo_pago]" class="item-metodo">${metodoOpts}</select>
+          <select name="items[${idx}][moneda]" class="item-moneda"><option value="ARS" selected>ARS</option><option value="USD">USD</option></select>
+        </div>
+      </div>
+    `;
+    document.getElementById('itemsContainer').appendChild(row);
+    PrecioFormatter.init(row);
+    setupCurrencyToggle(row);
+    filterMetodosByCanal();
+    toggleSenaVisibility();
+    updateEmptyState();
+
+    const precioInput = row.querySelector('.item-precio');
+    const metodoSel = row.querySelector('.item-metodo');
+    const pkInput = row.querySelector('.item-modelo-pk-input');
+    const acInput = row.querySelector('.vr-modelo-ac');
+    const colorChips = row.querySelector('.vr-color-select');
+    const talleChips = row.querySelector('.vr-talle-select');
+    const cascadeRow = row.querySelector('.vr-cascade-row');
+    let _selectedNombre = '', _selectedGenero = '', _selectedColor = '';
+
+    if (isMobile()) {
+      acInput.setAttribute('readonly', 'readonly');
+      acInput.setAttribute('inputmode', 'none');
+    }
+
+    precioInput.addEventListener('input', recalcTotal);
+    metodoSel.addEventListener('change', updatePricesByCanal);
+    row.querySelector('.btn-remove-item').addEventListener('click', function() {
+      removeItemWithAnimation(row);
+    });
+    setupStepper(row);
+
+    // Helper: on modelo selected — populate color chips and auto-select first one
+    function onModeloSelected(nombre, genero) {
+      _selectedNombre = nombre;
+      _selectedGenero = genero;
+      _selectedColor = '';
+      pkInput.value = '';
+      precioInput.value = '';
+      cascadeRow.style.display = '';
+      talleChips.innerHTML = '';
+      talleChips.style.display = 'none';
+      acInput.value = nombre;
+      row.dataset.itemLabel = '';
+      // Populate color chips
+      updateColorChips(colorChips, modelosStock, nombre, genero, function(color) {
+        _selectedColor = color;
+        talleChips.innerHTML = '';
+        // Reset quantity to 1 when color changes (talle list reloads)
+        const qtyInput = row.querySelector('.item-cantidad');
+        const qtyDisplay = row.querySelector('.stepper-value');
+        if (qtyInput) { qtyInput.value = 1; }
+        if (qtyDisplay) { qtyDisplay.textContent = 1; }
+        updateTalleChips(talleChips, modelosStock, _selectedNombre, _selectedGenero, color,
+          function(pk, precioLista, talle) {
+            pkInput.value = pk;
+            const metodoId = metodoSel ? metodoSel.value : '';
+            if (typeof PrecioFormatter !== 'undefined') {
+              PrecioFormatter.set(precioInput, getPrecio(precioLista, metodoId));
+            } else {
+              precioInput.value = getPrecio(precioLista, metodoId);
+            }
+            row.dataset.itemLabel = _selectedNombre + ' · ' + _selectedColor + ' · ' + talle;
+            // Reset quantity to 1 when talle changes
+            if (qtyInput) { qtyInput.value = 1; }
+            if (qtyDisplay) { qtyDisplay.textContent = 1; }
+            recalcTotal();
+          }
+        );
+      });
+      // Auto-select first color chip
+      const firstColor = colorChips.querySelector('.vr-color-chip');
+      if (firstColor) firstColor.click();
+      setTimeout(function() { row.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 150);
+    }
+
+    row.__onModeloSelected = onModeloSelected;
+
+    // Desktop & fallback: createModeloAutocomplete
+    createModeloAutocomplete(acInput, modelosStock, function(m) {
+      onModeloSelected(m.nombre, m.genero);
+    });
+
+    // Mobile: open bottom sheet on click OR focus with debounce
+    let _sheetOpening = false;
+    function triggerMobileSheet(e) {
+      if (isMobile()) {
+        if (e) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        acInput.blur();
+        if (_sheetOpening) return;
+        _sheetOpening = true;
+        setTimeout(function() { _sheetOpening = false; }, 400);
+        openBottomSheetModelos(modelosStock, function(m) {
+          onModeloSelected(m.nombre, m.genero);
+        }, _selectedNombre || acInput.value);
+      }
+    }
+    acInput.addEventListener('click', triggerMobileSheet);
+    acInput.addEventListener('focus', triggerMobileSheet);
+
+    // Color/talle handling now done via chip click callbacks in onModeloSelected
+    return row;
+  }
+
+  // ── ADD CUSTOM ITEM (Pedido libre) ────────────
+  function addCustomItem() {
+    const cidx = customIndex++;
+    const defMetodo = getDefaultMetodo();
+    const metodoOpts = metodosPago.map((m) =>
+      `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
+    ).join('');
+
+    const row = document.createElement('div');
+    row.className = 'item-row type-custom producir-row';
+    row.innerHTML = `
+      <div class="card-header">
+        <i class="fas fa-edit"></i> Pedido libre
+        <button type="button" class="btn-remove-item" title="Quitar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="card-body">
+        <input type="text" name="custom[${cidx}][descripcion]" placeholder="Nombre / descripción del artículo…" required
+          class="vr-input">
+      </div>
+      <div class="card-footer">
+        <div class="vr-qty-row">
+          <div class="vr-stepper">
+            <button type="button" class="stepper-dec" aria-label="Disminuir">−</button>
+            <span class="stepper-value">1</span>
+            <button type="button" class="stepper-inc" aria-label="Aumentar">+</button>
+          </div>
+          <input type="hidden" name="custom[${cidx}][cantidad]" value="1" class="item-cantidad">
+        </div>
+        <div class="vr-price-row">
+          <div class="vr-price-input-wrap">
+            <span class="vr-price-sign">$</span>
+            <input type="text" inputmode="decimal" name="custom[${cidx}][precio]" value="" data-pf placeholder="0" class="item-precio">
+          </div>
+          <div class="vr-metodo-chips"></div>
+          <select name="custom[${cidx}][metodo_pago]" class="item-metodo">${metodoOpts}</select>
+          <select name="custom[${cidx}][moneda]" class="item-moneda"><option value="ARS" selected>ARS</option><option value="USD">USD</option></select>
+        </div>
+      </div>
+      <div class="card-extra">
+        <input type="text" name="custom[${cidx}][notas]" placeholder="Notas de producción (opcional)…"
+          class="vr-input text-sm">
+      </div>
+    `;
+    document.getElementById('itemsContainer').appendChild(row);
+    PrecioFormatter.init(row);
+    setupCurrencyToggle(row);
+    filterMetodosByCanal();
+    toggleSenaVisibility();
+    updateEmptyState();
+
+    row.querySelector('.item-precio').addEventListener('input', recalcTotal);
+    row.querySelector('.btn-remove-item').addEventListener('click', function() { removeItemWithAnimation(row); });
+    setupStepper(row);
+    return row;
+  }
+
+  // ── ADD PRODUCIR ITEM ─────────────────────────
+  function addProducirItem() {
+    const pidx = producirIndex++;
+    const defMetodo = getDefaultMetodo();
+    const metodoOpts = metodosPago.map((m) =>
+      `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
+    ).join('');
+
+    const row = document.createElement('div');
+    row.className = 'item-row type-producir producir-row';
+    row.innerHTML = `
+      <div class="card-header">
+        <i class="fas fa-industry"></i> A producir
+        <button type="button" class="btn-remove-item" title="Quitar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="card-body space-y-2">
+        <input type="hidden" name="producir[${pidx}][modelo_pk]" class="producir-modelo-pk-input" value="">
+        <input type="hidden" name="producir[${pidx}][ref_modelo_pk]" class="producir-ref-modelo-pk-input" value="">
+        <input type="hidden" name="producir[${pidx}][talle_override]" class="producir-talle-override-input" value="">
+        <!-- Modelo (autocomplete, searchable) -->
+        <div class="vr-autocomplete-wrapper" style="margin-bottom:0.5rem">
+          <input type="text" class="vr-ac-input vr-producir-ac" placeholder="Seleccionar campera…" autocomplete="off">
+        </div>
+        <div class="vr-producir-cascade" style="display:none">
+          <div style="margin-bottom:0.5rem">
+            <div class="vr-color-chips vr-producir-color" style="display:none"></div>
+          </div>
+          <div class="vr-talle-chips vr-producir-talle" style="display:none"></div>
+        </div>
+      </div>
+      <div class="card-footer">
+        <div class="vr-qty-row">
+          <div class="vr-stepper">
+            <button type="button" class="stepper-dec" aria-label="Disminuir">−</button>
+            <span class="stepper-value">1</span>
+            <button type="button" class="stepper-inc" aria-label="Aumentar">+</button>
+          </div>
+          <input type="hidden" name="producir[${pidx}][cantidad]" value="1" class="item-cantidad">
+        </div>
+        <div class="vr-price-row">
+          <div class="vr-price-input-wrap">
+            <span class="vr-price-sign">$</span>
+            <input type="text" inputmode="decimal" name="producir[${pidx}][precio]" value="" data-pf placeholder="0" class="item-precio">
+          </div>
+          <div class="vr-metodo-chips"></div>
+          <select name="producir[${pidx}][metodo_pago]" class="item-metodo">${metodoOpts}</select>
+          <select name="producir[${pidx}][moneda]" class="item-moneda"><option value="ARS" selected>ARS</option><option value="USD">USD</option></select>
+        </div>
+      </div>
+      <div class="card-extra">
+        <input type="text" name="producir[${pidx}][notas]" placeholder="Notas de producción (opcional)…"
+          class="vr-input text-sm">
+      </div>
+    `;
+    document.getElementById('itemsContainer').appendChild(row);
+    PrecioFormatter.init(row);
+    setupCurrencyToggle(row);
+    filterMetodosByCanal();
+    toggleSenaVisibility();
+    updateEmptyState();
+
+    const precioInput = row.querySelector('.item-precio');
+    const metodoSel = row.querySelector('.item-metodo');
+    const pkInput = row.querySelector('.producir-modelo-pk-input');
+    const refInput = row.querySelector('.producir-ref-modelo-pk-input');
+    const acInput = row.querySelector('.vr-producir-ac');
+    const colorChips = row.querySelector('.vr-producir-color');
+    const talleChips = row.querySelector('.vr-producir-talle');
+    const cascadeRow = row.querySelector('.vr-producir-cascade');
+    let _selectedNombre = '', _selectedGenero = '', _selectedColor = '';
+
+    if (isMobile()) {
+      acInput.setAttribute('readonly', 'readonly');
+      acInput.setAttribute('inputmode', 'none');
+    }
+
+    precioInput.addEventListener('input', recalcTotal);
+    metodoSel.addEventListener('change', function() {
+      const lookupPk = (pkInput && pkInput.value) ? pkInput.value : (refInput ? refInput.value : '');
+      if (lookupPk) {
+        const modelo = todosModelos.find(m => String(m.pk) === String(lookupPk));
+        if (modelo) {
+          if (typeof PrecioFormatter !== 'undefined') {
+            PrecioFormatter.set(precioInput, getPrecio(modelo.precio_lista, this.value));
+          } else {
+            precioInput.value = getPrecio(modelo.precio_lista, this.value);
+          }
+        }
+      }
+      recalcTotal();
+    });
+    row.querySelector('.btn-remove-item').addEventListener('click', function() { removeItemWithAnimation(row); });
+    setupStepper(row);
+
+    function onProducirModeloSelected(nombre, genero) {
+      _selectedNombre = nombre;
+      _selectedGenero = genero;
+      _selectedColor = '';
+      pkInput.value = '';
+      refInput.value = '';
+      precioInput.value = '';
+      cascadeRow.style.display = '';
+      talleChips.innerHTML = '';
+      talleChips.style.display = 'none';
+      acInput.value = nombre;
+      row.dataset.itemLabel = '';
+      // Color chips with auto-populate talle
+      updateColorChips(colorChips, prodTodos, nombre, genero, function(color) {
+        _selectedColor = color;
+        talleChips.innerHTML = '';
+        // Reset quantity to 1 when color changes (talle list reloads)
+        const prodQtyInput = row.querySelector('.item-cantidad');
+        const prodQtyDisplay = row.querySelector('.stepper-value');
+        if (prodQtyInput) { prodQtyInput.value = 1; }
+        if (prodQtyDisplay) { prodQtyDisplay.textContent = 1; }
+        updateTalleChips(talleChips, prodTodos, _selectedNombre, _selectedGenero, color,
+          function(pk, precioLista, talle) {
+            pkInput.value = pk;
+            refInput.value = '';
+            const metodoId = metodoSel ? metodoSel.value : '';
+            if (typeof PrecioFormatter !== 'undefined') {
+              PrecioFormatter.set(precioInput, getPrecio(precioLista, metodoId));
+            } else {
+              precioInput.value = getPrecio(precioLista, metodoId);
+            }
+            row.dataset.itemLabel = _selectedNombre + ' · ' + _selectedColor + ' · ' + talle;
+            // Reset quantity to 1 when talle changes
+            if (prodQtyInput) { prodQtyInput.value = 1; }
+            if (prodQtyDisplay) { prodQtyDisplay.textContent = 1; }
+            recalcTotal();
+          }
+        );
+      });
+      // Auto-select first color chip
+      const firstColor = colorChips.querySelector('.vr-color-chip');
+      if (firstColor) firstColor.click();
+      setTimeout(function() { row.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 150);
+    }
+
+    row.__onModeloSelected = onProducirModeloSelected;
+
+    // Desktop & fallback: createModeloAutocomplete
+    createModeloAutocomplete(acInput, prodTodos, function(m) {
+      onProducirModeloSelected(m.nombre, m.genero);
+    });
+
+    // Mobile: open bottom sheet on click OR focus with debounce
+    let _sheetOpeningProd = false;
+    function triggerMobileProducirSheet(e) {
+      if (isMobile()) {
+        if (e) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        acInput.blur();
+        if (_sheetOpeningProd) return;
+        _sheetOpeningProd = true;
+        setTimeout(function() { _sheetOpeningProd = false; }, 400);
+        openBottomSheetModelos(prodTodos, function(m) {
+          onProducirModeloSelected(m.nombre, m.genero);
+        }, _selectedNombre || acInput.value);
+      }
+    }
+    acInput.addEventListener('click', triggerMobileProducirSheet);
+    acInput.addEventListener('focus', triggerMobileProducirSheet);
+
+    // Color/talle handling done via chip click callbacks in onProducirModeloSelected
+    return row;
+  }
+
+  // ── ADD ARREGLO ITEM ──────────────────────────
+  function addArregloItem() {
+    const aidx = arregloIndex++;
+    const defMetodo = getDefaultMetodo();
+    const metodoOpts = metodosPago.map((m) =>
+      `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
+    ).join('');
+    const tallerOpts = talleresConfeccion.map(t =>
+      `<option value="${t.pk}">${t.nombre}</option>`
+    ).join('');
+
+    const row = document.createElement('div');
+    row.className = 'item-row type-arreglo arreglo-row';
+    row.innerHTML = `
+      <div class="card-header">
+        <i class="fas fa-tools"></i> Arreglo — Cliente trae
+        <button type="button" class="btn-remove-item" title="Quitar"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="card-body space-y-2">
+        <input type="text" name="arreglo[${aidx}][descripcion]" placeholder="Descripción del arreglo…" required
+          class="vr-input">
+      </div>
+      <div class="card-footer">
+        <div class="vr-qty-row">
+          <div class="vr-stepper">
+            <button type="button" class="stepper-dec" aria-label="Disminuir">−</button>
+            <span class="stepper-value">1</span>
+            <button type="button" class="stepper-inc" aria-label="Aumentar">+</button>
+          </div>
+          <input type="hidden" name="arreglo[${aidx}][cantidad]" value="1" class="item-cantidad">
+        </div>
+        <div class="vr-price-row">
+          <div class="vr-price-input-wrap">
+            <span class="vr-price-sign">$</span>
+            <input type="text" inputmode="decimal" name="arreglo[${aidx}][precio]" value="" data-pf placeholder="0" class="item-precio">
+          </div>
+          <div class="vr-metodo-chips"></div>
+          <select name="arreglo[${aidx}][metodo_pago]" class="item-metodo">${metodoOpts}</select>
+          <select name="arreglo[${aidx}][moneda]" class="item-moneda"><option value="ARS" selected>ARS</option><option value="USD">USD</option></select>
+        </div>
+      </div>
+      <div class="card-extra">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] font-bold text-rose-700 dark:text-rose-300 uppercase tracking-wide mb-0.5">Taller <span class="font-normal normal-case text-rose-500">(opcional)</span></label>
+            <select name="arreglo[${aidx}][taller_confeccion_id]" class="vr-select text-xs">
+              <option value="">— Sin taller —</option>
+              ${tallerOpts}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-rose-700 dark:text-rose-300 uppercase tracking-wide mb-0.5">Notas producción</label>
+            <input type="text" name="arreglo[${aidx}][notas]" placeholder="Detalles…" class="vr-input text-xs">
+          </div>
+        </div>
+      </div>
+    `;
+    document.getElementById('itemsContainer').appendChild(row);
+    PrecioFormatter.init(row);
+    setupCurrencyToggle(row);
+    filterMetodosByCanal();
+    toggleSenaVisibility();
+    updateEmptyState();
+
+    row.querySelector('.item-precio').addEventListener('input', recalcTotal);
+    row.querySelector('.btn-remove-item').addEventListener('click', function() { removeItemWithAnimation(row); });
+    setupStepper(row);
+    return row;
+  }
+
+  // ── PREFILL PRE-SELECT ────────────────────────
+  function tryPrefillPreselect(idx, acInput) {
+    if (!prefillReferenceItems || !prefillReferenceItems.length) return;
+    const ref = prefillReferenceItems[prefillRefIdx];
+    if (!ref || !ref.matched || !ref.modelo_pk || ref.stock_disponible <= 0) {
+      prefillRefIdx++;
+      if (prefillRefIdx < prefillReferenceItems.length) tryPrefillPreselect(idx, acInput);
+      return;
+    }
+    if (ref.modelo_nombre && ref.modelo_color && ref.modelo_talle) {
+      acInput.value = ref.modelo_nombre + ' · ' + ref.modelo_color + ' · ' + ref.modelo_talle;
+      const modelo = modelosStock.find(m => String(m.pk) === String(ref.modelo_pk));
+      if (modelo) {
+        const row = acInput.closest('.item-row');
+        const pkInput = row.querySelector('.item-modelo-pk-input');
+        const precioInput = row.querySelector('.item-precio');
+        const metodoSel = row.querySelector('.item-metodo');
+        if (pkInput) pkInput.value = modelo.pk;
+        const metodoId = metodoSel ? metodoSel.value : '';
+        PrecioFormatter.set(precioInput, getPrecio(modelo.precio_lista, metodoId));
+        const talleLabel = modelo.talle === 'UNI' ? 'Único' : modelo.talle;
+        row.dataset.itemLabel = modelo.nombre + ' · ' + modelo.color + ' · ' + talleLabel;
+        recalcTotal();
+      }
+    }
+    prefillRefIdx++;
+  }
+
+  // ── AUTO-ADD PREFILL ITEMS (uses new cascading card structure with chips shown) ──
+  function autoAddPrefillItems() {
+    if ('{{ prefill_source|default("") }}' === 'mercadolibre' || '{{ prefill_source|default("") }}' === 'woocommerce') return;
+    if (!prefillReferenceItems || !prefillReferenceItems.length) return;
+    const existingRows = document.querySelectorAll('#itemsContainer > .item-row:not(.producir-row)');
+    if (existingRows.length > 1) return;
+
+    prefillReferenceItems.forEach(function(ref) {
+      if (!ref.matched || !ref.modelo_pk || ref.stock_disponible <= 0) return;
+      const modelo = modelosStock.find(m => String(m.pk) === String(ref.modelo_pk));
+      if (!modelo) return;
+
+      const idx = itemIndex++;
+      const defMetodo = getDefaultMetodo();
+      const metodoOpts = metodosPago.map((m) =>
+        `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
+      ).join('');
+      const talleLabel = modelo.talle === 'UNI' ? 'Único' : modelo.talle;
+
+      // Prefilled cards use same structure as new cascading cards, but cascading fields are hidden since data is complete
+      const html = `
+        <div class="item-row type-stock" data-index="${idx}" data-item-label="${modelo.nombre} · ${modelo.color} · ${talleLabel}">
+          <div class="card-header">
+            <i class="fas fa-box"></i> Stock
+            <button type="button" class="btn-remove-item" title="Quitar"><i class="fas fa-times"></i></button>
+          </div>
+          <div class="card-body">
+            <input type="hidden" name="items[${idx}][modelo_pk]" class="item-modelo-pk-input" value="${modelo.pk}">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-bold text-sm text-slate-800 dark:text-slate-100">${modelo.nombre}</span>
+              <span class="vr-chip">${modelo.color}</span>
+              <span class="vr-chip">${talleLabel}</span>
+            </div>
+          </div>
+          <div class="card-footer">
+            <div class="vr-qty-row">
+              <div class="vr-stepper">
+                <button type="button" class="stepper-dec" aria-label="Disminuir">−</button>
+                <span class="stepper-value">${ref.cantidad}</span>
+                <button type="button" class="stepper-inc" aria-label="Aumentar">+</button>
+              </div>
+              <input type="hidden" name="items[${idx}][cantidad]" value="${ref.cantidad}" class="item-cantidad">
+            </div>
+            <div class="vr-price-row">
+              <div class="vr-price-input-wrap">
+                <span class="vr-price-sign">$</span>
+                <input type="text" inputmode="decimal" name="items[${idx}][precio]" value="${ref.precio}" data-pf class="item-precio">
+              </div>
+              <div class="vr-metodo-chips"></div>
+              <select name="items[${idx}][metodo_pago]" class="item-metodo">${metodoOpts}</select>
+              <select name="items[${idx}][moneda]" class="item-moneda"><option value="ARS" selected>ARS</option><option value="USD">USD</option></select>
+            </div>
+          </div>
+        </div>`;
+      const container = document.getElementById('itemsContainer');
+      container.insertAdjacentHTML('beforeend', html);
+      const row = container.querySelector(`.item-row[data-index="${idx}"]`);
+      PrecioFormatter.init(row);
+      setupCurrencyToggle(row);
+      filterMetodosByCanal();
+      row.querySelector('.item-precio').addEventListener('input', recalcTotal);
+      row.querySelector('.item-metodo').addEventListener('change', updatePricesByCanal);
+      row.querySelector('.btn-remove-item').addEventListener('click', function() { removeItemWithAnimation(row); });
+      setupStepper(row);
+      prefillRefIdx++;
+    });
+    updatePricesByCanal();
+    recalcTotal();
+    toggleSenaVisibility();
+    updateEmptyState();
+  }
+
+  // ── IMAGE PREVIEW ─────────────────────────────
+  function setupImageHandling() {
+    const input = document.getElementById('imagenesInput');
+    const preview = document.getElementById('imagenesPreview');
+    const emptyEl = document.getElementById('vrImagenesEmptyState');
+    const countEl = document.getElementById('vrImagenesCount');
+    const dropzone = document.getElementById('vrDropzone');
+    const cameraBtn = document.getElementById('vrCameraBtn');
+    const galleryBtn = document.getElementById('vrGalleryBtn');
+
+    function openFilePicker(capture) {
+      if (capture) { input.setAttribute('capture', 'environment'); }
+      else { input.removeAttribute('capture'); }
+      input.click();
+    }
+
+    if (cameraBtn) cameraBtn.addEventListener('click', function() { openFilePicker(true); });
+    if (galleryBtn) galleryBtn.addEventListener('click', function() { openFilePicker(false); });
+
+    if (dropzone) {
+      dropzone.addEventListener('click', function() { input.click(); });
+      dropzone.addEventListener('dragover', function(e) { e.preventDefault(); this.classList.add('drag-over'); });
+      dropzone.addEventListener('dragleave', function() { this.classList.remove('drag-over'); });
+      dropzone.addEventListener('drop', function(e) {
+        e.preventDefault();
+        this.classList.remove('drag-over');
+        if (e.dataTransfer.files.length) {
+          input.files = e.dataTransfer.files;
+          input.dispatchEvent(new Event('change'));
+        }
+      });
+    }
+
+    input.addEventListener('change', function() {
+      preview.innerHTML = '';
+      const files = Array.from(this.files).filter(f => f.type.startsWith('image/'));
+      if (countEl) countEl.textContent = String(files.length);
+      if (files.length === 0) {
+        preview.classList.add('hidden');
+        if (emptyEl) emptyEl.classList.remove('hidden');
+        return;
+      }
+      preview.classList.remove('hidden');
+      if (emptyEl) emptyEl.classList.add('hidden');
+      files.forEach((file, fi) => {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const wrap = document.createElement('div');
+          wrap.className = 'vr-img-thumb';
+          const img = document.createElement('img');
+          img.src = e.target.result;
+          img.alt = file.name;
+          wrap.appendChild(img);
+          const removeBtn = document.createElement('button');
+          removeBtn.type = 'button';
+          removeBtn.className = 'img-remove';
+          removeBtn.innerHTML = '<i class="fas fa-times"></i>';
+          removeBtn.addEventListener('click', function() {
+            wrap.remove();
+            const remaining = preview.querySelectorAll('.vr-img-thumb').length;
+            if (countEl) countEl.textContent = String(remaining);
+            if (remaining === 0) { preview.classList.add('hidden'); if (emptyEl) emptyEl.classList.remove('hidden'); }
+          });
+          wrap.appendChild(removeBtn);
+          preview.appendChild(wrap);
+        };
+        reader.readAsDataURL(file);
+      });
+    });
+  }
+
+  // ── ACCORDION (mobile panels) ─────────────────
+  function setupAccordion() {
+    document.querySelectorAll('[data-panel-toggle]').forEach(function(header) {
+      header.addEventListener('click', function() {
+        const target = this.dataset.panelToggle;
+        const body = document.querySelector(`[data-panel-body="${target}"]`);
+        const chevron = document.querySelector(`[data-panel-chevron="${target}"]`);
+        if (!body) return;
+        body.classList.toggle('collapsed');
+        if (chevron) chevron.classList.toggle('open');
+      });
+    });
+  }
+
+  // ── REINDEX FORM ROWS ───────────────────────
+  function reindexFormRows() {
+    let stockIdx = 0;
+    document.querySelectorAll('#itemsContainer > .item-row.type-stock:not(.producir-row)').forEach(row => {
+      row.dataset.index = stockIdx;
+      row.querySelectorAll('input, select, textarea').forEach(el => {
+        if (el.name) el.name = el.name.replace(/^items\[\d+\]/, `items[${stockIdx}]`);
+      });
+      stockIdx++;
+    });
+    let customIdx = 0;
+    document.querySelectorAll('#itemsContainer > .item-row.type-custom').forEach(row => {
+      row.querySelectorAll('input, select, textarea').forEach(el => {
+        if (el.name) el.name = el.name.replace(/^custom\[\d+\]/, `custom[${customIdx}]`);
+      });
+      customIdx++;
+    });
+    let prodIdx = 0;
+    document.querySelectorAll('#itemsContainer > .item-row.type-producir').forEach(row => {
+      row.querySelectorAll('input, select, textarea').forEach(el => {
+        if (el.name) el.name = el.name.replace(/^producir\[\d+\]/, `producir[${prodIdx}]`);
+      });
+      prodIdx++;
+    });
+    let arregloIdx = 0;
+    document.querySelectorAll('#itemsContainer > .item-row.type-arreglo').forEach(row => {
+      row.querySelectorAll('input, select, textarea').forEach(el => {
+        if (el.name) el.name = el.name.replace(/^arreglo\[\d+\]/, `arreglo[${arregloIdx}]`);
+      });
+      arregloIdx++;
+    });
+  }
+
+  // ── SUBMIT VALIDATION ───────────────────────
+  document.getElementById('ventaRapidaForm').addEventListener('submit', function(e) {
+    if (this.dataset.submitting === '1') { e.preventDefault(); return; }
+    hideVentaRapidaBanner();
+    clearStockRowHighlight();
+
+    const canalSubmit = document.getElementById('id_canal');
+    const clienteSubmit = document.getElementById('id_cliente');
+    if (canalSubmit && clienteSubmit) {
+      const canalData = canalDataMap[String(canalSubmit.value)] || {};
+      const modo = canalData.modo || 'otro';
+      if (modo === 'uruguay' && CLIENTE_URUGUAY_PK) clienteSubmit.value = String(CLIENTE_URUGUAY_PK);
+      else if (modo === 'otro') clienteSubmit.selectedIndex = 0;
+    }
+
+    document.querySelectorAll('.row-error-msg').forEach(el => el.remove());
+    document.querySelectorAll('.item-row[data-has-error]').forEach(el => el.removeAttribute('data-has-error'));
+
+    let hasErrors = false;
+    let incompleteRows = false;
+
+    const allRows = document.querySelectorAll('#itemsContainer > .item-row');
+    if (allRows.length === 0) {
+      hasErrors = true;
+      incompleteRows = true;
+      showVentaRapidaBanner([{ text: 'Agregá al menos un ítem al pedido (Stock, Libre o Producir).' }]);
+    }
+
+    document.querySelectorAll('.item-row').forEach(row => {
+      // Stock rows — check cascading fields (modelo autocomplete + color + talle)
+      const stockAc = row.querySelector('.vr-modelo-ac');
+      const stockPk = row.querySelector('.item-modelo-pk-input');
+      const stockColor = row.querySelector('.vr-color-select');
+      const stockTalle = row.querySelector('.vr-talle-select');
+      if (stockAc) {
+        if (!stockPk || !stockPk.value) {
+          hasErrors = true;
+          incompleteRows = true;
+          row.setAttribute('data-has-error', '1');
+          row.classList.add('shake-error');
+          const msg = document.createElement('p');
+          msg.className = 'row-error-msg';
+          msg.innerHTML = '<i class="fas fa-exclamation-circle mr-1"></i>Seleccioná modelo, color y talle.';
+          row.querySelector('.card-body')?.appendChild(msg);
+        }
+      }
+
+      // Producir rows — check cascading fields (modelo ac + color + talle)
+      const producirAc = row.querySelector('.vr-producir-ac');
+      const producirPk = row.querySelector('.producir-modelo-pk-input');
+      const prodColor = row.querySelector('.vr-producir-color');
+      const prodTalle = row.querySelector('.vr-producir-talle');
+      if (producirAc) {
+        if (!producirPk || !producirPk.value) {
+          hasErrors = true;
+          incompleteRows = true;
+          row.setAttribute('data-has-error', '1');
+          row.classList.add('shake-error');
+          const msg = document.createElement('p');
+          msg.className = 'row-error-msg';
+          msg.innerHTML = '<i class="fas fa-exclamation-circle mr-1"></i>Seleccioná modelo, color y talle.';
+          row.querySelector('.card-body')?.appendChild(msg);
+        }
+      }
+
+      // Arreglo rows
+      const arregloDesc = row.querySelector('input[name^="arreglo["]');
+      if (arregloDesc && !arregloDesc.value.trim()) {
+        hasErrors = true;
+        incompleteRows = true;
+        row.setAttribute('data-has-error', '1');
+        row.classList.add('shake-error');
+        const msg = document.createElement('p');
+        msg.className = 'row-error-msg';
+        msg.innerHTML = '<i class="fas fa-exclamation-circle mr-1"></i>Describí el arreglo.';
+        row.querySelector('.card-body')?.appendChild(msg);
+      }
+
+      // Custom rows
+      const customDesc = row.querySelector('input[name^="custom["]');
+      if (customDesc && !customDesc.value.trim()) {
+        hasErrors = true;
+        incompleteRows = true;
+        row.setAttribute('data-has-error', '1');
+        row.classList.add('shake-error');
+        const msg = document.createElement('p');
+        msg.className = 'row-error-msg';
+        msg.innerHTML = '<i class="fas fa-exclamation-circle mr-1"></i>Describí el artículo.';
+        row.querySelector('.card-body')?.appendChild(msg);
+      }
+    });
+
+    const stockBullets = validateAggregatedStock();
+    if (stockBullets.length) hasErrors = true;
+    const bannerBullets = [...stockBullets];
+    if (incompleteRows) {
+      bannerBullets.unshift({ text: 'Hay líneas incompletas. Revisá los mensajes en rojo.' });
+    }
+    if (bannerBullets.length) showVentaRapidaBanner(bannerBullets);
+
+    if (hasErrors) {
+      e.preventDefault();
+      if (isMobile()) {
+        showMobileToast(incompleteRows ? 'Completá todos los items antes de confirmar' : 'Revisá el stock antes de confirmar');
+        // Scroll to first error
+        document.querySelector('.item-row[data-has-error]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        const bannerEl = document.getElementById('ventaRapidaBanner');
+        if (bannerEl && !bannerEl.classList.contains('hidden')) {
+          bannerEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          document.querySelector('.item-row[data-has-error]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+      return;
+    }
+
+    // Reindexar filas antes de enviar para garantizar orden limpio en el POST
+    reindexFormRows();
+
+    // Garantizar que montoSena y monedaSena se envíen con el formulario
+    const senaInput = document.getElementById('montoSena');
+    const senaMoneda = document.getElementById('monedaSena');
+    if (senaInput) {
+      senaInput.setAttribute('form', 'ventaRapidaForm');
+      if (!this.contains(senaInput)) {
+        let hiddenSena = this.querySelector('input[name="monto_sena"]');
+        if (!hiddenSena) {
+          hiddenSena = document.createElement('input');
+          hiddenSena.type = 'hidden';
+          hiddenSena.name = 'monto_sena';
+          this.appendChild(hiddenSena);
+        }
+        hiddenSena.value = senaInput.value;
+      }
+    }
+    if (senaMoneda) {
+      senaMoneda.setAttribute('form', 'ventaRapidaForm');
+      if (!this.contains(senaMoneda)) {
+        let hiddenMon = this.querySelector('input[name="moneda_sena"]');
+        if (!hiddenMon) {
+          hiddenMon = document.createElement('input');
+          hiddenMon.type = 'hidden';
+          hiddenMon.name = 'moneda_sena';
+          this.appendChild(hiddenMon);
+        }
+        hiddenMon.value = senaMoneda.value;
+      }
+    }
+
+    this.dataset.submitting = '1';
+    var btn = document.getElementById('btnConfirmarVentaRapida');
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Guardando…';
+    }
+  });
+
+  // Clear errors on input
+  document.getElementById('itemsContainer').addEventListener('change', function(e) {
+    hideVentaRapidaBanner();
+    clearStockRowHighlight();
+    const row = e.target.closest('.item-row[data-has-error]');
+    if (!row) return;
+    row.querySelectorAll('.row-error-msg').forEach(el => el.remove());
+    row.removeAttribute('data-has-error');
+    row.classList.remove('shake-error');
+  });
+
+  document.getElementById('itemsContainer').addEventListener('input', function(e) {
+    if (!e.target.matches('.item-cantidad, .item-precio')) return;
+    hideVentaRapidaBanner();
+    clearStockRowHighlight();
+  });
+
+  // ── CLIENTE AUTOFILL ──────────────────────────
+  const clienteSelect = document.getElementById('id_cliente');
+  const telefonoCliente = document.getElementById('id_telefono_cliente');
+  const emailCliente = document.getElementById('id_email_cliente');
+  const direccionCliente = document.getElementById('id_direccion_cliente');
+  const nombreComprador = document.getElementById('id_nombre_comprador');
+  if (clienteSelect && telefonoCliente && direccionCliente) {
+    clienteSelect.addEventListener('change', function() {
+      const opt = this.selectedOptions[0];
+      if (this.value && opt) {
+        telefonoCliente.value = opt.dataset.telefono || '';
+        if (emailCliente) emailCliente.value = opt.dataset.email || '';
+        direccionCliente.value = opt.dataset.direccion || '';
+      } else {
+        telefonoCliente.value = '';
+        if (emailCliente) emailCliente.value = '';
+        direccionCliente.value = '';
+      }
+      updateClienteBadge();
+    });
+  }
+  if (nombreComprador) {
+    nombreComprador.addEventListener('input', updateClienteBadge);
+  }
+
+  // ── DNI/CUIT AUTO FORMAT ──────────────────────
+  const dniInput = document.getElementById('id_dni_cuit_cuil');
+  if (dniInput) {
+    dniInput.addEventListener('input', function(e) {
+      let val = this.value.replace(/\D/g, '');
+      if (val.length > 11) val = val.substring(0, 11);
+      
+      if (val.length === 11) {
+        this.value = val.substring(0, 2) + '-' + val.substring(2, 10) + '-' + val.substring(10, 11);
+      } else if (val.length > 3 && val.length <= 8) {
+        this.value = new Intl.NumberFormat('es-AR').format(val).replace(/,/g, '.');
+      } else {
+        this.value = val;
+      }
+    });
+  }
+
+  // ── ENVIO HANDLING ────────────────────────────
+  const costoEnvioInput = document.getElementById('costoEnvioInput');
+  const requiereEnvioChk = document.getElementById('requiereEnvio');
+  if (costoEnvioInput) costoEnvioInput.addEventListener('input', recalcTotal);
+  if (requiereEnvioChk) requiereEnvioChk.addEventListener('change', recalcTotal);
+
+  // ── SEÑA ──────────────────────────────────────
+  document.getElementById('montoSena').addEventListener('input', recalcTotal);
+
+  document.getElementById('btnAgregarItem').addEventListener('click', function() {
+    const row = addStockItem();
+    if (isMobile() && row) {
+      openBottomSheetModelos(modelosStock, function(m) {
+        if (row.__onModeloSelected) row.__onModeloSelected(m.nombre, m.genero);
+      }, '');
+    }
+  });
+  document.getElementById('btnAgregarCustom').addEventListener('click', function() {
+    const row = addCustomItem();
+    if (isMobile() && row) {
+      const descInput = row.querySelector('input[name$="[descripcion]"]');
+      if (descInput) {
+        setTimeout(function() { descInput.focus(); }, 60);
+      }
+    }
+  });
+  document.getElementById('btnAgregarProducir').addEventListener('click', function() {
+    const row = addProducirItem();
+    if (isMobile() && row) {
+      openBottomSheetModelos(prodTodos, function(m) {
+        if (row.__onModeloSelected) row.__onModeloSelected(m.nombre, m.genero);
+      }, '');
+    }
+  });
+  document.getElementById('btnAgregarArreglo').addEventListener('click', function() {
+    const row = addArregloItem();
+    if (isMobile() && row) {
+      const descInput = row.querySelector('input[name$="[descripcion]"]');
+      if (descInput) {
+        setTimeout(function() { descInput.focus(); }, 60);
+      }
+    }
+  });
+
+  // ── CANAL SCROLL INDICATORS ──────────────────
+  const canalContainer = document.getElementById('canalPillsContainer');
+  if (canalContainer) {
+    canalContainer.addEventListener('scroll', updateCanalScrollIndicators);
+    window.addEventListener('resize', updateCanalScrollIndicators);
+  }
+
+
+  // ── INIT ──────────────────────────────────────
+  kouxReady(function() {
+    renderCanalPills();
+    // Move bottom bar OUT of the <section> to escape contain:paint / content-visibility:auto
+    // that break position:fixed. This physically relocates the node to document.body.
+    (function() {
+      var bar = document.getElementById('vrBottomBar');
+      if (bar && bar.parentNode) {
+        // Only move if not already at body level
+        if (bar.parentNode !== document.body) {
+          document.body.appendChild(bar);
+        }
+      }
+    })();
+
+    aplicarModoClienteVenta(false);
+    filterMetodosByCanal();
+    updatePricesByCanal();
+    recalcTotal();
+    toggleSenaVisibility();
+    setupImageHandling();
+    autoAddPrefillItems();
+    setupAccordion();
+    updateEmptyState();
+
+    // Init PrecioFormatter on all data-pf inputs
+    PrecioFormatter.init();
+
+    // Setup currency toggle on existing rows (Django-preloaded or prefill)
+    document.querySelectorAll('#itemsContainer .item-row').forEach(setupCurrencyToggle);
+    // Setup seña currency toggle
+    setupSenaCurrencyToggle();
+  });
+
+})();
+</script>
+{% endblock %}

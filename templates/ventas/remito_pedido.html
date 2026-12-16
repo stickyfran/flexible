@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Remito Pedido #{{ hdr.id }} — {{ app_name }}</title>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; color: #0f172a; margin: 24px; font-size: 13px; }
+        .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 12px; margin-bottom: 16px; }
+        .title { font-size: 20px; font-weight: 800; }
+        table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        th, td { border-bottom: 1px solid #cbd5e1; padding: 8px 6px; text-align: left; }
+        th { background: #f8fafc; font-size: 11px; text-transform: uppercase; }
+        .right { text-align: right; font-family: ui-monospace, monospace; }
+        .tot { margin-top: 16px; display: flex; justify-content: flex-end; gap: 24px; font-size: 14px; font-weight: 700; }
+        @media print { .no-print { display: none; } body { margin: 0; } }
+    </style>
+</head>
+<body>
+    <div class="no-print" style="margin-bottom: 16px;">
+        <button onclick="window.print()" style="padding:6px 12px;background:#0f172a;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;">Imprimir Remito</button>
+        <a href="/ui/pedidos/{{ hdr.id }}" style="margin-left:8px;color:#475569;">Volver al Pedido</a>
+    </div>
+    <div class="hdr">
+        <div>
+            <div class="title">{{ app_name }}</div>
+            <div>Remito de Pedido #{{ hdr.id }}</div>
+        </div>
+        <div class="right">
+            <div><strong>Fecha:</strong> {{ hdr.fecha_creacion }}</div>
+            <div><strong>Canal:</strong> {{ hdr.canal_nombre }}</div>
+            <div><strong>Estado:</strong> {{ hdr.estado_nombre }}</div>
+        </div>
+    </div>
+    <div style="margin-bottom: 14px;">
+        <div><strong>Cliente:</strong> {{ hdr.nombre_comprador }} {% if hdr.dni_cuit_cuil %}({{ hdr.dni_cuit_cuil }}){% endif %}</div>
+        <div><strong>Teléfono:</strong> {{ hdr.telefono_envio | default("-") }} · <strong>Localidad:</strong> {{ hdr.localidad_envio | default("-") }}</div>
+        <div><strong>Dirección:</strong> {{ hdr.direccion_envio | default("-") }}</div>
+    </div>
+    <table>
+        <thead><tr><th>Descripción</th><th>Tipo</th><th>Unidad</th><th class="right">Precio</th></tr></thead>
+        <tbody>
+            {% for it in items %}
+            <tr>
+                <td>{{ it.descripcion }}</td>
+                <td>{{ it.tipo_item }}</td>
+                <td>{{ it.unidad_label | default("-") }}</td>
+                <td class="right">${{ it.precio_final_cobrado|pesos }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <div class="tot">
+        <div>Total: ${{ hdr.monto_total|pesos }}</div>
+        <div>Pagado: ${{ hdr.monto_pagado|pesos }}</div>
+        <div>Saldo: ${{ hdr.saldo_pendiente|pesos }}</div>
+    </div>
+</body>
+</html>

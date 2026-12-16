@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Costos de Envío — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-truck mr-2"></i> <a href="/ui/ventas" class="hover:text-slate-700 dark:hover:text-slate-200">Ventas</a> / Costos de Envío{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h1 class="text-3xl font-bold text-slate-800 dark:text-slate-100">Costos de Envío</h1>
+            <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Configurá los costos estándar por tramo. Se pre-cargan al avanzar un envío.</p>
+        </div>
+    </div>
+
+    <form method="post" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for t in tramos %}
+            <div class="px-6 py-5 flex items-center justify-between gap-4">
+                <div>
+                    <p class="font-semibold text-slate-800 dark:text-slate-100">{{ t.label }}</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {% if t.key == 'ENVIO_INICIAL' %}
+                        Costo de enviar el pedido al cliente
+                        {% elif t.key == 'DEVOLUCION' %}
+                        Costo de que el cliente envíe el producto de vuelta
+                        {% elif t.key == 'CAMBIO' %}
+                        Costo de enviar el cambio al cliente
+                        {% endif %}
+                    </p>
+                </div>
+                <div class="flex items-center gap-1">
+                    <span class="text-sm font-bold text-slate-500 dark:text-slate-400">$</span>
+                    <input type="text" inputmode="numeric" name="costo_{{ t.key }}" value="{{ t.costo }}" data-pf
+                        class="w-32 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2.5 text-sm font-bold text-right focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-800 flex justify-end">
+            <button type="submit" class="flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
+                <i class="fas fa-save"></i> Guardar
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}

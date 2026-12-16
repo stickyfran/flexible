@@ -1,0 +1,205 @@
+{% extends 'base.html' %}
+{% block title %}{{ deposito.nombre }} - Depósito{% endblock %}
+
+{% block header_filters %}
+<div class="flex items-center gap-3">
+    <a href="/ui/depositos" class="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition" title="Volver">
+        <i class="fas fa-arrow-left text-xl"></i>
+    </a>
+    <span class="text-sm font-semibold text-slate-700 dark:text-slate-200">{{ deposito.nombre }}</span>
+    <span class="text-sm font-bold px-3 py-1 rounded-full text-white bg-amber-600 dark:bg-amber-500">{{ unidades|length }} unidades</span>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-slate-50 dark:bg-slate-950 px-4 py-8">
+    <div class="max-w-6xl mx-auto">
+        <!-- Acciones rápidas -->
+        <div class="mb-8 flex gap-2 flex-wrap">
+            <a href="/ui/stock?deposito={{ deposito.pk }}"
+               class="btn-action-emerald flex items-center gap-2 font-bold px-5 py-3 rounded-lg transition">
+                <i class="fas fa-arrow-right"></i> Enviar Stock acá
+            </a>
+            <a href="/ui/depositos/{{ deposito.pk }}" class="btn-action-slate flex items-center gap-2 font-bold px-5 py-3 rounded-lg transition">
+                <i class="fas fa-edit"></i> Editar
+            </a>
+            <form method="POST" action="/ui/depositos/{{ deposito.pk }}" class="inline" onsubmit="return confirm('¿Estás seguro? Se eliminarán todas las referencias.');">
+                
+                <button type="submit" class="btn-action-red flex items-center gap-2 font-bold px-5 py-3 rounded-lg transition">
+                    <i class="fas fa-trash"></i> Eliminar
+                </button>
+            </form>
+        </div>
+
+        <!-- Descripción -->
+        {% if deposito.descripcion %}
+        <div class="mb-8 bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 rounded-lg p-4">
+            <p class="text-sm text-blue-900 dark:text-blue-200">{{ deposito.descripcion }}</p>
+        </div>
+        {% endif %}
+
+        {% if unidades_eliminadas_en_deposito %}
+        <div class="mb-6 rounded-xl border border-orange-200 dark:border-orange-800/60 bg-orange-50 dark:bg-orange-950/30 px-4 py-3 text-sm text-orange-900 dark:text-orange-200">
+            <p class="font-semibold"><i class="fas fa-info-circle mr-1.5"></i> Unidades no listadas abajo</p>
+            <p class="mt-1 text-orange-800/90 dark:text-orange-300">
+                Hay <strong>{{ unidades_eliminadas_en_deposito }}</strong> unidad(es) dadas de <strong>baja lógica</strong> que siguen con este depósito en base de datos.
+                No aparecen en esta tabla operativa; revisá su <strong>Historial</strong> (ventas) por ID.
+            </p>
+        </div>
+        {% endif %}
+
+        {% if cliente_asignado %}
+        <div class="mb-8 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-lg p-4 flex items-center gap-3">
+            <i class="fas fa-building text-amber-600 dark:text-amber-400 text-lg"></i>
+            <div>
+                <span class="text-sm font-bold text-amber-800 dark:text-amber-200">Depósito asignado a:</span>
+                <a href="/ui/ventas/clientes/{{ cliente_asignado.pk }}" class="text-sm font-semibold text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300 underline ml-1">{{ cliente_asignado.nombre }}</a>
+                <span class="text-xs text-amber-600 dark:text-amber-400 ml-2">Las unidades permanecen aquí hasta ser entregadas via Remito</span>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Unidades en el Depósito -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden mb-8">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3 bg-indigo-50/70 dark:bg-indigo-950/30">
+                <i class="fas fa-boxes text-2xl text-indigo-500"></i>
+                <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">Unidades en Stock</h2>
+            </div>
+
+            {% if unidades %}
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">ID</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Modelo</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Estado</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Talle</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Costo Total</th>
+                                <th class="px-6 py-3 text-center text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                            {% for unidad in unidades %}
+                                <tr class="hover:bg-slate-50 dark:hover:bg-slate-850/50 transition">
+                                    <td class="px-6 py-4 text-sm font-bold text-indigo-600 dark:text-indigo-400">#{{ unidad.pk }}</td>
+                                    <td class="px-6 py-4 text-sm">
+                                        {% if unidad.modelo %}
+                                            <div class="font-semibold text-slate-900 dark:text-slate-100">{{ unidad.modelo.nombre }}</div>
+                                            <div class="text-xs text-slate-600 dark:text-slate-400">{{ unidad.modelo.get_genero_display }}</div>
+                                        {% else %}
+                                            <div class="font-semibold text-slate-900 dark:text-slate-100">Personalizada</div>
+                                            {% if unidad.notas_medidas %}
+                                                <div class="text-xs text-slate-600 dark:text-slate-400">{{ unidad.notas_medidas }}</div>
+                                            {% endif %}
+                                        {% endif %}
+                                    </td>
+                                    <td class="px-6 py-4 text-sm">
+                                        <span class="px-3 py-1 bg-green-100 dark:bg-green-950/50 text-green-800 dark:text-green-300 rounded-full text-xs font-bold">
+                                            {{ unidad.get_estado_produccion_display }}
+                                        </span>
+                                    </td>
+                                    <td class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">
+                                        {% if unidad.modelo %}{{ unidad.modelo.talle }}{% else %}—{% endif %}
+                                    </td>
+                                    <td class="px-6 py-4 text-sm font-bold text-slate-900 dark:text-slate-100">${{ unidad.costo_total }}</td>
+                                    <td class="px-6 py-4 text-center">
+                                        <div class="flex items-center justify-center gap-2">
+                                            {% if not cliente_asignado %}
+                                            <a href="/ui/ventas/nuevo-pedido"
+                                               class="btn-action-emerald inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-bold transition">
+                                                <i class="fas fa-bolt"></i> Vender
+                                            </a>
+                                            <a href="/ui/stock"
+                                               class="btn-action-red inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-bold transition">
+                                                <i class="fas fa-arrow-left"></i> Retornar
+                                            </a>
+                                            {% else %}
+                                            <span class="inline-flex items-center gap-1 px-3 py-2 bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 rounded-lg text-xs font-bold">
+                                                <i class="fas fa-lock"></i> Reservado
+                                            </span>
+                                            {% endif %}
+                                        </div>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="px-6 py-12 text-center">
+                    <i class="fas fa-inbox text-5xl text-slate-300 dark:text-slate-600 mb-4"></i>
+                    <p class="text-slate-600 dark:text-slate-400 font-medium">No hay unidades en este depósito</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Historial de Movimientos -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center gap-3 bg-orange-50/70 dark:bg-orange-950/30">
+                <i class="fas fa-history text-2xl text-orange-500"></i>
+                <h2 class="text-xl font-bold text-slate-900 dark:text-slate-100">Historial de Movimientos</h2>
+            </div>
+
+            {% if movimientos %}
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead class="bg-slate-50 dark:bg-slate-850 border-b border-slate-200 dark:border-slate-800">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Tipo</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Unidad</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Usuario</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Fecha</th>
+                                <th class="px-6 py-3 text-left text-xs font-bold text-slate-700 dark:text-slate-300 uppercase">Notas</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                            {% for movimiento in movimientos %}
+                                <tr class="hover:bg-slate-50 dark:hover:bg-slate-850/50 transition">
+                                    <td class="px-6 py-4 text-sm">
+                                        {% if movimiento.tipo_movimiento == 'ENTRADA' %}
+                                            <span class="inline-flex items-center gap-2 px-3 py-1 bg-green-100 dark:bg-green-950/50 text-green-800 dark:text-green-300 rounded-full text-xs font-bold">
+                                                <i class="fas fa-arrow-right"></i> Entrada
+                                            </span>
+                                        {% else %}
+                                            <span class="inline-flex items-center gap-2 px-3 py-1 bg-red-100 dark:bg-red-950/50 text-red-800 dark:text-red-300 rounded-full text-xs font-bold">
+                                                <i class="fas fa-arrow-left"></i> Salida
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="px-6 py-4 text-sm">
+                                        <div class="font-semibold text-slate-900 dark:text-slate-100">#{{ movimiento.unidad_fisica.pk }}</div>
+                                        <div class="text-xs text-slate-600 dark:text-slate-400">{{ movimiento.unidad_fisica.modelo.nombre }}</div>
+                                    </td>
+                                    <td class="px-6 py-4 text-sm text-slate-700 dark:text-slate-300">
+                                        {% if movimiento.usuario %}
+                                            {{ movimiento.usuario_nombre }}
+                                        {% else %}
+                                            <span class="text-slate-400 dark:text-slate-500 italic">Sistema</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-400 font-mono">
+                                        {{ movimiento.fecha }}
+                                    </td>
+                                    <td class="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">
+                                        {% if movimiento.notas %}
+                                            {{ movimiento.notas }}
+                                        {% else %}
+                                            <span class="text-slate-400 dark:text-slate-500 italic">—</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <div class="px-6 py-12 text-center">
+                    <i class="fas fa-inbox text-5xl text-slate-300 dark:text-slate-600 mb-4"></i>
+                    <p class="text-slate-600 dark:text-slate-400 font-medium">Sin movimientos registrados</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Panel Rust — {{ app_name }}{% endblock %}
+{% block page_title %}Panel Ejecutivo ({{ periodo }}){% endblock %}
+{% block content %}
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Facturación {{ periodo }}</p>
+        <p class="text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1">${{ facturado_ars }}</p>
+        <p class="text-xs text-slate-500 mt-1">{{ total_pedidos }} pedidos</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Utilidad Operativa</p>
+        <p class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">${{ utilidad_ars }}</p>
+        <p class="text-xs text-slate-500 mt-1">P&amp;L período actual</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Stock Valorizado (Costo)</p>
+        <p class="text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-1">${{ stock_costo_ars }}</p>
+        <p class="text-xs text-slate-500 mt-1">{{ stock_unidades }} unidades activas</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Alertas Activas</p>
+        <p class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{{ alertas_no_leidas }}</p>
+        <p class="text-xs text-slate-500 mt-1"><a href="/ui/notificaciones" class="hover:underline">Ver bandeja</a></p>
+    </div>
+</div>
+
+<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+    <h2 class="text-base font-bold mb-4">Accesos Rápidos (Rust SSR + HTMX)</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 text-sm">
+        <a href="/ui/ventas/nuevo-pedido" class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500 font-medium"><i class="fas fa-plus mr-2 text-indigo-500"></i>Nuevo Pedido</a>
+        <a href="/ui/stock" class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500 font-medium"><i class="fas fa-boxes-stacked mr-2 text-indigo-500"></i>Stock Valorizado</a>
+        <a href="/ui/costos/devaluacion" class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500 font-medium"><i class="fas fa-dollar-sign mr-2 text-indigo-500"></i>Sim. Devaluación</a>
+        <a href="/ui/fiscal/posicion-iva" class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500 font-medium"><i class="fas fa-file-invoice mr-2 text-indigo-500"></i>Posición IVA</a>
+        <a href="/ui/ml/simular-push" class="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500 font-medium"><i class="fas fa-tags mr-2 text-indigo-500"></i>Push Precios ML</a>
+    </div>
+</div>
+{% endblock %}

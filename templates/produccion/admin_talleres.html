@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Admin Talleres — {{ app_name }}{% endblock %}
+{% block page_title %}Talleres de Producción ({{ talleres|length }}){% endblock %}
+{% block content %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
+                <tr><th class="px-4 py-3">Taller</th><th class="px-4 py-3">Tipo</th><th class="px-4 py-3">En Curso</th><th class="px-4 py-3">Deuda Pendiente</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                {% for t in talleres %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td class="px-4 py-3 font-semibold">{{ t.taller }}</td>
+                    <td class="px-4 py-3">{{ t.tipo }}</td>
+                    <td class="px-4 py-3 font-mono">{{ t.en_curso }}</td>
+                    <td class="px-4 py-3 font-mono">${{ t.deuda_total_ars }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

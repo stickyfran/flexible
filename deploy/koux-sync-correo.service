@@ -1,0 +1,10 @@
+[Unit]
+Description=Koux Flexible Correo Argentino Sync (Rust koux-cli)
+After=network.target mariadb.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/kouxinator
+EnvironmentFile=/home/ubuntu/kouxinator/rust/.env.prod
+ExecStart=/home/ubuntu/kouxinator/rust/target/release/koux-cli sync-correo

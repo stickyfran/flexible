@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Estado de Resultados P&amp;L — {{ app_name }}{% endblock %}
+{% block page_title %}Estado de Resultados P&amp;L ({{ periodo }}){% endblock %}
+{% block content %}
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4" hx-get="/ui/costos/estado-resultados?periodo={{ periodo }}" hx-trigger="every 120s" hx-swap="outerHTML">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <div class="text-xs uppercase text-slate-500">Ventas Netas</div>
+        <div class="text-xl font-bold font-mono mt-1">${{ ventas_totales_ars }}</div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <div class="text-xs uppercase text-slate-500">CMV</div>
+        <div class="text-xl font-bold font-mono mt-1">${{ cmv_total_ars }}</div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <div class="text-xs uppercase text-slate-500">Costos Fijos</div>
+        <div class="text-xl font-bold font-mono mt-1">${{ costos_fijos_ars }}</div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+        <div class="text-xs uppercase text-slate-500">Utilidad Operativa</div>
+        <div class="text-xl font-bold font-mono mt-1 text-emerald-600">${{ utilidad_operativa_ars }}</div>
+    </div>
+</div>
+{% endblock %}

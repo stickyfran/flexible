@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}{{ form_title }} - {{ app_name }}{% endblock %}
+{% block page_title %}{{ form_title }}{% endblock %}
+{% block content %}
+<div class="max-w-4xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+    <form method="post" action="{{ action_url }}" class="space-y-5 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Tipo</label>
+                <select name="tipo" class="select select-bordered select-sm w-full">
+                    <option value="1" {% if comp.tipo == 1 %}selected{% endif %}>Factura A (1)</option>
+                    <option value="6" {% if comp.tipo == 6 %}selected{% endif %}>Factura B (6)</option>
+                    <option value="11" {% if comp.tipo == 11 %}selected{% endif %}>Factura C (11)</option>
+                    <option value="3" {% if comp.tipo == 3 %}selected{% endif %}>NC A (3)</option>
+                    <option value="8" {% if comp.tipo == 8 %}selected{% endif %}>NC B (8)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Punto de Venta</label>
+                <input type="number" name="punto_venta" value="{{ comp.punto_venta }}" required class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Número</label>
+                <input type="number" name="numero" value="{{ comp.numero }}" required class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Condición IVA Emisor</label>
+                <select name="condicion_iva_emisor" class="select select-bordered select-sm w-full">
+                    <option value="RI" {% if comp.condicion_iva_emisor == "RI" %}selected{% endif %}>RI</option>
+                    <option value="MT" {% if comp.condicion_iva_emisor == "MT" %}selected{% endif %}>MT</option>
+                    <option value="EX" {% if comp.condicion_iva_emisor == "EX" %}selected{% endif %}>EX</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Fecha Emisión</label>
+                <input type="date" name="fecha_emision" value="{{ comp.fecha_emision }}" required class="input input-bordered input-sm w-full" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Fecha Contable</label>
+                <input type="date" name="fecha_contable" value="{{ comp.fecha_contable }}" required class="input input-bordered input-sm w-full" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">CUIT Emisor</label>
+                <input type="text" name="cuit_emisor" value="{{ comp.cuit_emisor }}" required class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Razón Social Emisor</label>
+                <input type="text" name="razon_social_emisor" value="{{ comp.razon_social_emisor }}" required class="input input-bordered input-sm w-full" />
+            </div>
+        </div>
+
+        <div class="divider text-xs">Importes e IVA</div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Neto Gravado</label>
+                <input type="number" step="0.01" name="neto_gravado" value="{{ comp.neto_gravado }}" class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Neto No Gravado</label>
+                <input type="number" step="0.01" name="neto_no_gravado" value="{{ comp.neto_no_gravado }}" class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Exento</label>
+                <input type="number" step="0.01" name="exento" value="{{ comp.exento }}" class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">IVA 21%</label>
+                <input type="number" step="0.01" name="iva_21" value="{{ comp.iva_21 }}" class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">IVA 10.5%</label>
+                <input type="number" step="0.01" name="iva_105" value="{{ comp.iva_105 }}" class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">IVA 27%</label>
+                <input type="number" step="0.01" name="iva_27" value="{{ comp.iva_27 }}" class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">IVA 5%</label>
+                <input type="number" step="0.01" name="iva_5" value="{{ comp.iva_5 }}" class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">IVA 2.5%</label>
+                <input type="number" step="0.01" name="iva_25" value="{{ comp.iva_25 }}" class="input input-bordered input-sm w-full font-mono" />
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-4">
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Perc. IVA</label>
+                <input type="number" step="0.01" name="percepciones_iva" value="{{ comp.percepciones_iva }}" class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Perc. IIBB</label>
+                <input type="number" step="0.01" name="percepciones_iibb" value="{{ comp.percepciones_iibb }}" class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Ret. IVA</label>
+                <input type="number" step="0.01" name="retenciones_iva" value="{{ comp.retenciones_iva }}" class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Ret. IIBB</label>
+                <input type="number" step="0.01" name="retenciones_iibb" value="{{ comp.retenciones_iibb }}" class="input input-bordered input-sm w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Ret. Ganancias</label>
+                <input type="number" step="0.01" name="retenciones_ganancias" value="{{ comp.retenciones_ganancias }}" class="input input-bordered input-sm w-full font-mono" />
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+            <label class="label cursor-pointer justify-start gap-3">
+                <input type="checkbox" name="credito_fiscal_computable" value="1" {% if comp.credito_fiscal_computable %}checked{% endif %} class="checkbox checkbox-sm" />
+                <span class="label-text">Crédito Fiscal Computable</span>
+            </label>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Notas</label>
+                <input type="text" name="notas" value="{{ comp.notas }}" class="input input-bordered input-sm w-full" />
+            </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+            <a href="/ui/fiscal/comprobantes-compra" class="btn btn-sm btn-outline">Cancelar</a>
+            <button type="submit" class="btn btn-sm btn-primary">Guardar Comprobante</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

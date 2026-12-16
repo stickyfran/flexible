@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% block title %}Comprobantes de Compra - {{ app_name }}{% endblock %}
+{% block page_title %}Comprobantes de Compra{% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <form method="get" action="/ui/fiscal/comprobantes-compra" class="flex flex-wrap items-end gap-2 text-sm">
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Período Contable</label>
+                <input type="month" name="periodo" value="{{ periodo }}" class="input input-bordered input-sm" />
+            </div>
+            <div>
+                <label class="block text-xs text-slate-500 mb-1">Proveedor / CUIT</label>
+                <input type="text" name="q" value="{{ q }}" placeholder="Razón social o CUIT..." class="input input-bordered input-sm w-56" />
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary">Filtrar</button>
+        </form>
+        <div class="flex items-center gap-2">
+            <a href="/ui/fiscal/comprobantes-compra/crear" class="btn btn-sm btn-success text-white">+ Nuevo Comprobante</a>
+            <a href="/ui/fiscal" class="btn btn-sm btn-outline">Panel Fiscal</a>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+            <div class="text-xs text-slate-500 uppercase">Comprobantes</div>
+            <div class="text-2xl font-bold mt-1">{{ total_count }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+            <div class="text-xs text-slate-500 uppercase">Crédito Fiscal IVA</div>
+            <div class="text-2xl font-bold font-mono text-indigo-600 mt-1">${{ total_iva }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+            <div class="text-xs text-slate-500 uppercase">Total Compras</div>
+            <div class="text-2xl font-bold font-mono text-slate-800 dark:text-slate-100 mt-1">${{ total_compras }}</div>
+        </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto shadow-sm">
+        <table class="table table-sm w-full">
+            <thead>
+                <tr class="text-xs uppercase text-slate-500">
+                    <th>Fecha</th>
+                    <th>Comprobante</th>
+                    <th>Emisor</th>
+                    <th>CUIT</th>
+                    <th class="text-right">Neto Grav.</th>
+                    <th class="text-right">IVA</th>
+                    <th class="text-right">Total</th>
+                    <th>CF Comp.</th>
+                    <th class="text-right">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in comprobantes %}
+                <tr class="hover">
+                    <td class="font-mono text-xs">{{ c.fecha_contable }}</td>
+                    <td>
+                        <span class="badge badge-sm badge-outline">{{ c.tipo_label }}</span>
+                        <span class="font-mono text-xs ml-1">{{ c.numero_fmt }}</span>
+                    </td>
+                    <td class="font-medium">{{ c.razon_social_emisor }}</td>
+                    <td class="font-mono text-xs">{{ c.cuit_emisor }}</td>
+                    <td class="text-right font-mono">${{ c.neto_gravado }}</td>
+                    <td class="text-right font-mono">${{ c.iva_total }}</td>
+                    <td class="text-right font-mono font-semibold">${{ c.total }}</td>
+                    <td>
+                        {% if c.credito_fiscal_computable %}
+                            <span class="badge badge-xs badge-success">Sí</span>
+                        {% else %}
+                            <span class="badge badge-xs badge-ghost">No</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-right space-x-1 whitespace-nowrap">
+                        <a href="/ui/fiscal/comprobantes-compra/{{ c.id }}/editar" class="btn btn-xs btn-outline">Editar</a>
+                        <button hx-post="/ui/fiscal/comprobantes-compra/{{ c.id }}/eliminar"
+                                hx-confirm="¿Eliminar este comprobante de compra?"
+                                hx-target="closest tr"
+                                hx-swap="outerHTML"
+                                class="btn btn-xs btn-ghost text-rose-600">Eliminar</button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="9" class="text-center py-6 text-slate-400">No hay comprobantes de compra para el período.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

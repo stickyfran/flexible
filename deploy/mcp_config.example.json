@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "koux-copilot-rust": {
+      "command": "/home/kes/Documentos/Programando/kouxflexible/kouxinator/rust/target/release/koux-mcp",
+      "env": {
+        "DATABASE_URL": "mysql://koux:koux@127.0.0.1:3307/koux_test"
+      }
+    }
+  }
+}

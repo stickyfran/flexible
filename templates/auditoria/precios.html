@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Historial de Precios — {{ app_name }}{% endblock %}
+{% block page_title %}Historial de Precios ({{ total_historial_insumos }} insumos / {{ total_historical_modelos }} modelos){% endblock %}
+{% block content %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center text-xs">
+        <span class="text-slate-500">Últimos cambios de costos de insumos</span>
+        <a href="/ui/auditoria" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Auditoría General</a>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left" hx-get="/ui/auditoria/precios" hx-trigger="every 60s" hx-swap="outerHTML">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
+                <tr><th class="px-4 py-3">ID</th><th class="px-4 py-3">Insumo</th><th class="px-4 py-3">Costo</th><th class="px-4 py-3">Moneda</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                {% for h in ultimos_insumos %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td class="px-4 py-3 font-mono text-xs">#{{ h.id }}</td>
+                    <td class="px-4 py-3 font-semibold">{{ h.insumo }}</td>
+                    <td class="px-4 py-3 font-mono">${{ h.costo_unitario }}</td>
+                    <td class="px-4 py-3">{{ h.moneda }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

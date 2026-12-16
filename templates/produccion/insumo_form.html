@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}{% if is_edit %}Editar Insumo{% else %}Nuevo Insumo{% endif %} - Koux{% endblock %}
+{% block header_title %}{% if is_edit %}Editar Insumo: {{ insumo.nombre }}{% else %}Nuevo Insumo{% endif %}{% endblock %}
+{% block header_subtitle %}Producción · Gestión de materias primas{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 md:p-8">
+        <div class="flex items-center justify-between mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400">
+                    <i class="fas fa-box-open"></i>
+                </div>
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900 dark:text-white">{% if is_edit %}Editar Insumo{% else %}Nuevo Insumo{% endif %}</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Completá los datos del insumo o materia prima.</p>
+                </div>
+            </div>
+            <a href="/ui/insumos" class="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition">
+                <i class="fas fa-arrow-left mr-1"></i> Volver
+            </a>
+        </div>
+
+        {% if error_msg %}
+        <div class="mb-5 p-3.5 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-sm">
+            <i class="fas fa-exclamation-circle mr-1.5"></i> {{ error_msg }}
+        </div>
+        {% endif %}
+
+        <form method="post" class="space-y-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="md:col-span-2">
+                    <label for="id_nombre" class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Nombre *</label>
+                    <input type="text" name="nombre" id="id_nombre" required maxlength="100"
+                           value="{% if insumo %}{{ insumo.nombre }}{% endif %}"
+                           placeholder="Ej: Cuero Vacuno Flor"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                </div>
+
+                <div>
+                    <label for="id_unidad_medida" class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Unidad de Medida *</label>
+                    <input type="text" name="unidad_medida" id="id_unidad_medida" required maxlength="30"
+                           value="{% if insumo %}{{ insumo.unidad_medida }}{% else %}m2{% endif %}"
+                           placeholder="Ej: m2, unidad, metro, kg"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                </div>
+
+                <div>
+                    <label for="id_moneda" class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Moneda *</label>
+                    <select name="moneda" id="id_moneda"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                        <option value="ARS" {% if not insumo or insumo.moneda == "ARS" %}selected{% endif %}>ARS (Pesos)</option>
+                        <option value="USD" {% if insumo and insumo.moneda == "USD" %}selected{% endif %}>USD (Dólares)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="id_costo_unitario" class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Costo Unitario *</label>
+                    <input type="number" step="0.01" min="0" name="costo_unitario" id="id_costo_unitario" required
+                           value="{% if insumo %}{{ insumo.costo_unitario }}{% else %}0.00{% endif %}"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                </div>
+
+                <div>
+                    <label for="id_stock_minimo" class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Stock Mínimo</label>
+                    <input type="number" step="0.01" min="0" name="stock_minimo" id="id_stock_minimo"
+                           value="{% if insumo %}{{ insumo.stock_minimo }}{% else %}0.00{% endif %}"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                </div>
+
+                <div class="md:col-span-2">
+                    <label for="id_proveedor" class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Proveedor</label>
+                    <input type="text" name="proveedor" id="id_proveedor" maxlength="100"
+                           value="{% if insumo and insumo.proveedor %}{{ insumo.proveedor }}{% endif %}"
+                           placeholder="Nombre del proveedor (opcional)"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                </div>
+
+                <div class="md:col-span-2">
+                    <label for="id_descripcion" class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5">Descripción</label>
+                    <textarea name="descripcion" id="id_descripcion" rows="3"
+                              placeholder="Notas o detalles adicionales..."
+                              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">{% if insumo and insumo.descripcion %}{{ insumo.descripcion }}{% endif %}</textarea>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800">
+                <a href="/ui/insumos" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                    Cancelar
+                </a>
+                <button type="submit" class="btn-action-indigo px-5 py-2.5 rounded-xl font-bold text-sm transition flex items-center gap-2">
+                    <i class="fas fa-save"></i> {% if is_edit %}Guardar Cambios{% else %}Crear Insumo{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

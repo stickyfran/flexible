@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Calculadora Precio Objetivo — {{ app_name }}{% endblock %}
+{% block page_title %}Calculadora Precio Objetivo{% endblock %}
+{% block content %}
+<div class="space-y-6 max-w-3xl">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <form hx-get="/ui/mkt/precio-objetivo" hx-target="body" hx-swap="outerHTML" class="flex flex-wrap items-end gap-3">
+            <div>
+                <label class="block text-xs uppercase text-slate-500 font-semibold mb-1">Costo ARS</label>
+                <input type="number" step="0.01" name="costo" value="{{ costo }}"
+                       class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2 text-sm font-mono w-32">
+            </div>
+            <div>
+                <label class="block text-xs uppercase text-slate-500 font-semibold mb-1">Margen %</label>
+                <input type="number" step="0.1" name="margen" value="{{ margen }}"
+                       class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2 text-sm font-mono w-24">
+            </div>
+            <div>
+                <label class="block text-xs uppercase text-slate-500 font-semibold mb-1">Comisión %</label>
+                <input type="number" step="0.1" name="comision" value="{{ comision }}"
+                       class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2 text-sm font-mono w-24">
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold cursor-pointer">Calcular</button>
+        </form>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Precio Sugerido</div>
+            <div class="text-xl font-bold font-mono mt-1">${{ precio_venta_sugerido_ars }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Precio Comercial Redondeado</div>
+            <div class="text-xl font-bold font-mono mt-1 text-indigo-600">${{ precio_redondeado_comercial_ars }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Ganancia Estimada / Unidad</div>
+            <div class="text-xl font-bold font-mono mt-1 text-emerald-600">${{ ganancia_estimada_por_unidad_ars }}</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

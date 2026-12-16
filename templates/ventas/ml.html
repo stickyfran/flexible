@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Mercado Libre — {{ app_name }}{% endblock %}
+{% block page_title %}Operación Mercado Libre{% endblock %}
+{% block content %}
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6" hx-get="/ui/ml" hx-trigger="every 60s" hx-swap="outerHTML">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <p class="text-xs uppercase text-slate-400 font-semibold">Publicaciones Vinculadas</p>
+        <p class="text-2xl font-bold mt-1">{{ publicaciones_vinculadas }}</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <p class="text-xs uppercase text-slate-400 font-semibold">Preguntas Sin Responder</p>
+        <p class="text-2xl font-bold mt-1">{{ preguntas_sin_responder }}</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <p class="text-xs uppercase text-slate-400 font-semibold">Reclamos Abiertos</p>
+        <p class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">{{ reclamos_abiertos }}</p>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <p class="text-xs uppercase text-slate-400 font-semibold">Ítems Sin Vínculo</p>
+        <p class="text-2xl font-bold mt-1">{{ items_pendientes }}</p>
+    </div>
+</div>
+<div class="flex flex-wrap gap-3 text-sm">
+    <a href="/ui/ml/pendientes" class="px-4 py-2 rounded-xl bg-amber-600 text-white font-semibold">Ítems Pendientes ({{ items_pendientes }})</a>
+    <a href="/ui/ml/reclamos" class="px-4 py-2 rounded-xl bg-indigo-600 text-white font-semibold">Ver Reclamos y Preguntas</a>
+    <a href="/ui/ml/precios" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Publicaciones y Márgenes</a>
+    <a href="/ui/ml/simular-push" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Simular Push Precios</a>
+</div>
+{% endblock %}

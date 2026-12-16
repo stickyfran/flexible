@@ -1,0 +1,73 @@
+(function () {
+  var section   = document.getElementById('dc-about-section');
+  var progress  = document.getElementById('dc-progress');
+  var bioToggle = document.getElementById('dc-bio-toggle');
+  var bioMore   = document.querySelector('.dc-about__more-content');
+
+  var reelVid      = document.getElementById('dc-reel-video');
+  var playerLbl    = document.getElementById('dc-player-label');
+  var playerFrame  = document.getElementById('dc-bottom-player');
+  var workItems    = document.querySelectorAll('.dc-work-item');
+
+  var defaultVideo = 'https://dcalcagno.com/wp-content/uploads/revslider/dcalca/LEICA_100_anos__Short_film-Trim.webm';
+  var defaultLabel = 'FEATURED REEL PREVIEW';
+
+  /* 1. Interactive Video Preview */
+  if (reelVid && workItems.length > 0) {
+    for (var i = 0; i < workItems.length; i++) {
+      (function(item) {
+        var videoUrl = item.getAttribute('data-video');
+        var itemTitle = item.querySelector('strong') ? item.querySelector('strong').innerText : 'PREVIEW';
+
+        function playPreview() {
+          if (videoUrl) {
+            reelVid.src = videoUrl;
+            reelVid.play().catch(function(){});
+            if (playerLbl) playerLbl.innerText = 'PREVIEW: ' + itemTitle;
+          }
+        }
+
+        item.addEventListener('mouseenter', playPreview);
+
+        item.addEventListener('mouseleave', function() {
+          reelVid.src = defaultVideo;
+          reelVid.play().catch(function(){});
+          if (playerLbl) playerLbl.innerText = defaultLabel;
+        });
+
+        item.addEventListener('click', function(e) {
+          playPreview();
+        });
+      })(workItems[i]);
+    }
+  }
+
+  /* 2. Mobile Bio Expand/Collapse Toggle */
+  if (bioToggle && bioMore) {
+    bioToggle.addEventListener('click', function () {
+      if (bioMore.classList.contains('is-expanded')) {
+        bioMore.classList.remove('is-expanded');
+        bioToggle.innerText = 'Read Full Bio';
+      } else {
+        bioMore.classList.add('is-expanded');
+        bioToggle.innerText = 'Show Less';
+      }
+    });
+  }
+
+  /* 3. Scroll Progress Bar */
+  if (progress && section) {
+    function updateProgress() {
+      var rect     = section.getBoundingClientRect();
+      var sectionH = section.offsetHeight;
+      var windowH  = window.innerHeight;
+      var scrolled = Math.max(0, -rect.top);
+      var total    = sectionH - windowH;
+      if (total <= 0) { progress.style.width = '100%'; return; }
+      var pct = Math.min(100, Math.max(0, (scrolled / total) * 100));
+      progress.style.width = pct + '%';
+    }
+    window.addEventListener('scroll', updateProgress, { passive: true });
+    updateProgress();
+  }
+})();

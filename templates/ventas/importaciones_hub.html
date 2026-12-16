@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Importaciones Omnicanal — {{ app_name }}{% endblock %}
+{% block page_title %}Centro de Importaciones{% endblock %}
+{% block content %}
+<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+            <h3 class="font-bold text-base text-amber-600"><i class="fas fa-store mr-2"></i>Mercado Libre</h3>
+            <span class="badge badge-warning">{{ ml_pendientes }} pendientes</span>
+        </div>
+        <p class="text-xs text-slate-500">Sincronización de órdenes, publicaciones vinculadas ({{ ml_publicaciones }}), reclamos abiertos ({{ ml_reclamos }}) y preguntas.</p>
+        <div class="flex flex-wrap gap-2">
+            <a href="/ui/importaciones/mercadolibre" class="btn btn-xs btn-warning">Abrir Importador ML</a>
+            <a href="/ui/ml/pendientes" class="btn btn-xs btn-outline">Ítems Pendientes</a>
+            <a href="/ui/ml/reclamos" class="btn btn-xs btn-outline">Reclamos y Preguntas</a>
+            <a href="/ui/ml/precios" class="btn btn-xs btn-outline">Precios ML</a>
+        </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+            <h3 class="font-bold text-base text-purple-600"><i class="fas fa-globe mr-2"></i>WooCommerce / Prontera</h3>
+            <span class="badge badge-primary">{{ web_pedidos }} pedidos Web</span>
+        </div>
+        <p class="text-xs text-slate-500">Importación de órdenes desde la tienda online WordPress/WooCommerce y administración visual de Prontera SPA.</p>
+        <div class="flex flex-wrap gap-2">
+            <a href="/ui/importaciones/woocommerce" class="btn btn-xs btn-primary">Abrir Importador Woo</a>
+            <a href="/ui/ventas/prontera" class="btn btn-xs btn-outline">Prontera SPA</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

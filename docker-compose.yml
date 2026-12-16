@@ -1,0 +1,18 @@
+services:
+  db:
+    image: docker.io/library/mariadb:11.8
+    container_name: koux-testdb
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: koux_test
+      MARIADB_USER: koux
+      MARIADB_PASSWORD: koux
+    ports:
+      - "127.0.0.1:3307:3306"
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      retries: 30

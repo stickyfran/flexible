@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full overflow-x-hidden">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="view-transition" content="same-origin">
+    <script>
+    (function(){
+        var html = document.documentElement;
+        try {
+            var darkThemes = {dark:1,dracula:1,synthwave:1,sunset:1,coffee:1,luxury:1,dim:1,business:1,night:1,forest:1,black:1,abyss:1};
+            var lightPref = localStorage.getItem('koux-light-theme') || 'flexiblebeta';
+            var darkPref = localStorage.getItem('koux-dark-theme') || 'dark';
+            var savedDaisy = localStorage.getItem('koux-daisytheme');
+            if (savedDaisy) {
+                if (darkThemes[savedDaisy]) darkPref = savedDaisy;
+                else lightPref = savedDaisy;
+            }
+            var storedMode = localStorage.getItem('koux-theme');
+            var isDark = storedMode ? (storedMode === 'dark') : (savedDaisy ? !!darkThemes[savedDaisy] : false);
+            html.setAttribute('data-theme', isDark ? darkPref : lightPref);
+            if (isDark) html.classList.add('dark'); else html.classList.remove('dark');
+            var savedAccent = localStorage.getItem('koux-accent');
+            if (savedAccent && savedAccent !== 'indigo') html.setAttribute('data-accent', savedAccent);
+        } catch(e) {}
+    })();
+    </script>
+    <script src="/static/js/theme-registry.js"></script>
+    <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
+    <title>{% block title %}{{ app_name }}{% endblock %}</title>
+    <link rel="stylesheet" href="/static/css/output.css?v=6">
+    <link rel="stylesheet" href="/static/css/dark-mode.css?v=6">
+    <link rel="stylesheet" href="/static/fontawesome/css/all.min.css">
+    <script>
+    window.kouxReady = function(fn) {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true });
+        else fn();
+    };
+    /* ── PrecioFormatter: formatea inputs monetarios con separador de miles ── */
+    var PrecioFormatter = (function() {
+        var MAX_VALUE = 9999999999999;
+        var MAX_DIGITS = 13;
+        function parse(str) {
+            return parseFloat(String(str).replace(/\./g, '').replace(',', '.')) || 0;
+        }
+        function set(input, rawValue) {
+            var n = Math.round(parseFloat(rawValue) || 0);
+            input.value = n > 0 ? n.toLocaleString('es-AR') : '';
+        }
+        function attach(input) {
+            if (input._pfBound) return;
+            input._pfBound = true;
+            input.addEventListener('input', function() {
+                var digits = this.value.replace(/[^0-9]/g, '');
+                if (digits === '') { this.value = ''; clearError(this); return; }
+                if (digits.length > MAX_DIGITS) {
+                    digits = digits.slice(0, MAX_DIGITS);
+                    showError(this, 'Máximo ' + MAX_DIGITS + ' dígitos');
+                } else {
+                    clearError(this);
+                }
+                var cursor = this.selectionEnd, oldLen = this.value.length;
+                this.value = parseInt(digits, 10).toLocaleString('es-AR');
+                try { this.setSelectionRange(cursor + this.value.length - oldLen, cursor + this.value.length - oldLen); } catch(e) {}
+            });
+        }
+        function validate(input) {
+            var raw = input.value;
+            if (!raw || raw.trim() === '') return { valid: true };
+            var parsed = parse(raw);
+            if (parsed > MAX_VALUE) return { valid: false, msg: 'El valor excede el máximo permitido' };
+            if (isNaN(parsed) || parsed < 0) return { valid: false, msg: 'Ingresá un número válido' };
+            return { valid: true };
+        }
+        function showError(input, msg) {
+            input.classList.add('pf-error-state');
+            var err = input.parentNode.querySelector('.pf-error-msg');
+            if (!err) {
+                err = document.createElement('p');
+                err.className = 'pf-error-msg';
+                input.parentNode.insertBefore(err, input);
+            }
+            err.textContent = msg;
+        }
+        function clearError(input) {
+            input.classList.remove('pf-error-state');
+            var err = input.parentNode.querySelector('.pf-error-msg');
+            if (err) err.remove();
+        }
+        function init(scope) {
+            (scope || document).querySelectorAll('[data-pf]').forEach(function(inp) {
+                var raw = parseFloat(inp.value) || 0;
+                inp.value = raw > 0 ? Math.round(raw).toLocaleString('es-AR') : '';
+                attach(inp);
+            });
+        }
+        function bindForms(scope) {
+            (scope || document).querySelectorAll('form').forEach(function(form) {
+                if (form._pfBound) return;
+                form._pfBound = true;
+                form.addEventListener('submit', function(e) {
+                    var hasErrors = false;
+                    var fid = form.getAttribute('id');
+                    var allInputs = form.querySelectorAll('[data-pf]');
+                    if (fid) {
+                        var external = document.querySelectorAll('[data-pf][form="' + fid + '"]');
+                        allInputs = new Set([...allInputs, ...external]);
+                    }
+                    allInputs.forEach(function(inp) {
+                        inp.value = parse(inp.value) || 0;
+                        var result = validate(inp);
+                        if (!result.valid) {
+                            showError(inp, result.msg);
+                            hasErrors = true;
+                        } else {
+                            clearError(inp);
+                        }
+                    });
+                    if (hasErrors) {
+                        e.preventDefault();
+                        e.stopPropagation();
+                    }
+                });
+            });
+        }
+        var ready = function(fn) { document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', fn) : fn(); };
+        ready(function() { init(document); bindForms(document); });
+        return { parse: parse, set: set, attach: attach, init: init, bindForms: bindForms, validate: validate, showError: showError, clearError: clearError };
+    })();
+    </script>
+    <script src="/static/js/htmx.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js" defer></script>
+    <style>
+      :root { --sidebar-offset: 0px; }
+      @media (min-width: 768px) {
+        :root { --sidebar-offset: 16rem; }
+        html.sidebar-collapsed { --sidebar-offset: 4.25rem; }
+        #sidebar { width: 16rem; transition: width .15s; }
+        #app-main { margin-left: 16rem; width: calc(100% - 16rem); transition: margin-left .15s, width .15s; }
+        html.sidebar-collapsed #sidebar { width: 4.25rem; }
+        html.sidebar-collapsed #sidebar .sb-label,
+        html.sidebar-collapsed #sidebar .sidebar-sub,
+        html.sidebar-collapsed #sidebar .sidebar-footer-info { display: none; }
+        html.sidebar-collapsed #app-main { margin-left: 4.25rem; width: calc(100% - 4.25rem); }
+      }
+      #app-main { min-width: 0; max-width: 100vw; }
+      #app-main main { min-width: 0; max-width: 100%; }
+      #app-main table { max-width: none; }
+      html.privacy-mode .font-mono,
+      html.koux-privacy-mode .font-mono { filter: blur(5px); transition: filter .15s; }
+      html.privacy-mode .font-mono:hover,
+      html.koux-privacy-mode .font-mono:hover { filter: none; }
+
+      /* ── Bottom navigation (mobile only: frosted glass effect) ── */
+      #bottom-nav {
+        display: none;
+        position: fixed;
+        bottom: 0; left: 0; right: 0;
+        z-index: 60;
+        background-color: rgba(255, 255, 255, 0.78);
+        border-top: 1px solid rgba(226, 232, 240, 0.65);
+        backdrop-filter: blur(16px) saturate(180%);
+        -webkit-backdrop-filter: blur(16px) saturate(180%);
+        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.05);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        view-transition-name: bottom-nav;
+      }
+      html.dark #bottom-nav {
+        background-color: rgba(15, 23, 42, 0.82);
+        border-top-color: rgba(51, 65, 85, 0.5);
+        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.35);
+      }
+      .bottom-nav-inner {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: space-around !important;
+        width: 100% !important;
+        height: 56px !important;
+        padding: 0 4px !important;
+      }
+      .bottom-nav-item {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex: 1 1 0% !important;
+        min-width: 0 !important;
+        height: calc(100% - 6px) !important;
+        margin: 3px 2px !important;
+        padding: 3px 2px !important;
+        text-decoration: none !important;
+        color: #94a3b8;
+        border-radius: 12px !important;
+        transition: color 0.15s ease, background-color 0.15s ease, transform 0.1s ease !important;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .bottom-nav-item:active { transform: scale(0.92); }
+      html.dark .bottom-nav-item { color: #64748b; }
+      .bottom-nav-icon {
+        font-size: 17px !important;
+        line-height: 1 !important;
+        margin-bottom: 3px !important;
+        color: var(--btn-c, inherit) !important;
+        opacity: 0.65;
+      }
+      .bottom-nav-label {
+        font-size: 10px !important;
+        line-height: 1.1 !important;
+        white-space: nowrap !important;
+        color: inherit !important;
+      }
+      .bottom-nav-item.active {
+        color: var(--btn-c, #4f46e5) !important;
+        background-color: color-mix(in srgb, var(--btn-c, #4f46e5) 12%, transparent) !important;
+        font-weight: 700 !important;
+      }
+      html.dark .bottom-nav-item.active {
+        color: var(--btn-c, #818cf8) !important;
+        background-color: color-mix(in srgb, var(--btn-c, #818cf8) 18%, transparent) !important;
+      }
+      .bottom-nav-item.active .bottom-nav-icon { opacity: 1 !important; transform: scale(1.08) !important; }
+      .bottom-nav-dot {
+        display: none;
+        width: 4px; height: 4px;
+        border-radius: 9999px;
+        background-color: var(--btn-c, #4f46e5) !important;
+        margin-top: 2px;
+      }
+      .bottom-nav-item.active .bottom-nav-dot { display: block; }
+      @view-transition { navigation: auto; }
+      @keyframes kouxPageEnter {
+        from { opacity: 0; transform: translateY(6px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+      #sidebar { view-transition-name: sidebar; }
+      #app-header { view-transition-name: app-header; }
+      @keyframes kouxHeaderCollapse {
+        from { max-height: 4.5rem; opacity: 1; transform: translateY(0); border-bottom-width: 1px; }
+        to { max-height: 0; opacity: 0; transform: translateY(-100%); border-bottom-width: 0; }
+      }
+      #app-header.koux-hide-header {
+        overflow: hidden;
+        pointer-events: none;
+        animation: kouxHeaderCollapse 0.22s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+      }
+      #main-content {
+        view-transition-name: main-content;
+        animation: kouxPageEnter 0.11s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: opacity 0.08s ease-out, transform 0.08s ease-out;
+      }
+      #main-content.koux-leaving {
+        opacity: 0.25;
+        transform: translateY(3px);
+        pointer-events: none;
+      }
+      #koux-nav-progress {
+        position: fixed; top: 0; left: 0; height: 2.5px; width: 0%;
+        z-index: 9999; pointer-events: none; opacity: 0;
+        background: linear-gradient(90deg, #6366f1, #8b5cf6, #ec4899);
+        box-shadow: 0 0 8px rgba(99, 102, 241, 0.55);
+        transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+      }
+      #sidebar-collapse-btn i { transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+      html.sidebar-collapsed #sidebar-collapse-btn i { transform: rotate(180deg); }
+      .sidebar-sub-wrap {
+        display: grid;
+        grid-template-rows: 1fr;
+        transition: grid-template-rows 0.26s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+        opacity: 1;
+      }
+      .sidebar-sub-wrap.collapsed {
+        grid-template-rows: 0fr;
+        opacity: 0;
+      }
+      .sidebar-sub-wrap > div { overflow: hidden; }
+      .talleres-chevron { transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
+      .talleres-chevron.rotated { transform: rotate(-90deg); }
+      #sidebar-overlay { transition: opacity 0.2s ease; }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.01ms !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+      @media (max-width: 639px) {
+        body { padding-bottom: calc(58px + env(safe-area-inset-bottom, 0px)) !important; }
+        #bottom-nav { display: block !important; }
+      }
+      @media (min-width: 640px) {
+        #bottom-nav { display: none !important; }
+      }
+    </style>
+    <script>
+      try {
+        if (localStorage.getItem('koux-sidebar-collapsed') === '1') document.documentElement.classList.add('sidebar-collapsed');
+        if (localStorage.getItem('koux-privacy-mode') === '1') {
+          document.documentElement.classList.add('privacy-mode');
+          document.documentElement.classList.add('koux-privacy-mode');
+        }
+      } catch(e){}
+    </script>
+    <style>
+      aside nav a, #sidebar nav a {
+        transition: background-color 0.14s cubic-bezier(0.4, 0, 0.2, 1), color 0.14s ease, transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+      }
+      html[data-theme] aside#sidebar a.sb-link.sb-active,
+      html[data-theme] aside#sidebar a.sb-link.sb-active:hover {
+        background-color: var(--sb-active-bg, #2563eb) !important;
+        color: #ffffff !important;
+      }
+      html[data-theme] aside#sidebar a.sb-link:not(.sb-active):hover {
+        transform: translateX(3px);
+        background-color: var(--sb-hover-bg, rgba(99, 102, 241, 0.16)) !important;
+        color: var(--sb-hover-c, #fff) !important;
+      }
+      aside nav a:active, #sidebar nav a:active {
+        transform: scale(0.97) translateX(2px);
+      }
+    </style>
+</head>
+<body hx-boost="true" class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-full font-sans">
+    <div id="koux-nav-progress"></div>
+    <div id="sidebar-overlay" onclick="toggleSidebar()" class="hidden fixed inset-0 z-[65] bg-black/50 md:hidden"></div>
+    <aside id="sidebar" class="-translate-x-full md:translate-x-0 transition-transform duration-200 flex flex-col fixed inset-y-0 left-0 z-[70] w-64 bg-slate-900 text-white shadow-xl">
+        <div class="sidebar-header relative flex items-center justify-center h-16 px-4 border-b border-slate-800">
+            <a href="/ui/ventas" class="sb-label text-sm font-bold uppercase tracking-widest text-center italic text-white">
+                KOUX <span id="sb-brand-accent" class="text-indigo-400" style="transition: color 0.2s ease;">FLEXIBLE</span>
+            </a>
+            <button id="sidebar-collapse-btn" type="button" title="Colapsar menú" onclick="(function(b){var h=document.documentElement;var c=h.classList.toggle('sidebar-collapsed');localStorage.setItem('koux-sidebar-collapsed',c?'1':'0');b.title=c?'Expandir menú':'Colapsar menú';b.setAttribute('aria-label',b.title);})(this)"
+                    class="hidden md:flex absolute right-2 items-center justify-center h-8 w-8 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+                <i class="fas fa-chevron-left text-xs"></i>
+            </button>
+        </div>
+        <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm">
+            <a href="/ui/ventas" data-nav="ventas" data-color="#2563eb" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-chart-line w-5 text-center"></i> <span class="sb-label">Ventas</span></a>
+            <a href="/ui/chat" data-nav="chat" data-color="#4f46e5" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-comments w-5 text-center text-indigo-400"></i> <span class="sb-label flex-1">Chat</span><span id="chat-unread-badge" hx-push-url="false" hx-select="unset" hx-get="/ui/chat/unread-badge" hx-trigger="load, every 30s" hx-target="this" hx-swap="innerHTML"></span></a>
+            <a href="/ui/admin/modelos" data-nav="modelos" data-color="#059669" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-tshirt w-5 text-center"></i> <span class="sb-label">Modelos</span></a>
+            <div class="mb-1">
+                <div class="flex items-center">
+                    <a href="/ui/talleres" data-nav="talleres" data-color="#881337" class="sb-link flex-1 flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white">
+                        <i class="fas fa-industry w-5 text-center"></i>
+                        <span class="sb-label flex-1 text-left">Talleres</span>
+                    </a>
+                    <button type="button" onclick="toggleTalleresSub(event)" title="Expandir/colapsar talleres" aria-label="Expandir o colapsar talleres"
+                            class="sb-label p-2 mr-1 rounded-lg text-slate-500 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+                        <i id="talleres-chevron" class="fas fa-chevron-down text-[10px] talleres-chevron"></i>
+                    </button>
+                </div>
+                <div id="sidebar-talleres-wrap" class="sidebar-sub-wrap">
+                  <div>
+                    <div id="sidebar-talleres-sub" class="sidebar-sub ml-8 mt-1.5 mb-2 space-y-0.5 border-l-2 border-slate-700/60 pl-0"
+                         {% if not talleres_menu %}hx-push-url="false" hx-select="unset" hx-get="/ui/partials/talleres-menu" hx-trigger="load" hx-target="this" hx-swap="innerHTML"{% endif %}>
+                        {% for t in talleres_menu %}
+                        <a href="/ui/talleres/{{ t.id }}"
+                           class="group flex items-center gap-2 px-3 py-2 text-[13px] rounded-r-lg transition-all duration-150 -ml-[2px] border-l-2 {% if active_taller_id == t.id %}border-indigo-400 bg-indigo-500/25 text-white font-medium{% else %}border-transparent text-slate-500 hover:border-indigo-400/50 hover:bg-slate-800 hover:text-white{% endif %}">
+                            <span class="w-1.5 h-1.5 rounded-full shrink-0 {% if t.tipo == 'CORTE' %}bg-amber-400{% elif t.tipo == 'CONFECCION' %}bg-blue-400{% else %}bg-indigo-400{% endif %}"></span>
+                            <span class="truncate">{{ t.nombre }}</span>
+                        </a>
+                        {% endfor %}
+                    </div>
+                  </div>
+                </div>
+            </div>
+            <a href="/ui/depositos" data-nav="depositos" data-color="#ca8a04" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-warehouse w-5 text-center"></i> <span class="sb-label">Depósitos</span></a>
+            <a href="/ui/pedidos" data-nav="pedidos" data-color="#7c3aed" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-clipboard-list w-5 text-center"></i> <span class="sb-label">Pedidos</span></a>
+
+            <hr class="border-slate-700 my-2">
+            <p class="sb-label px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Parametros</p>
+            <a href="/ui/fiscal" data-nav="fiscal" data-color="#7c3aed" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-file-invoice-dollar w-5 text-center"></i> <span class="sb-label">Fiscal</span></a>
+            <a href="/ui/proveedores" data-nav="proveedores" data-color="#d97706" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-cubes w-5 text-center"></i> <span class="sb-label">Insumos</span></a>
+
+            <hr class="border-slate-700 my-2">
+            <p class="sb-label px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Análisis</p>
+            <a href="/ui/ventas/reportes" data-nav="reportes" data-color="#6366f1" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-chart-bar w-5 text-center"></i> <span class="sb-label">Reportes</span></a>
+            <a href="/ui/competencia" data-nav="competencia" data-color="#6366f1" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-binoculars w-5 text-center"></i> <span class="sb-label">Competencia</span></a>
+            <a href="/ui/auditoria" data-nav="auditoria" data-color="#d97706" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-user-shield w-5 text-center"></i> <span class="sb-label">Auditoría</span></a>
+            <a href="/ui/admin/ajustes" data-nav="ajustes" data-color="#dc2626" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-cog w-5 text-center"></i> <span class="sb-label">Ajustes</span></a>
+        </nav>
+        <div class="px-3 py-3 border-t border-slate-800 shrink-0">
+            <div class="flex items-center gap-1.5">
+                <a href="/ui/perfil" class="flex items-center gap-2 flex-1 min-w-0 p-2 rounded-xl hover:bg-slate-800 transition group" title="Mi perfil">
+                    <div class="h-8 w-8 rounded-full bg-indigo-900/50 flex items-center justify-center text-indigo-300 font-bold text-sm shrink-0">
+                        {{ username|first|upper }}
+                    </div>
+                    <div class="flex-1 min-w-0 sidebar-footer-info">
+                        <p class="text-sm font-semibold text-white truncate group-hover:text-indigo-300 transition leading-tight">{{ username }}</p>
+                        <span class="text-[10px] font-bold text-purple-300">Admin</span>
+                    </div>
+                </a>
+                <button type="button" id="themeToggleBtn" onclick="toggleTheme()" class="flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0 cursor-pointer" title="Cambiar tema" aria-label="Cambiar tema">
+                    <i class="fas fa-moon" id="themeToggleIcon"></i>
+                </button>
+                <a href="/ui/notificaciones" class="flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0" title="Alertas">
+                    <i class="fas fa-bell"></i>
+                </a>
+                <a href="/ui/logout" hx-boost="false" class="flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0" title="Cerrar sesión">
+                    <i class="fas fa-right-from-bracket"></i>
+                </a>
+            </div>
+        </div>
+    </aside>
+
+    <div id="app-main" class="min-h-screen flex flex-col">
+        <header id="app-header" class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10 shrink-0 {% block header_class %}{% endblock %}">
+          <div class="min-h-[3.5rem] md:min-h-[4rem] py-2 flex items-center justify-between gap-2 px-3 md:px-6 relative">
+            <div class="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
+                <button type="button" onclick="toggleSidebar()" class="md:hidden text-slate-500 dark:text-slate-400 hover:text-slate-700 p-2 rounded-lg cursor-pointer" title="Menú">
+                    <i class="fas fa-bars text-lg"></i>
+                </button>
+                <h1 class="text-sm md:text-base font-bold text-slate-700 dark:text-slate-100 truncate">{% block page_title %}{% block breadcrumb %}{% endblock %}{% endblock %}</h1>
+                {% block header_left %}{% endblock %}
+            </div>
+            <div class="hidden sm:flex items-center gap-1.5 flex-1 min-w-0 overflow-x-auto no-scrollbar mx-2">
+                {% block header_filters %}{% endblock %}
+            </div>
+            <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
+                {% block header_actions %}{% endblock %}
+                <button type="button" id="btnSearchToggle" onclick="var f=document.getElementById('searchFormFloating');if(f){f.classList.toggle('hidden');var i=f.querySelector('input');if(i&&!f.classList.contains('hidden'))i.focus();}"
+                        class="text-slate-400 dark:text-slate-500 hover:text-slate-600 transition p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Buscar">
+                    <i class="fas fa-search text-sm"></i>
+                </button>
+                <a href="/ui/ventas/nuevo-pedido" id="btn-header-nueva-venta" class="flex items-center gap-1.5 md:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 bg-indigo-600 text-white text-xs sm:text-sm font-bold rounded-lg hover:bg-indigo-700 transition shadow-sm shrink-0 whitespace-nowrap">
+                    <i class="fas fa-bolt text-xs sm:text-sm"></i>
+                    <span>Nueva Venta</span>
+                </a>
+                <a href="/ui/notificaciones" title="Alertas" class="hidden sm:inline-flex relative px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i class="fas fa-bell"></i>
+                    <span id="notif-badge" hx-push-url="false" hx-select="unset" hx-get="/ui/notificaciones/badge" hx-trigger="load, every 60s" hx-target="this" hx-swap="innerHTML"></span>
+                </a>
+                <button type="button" title="Modo Privacidad" onclick="(function(){var h=document.documentElement;var p=h.classList.toggle('privacy-mode');h.classList.toggle('koux-privacy-mode',p);localStorage.setItem('koux-privacy-mode',p?'1':'0');})()"
+                        class="hidden sm:inline-block px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+                    <i class="fas fa-eye-slash"></i>
+                </button>
+                <select aria-label="Tema DaisyUI" onchange="(function(t){var h=document.documentElement;var darks={dark:1,dracula:1,synthwave:1,sunset:1,coffee:1,luxury:1,dim:1,business:1,night:1,forest:1,black:1,abyss:1};var isD=!!darks[t];h.setAttribute('data-theme',t);if(isD)h.classList.add('dark');else h.classList.remove('dark');localStorage.setItem('koux-daisytheme',t);localStorage.setItem('koux-theme',isD?'dark':'light');if(isD)localStorage.setItem('koux-dark-theme',t);else localStorage.setItem('koux-light-theme',t);})(this.value)"
+                        class="hidden sm:inline-block border border-slate-200 dark:border-slate-700 bg-transparent rounded-lg px-2 py-1 text-xs cursor-pointer">
+                    <option value="flexiblebeta">Flexible</option>
+                    <option value="light">Light</option>
+                    <option value="corporate">Corporate</option>
+                    <option value="emerald">Emerald</option>
+                    <option value="dark">Dark</option>
+                    <option value="night">Night</option>
+                    <option value="dracula">Dracula</option>
+                    <option value="coffee">Coffee</option>
+                </select>
+                <button type="button" onclick="toggleTheme()"
+                        class="hidden sm:inline-flex px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+                    <i class="fas fa-circle-half-stroke"></i>
+                </button>
+            </div>
+            <form method="get" action="" id="searchFormFloating" class="hidden absolute top-14 md:top-16 right-3 md:right-4 z-50">
+                <div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg overflow-hidden w-[calc(100vw-2rem)] max-w-sm sm:w-80">
+                    <div class="flex items-center gap-2 px-3 py-2.5">
+                        <i class="fas fa-search text-slate-400 text-sm"></i>
+                        <input type="text" name="q" placeholder="Buscar..." class="w-full bg-transparent text-sm focus:outline-none text-slate-800 dark:text-slate-100">
+                        <button type="submit" class="btn-action-indigo px-3 py-1 rounded-lg text-xs font-bold">Ir</button>
+                    </div>
+                </div>
+            </form>
+          </div>
+        </header>
+        <main id="main-content" class="flex-1 {% block content_padding %}p-4 sm:p-6 lg:p-8{% endblock %}">
+            {% block content %}{% endblock %}
+        </main>
+        {% block floating_buttons %}{% endblock %}
+        {% block extra_js %}{% endblock %}
+    </div>
+
+    <!-- ═══════════ BOTTOM NAV (mobile only) ═══════════ -->
+    <nav id="bottom-nav">
+        <div class="bottom-nav-inner">
+            <a href="/ui/ventas" data-bnav="ventas" style="--btn-c: #2563eb;" class="bottom-nav-item">
+                <i class="fas fa-chart-line bottom-nav-icon"></i>
+                <span class="bottom-nav-label">Ventas</span>
+                <span class="bottom-nav-dot"></span>
+            </a>
+            <a href="/ui/admin/modelos" data-bnav="modelos" style="--btn-c: #059669;" class="bottom-nav-item">
+                <i class="fas fa-tshirt bottom-nav-icon"></i>
+                <span class="bottom-nav-label">Modelos</span>
+                <span class="bottom-nav-dot"></span>
+            </a>
+            <a href="/ui/talleres" data-bnav="talleres" style="--btn-c: #881337;" class="bottom-nav-item">
+                <i class="fas fa-industry bottom-nav-icon"></i>
+                <span class="bottom-nav-label">Talleres</span>
+                <span class="bottom-nav-dot"></span>
+            </a>
+            <a href="/ui/pedidos" data-bnav="pedidos" style="--btn-c: #7c3aed;" class="bottom-nav-item">
+                <i class="fas fa-clipboard-list bottom-nav-icon"></i>
+                <span class="bottom-nav-label">Pedidos</span>
+                <span class="bottom-nav-dot"></span>
+            </a>
+            <a href="/ui/chat" data-bnav="chat" style="--btn-c: #6366f1;" class="bottom-nav-item">
+                <i class="fas fa-comments bottom-nav-icon"></i>
+                <span class="bottom-nav-label">Chat</span>
+                <span class="bottom-nav-dot"></span>
+            </a>
+        </div>
+    </nav>
+
+    <script>
+    function toggleTheme() {
+        var html = document.documentElement;
+        var isDark = !html.classList.contains('dark');
+        var lightPref = localStorage.getItem('koux-light-theme') || 'flexiblebeta';
+        var darkPref = localStorage.getItem('koux-dark-theme') || 'dark';
+        var targetTheme = isDark ? darkPref : lightPref;
+        html.classList.toggle('dark', isDark);
+        html.setAttribute('data-theme', targetTheme);
+        try {
+            localStorage.setItem('koux-theme', isDark ? 'dark' : 'light');
+            localStorage.setItem('koux-daisytheme', targetTheme);
+        } catch(e) {}
+    }
+    function toggleSidebar() {
+        var sb = document.getElementById('sidebar');
+        var bd = document.getElementById('sidebar-overlay');
+        if (!sb) return;
+        sb.classList.toggle('-translate-x-full');
+        if (bd) bd.classList.toggle('hidden');
+    }
+    function closeMobileSidebar() {
+        var sb = document.getElementById('sidebar');
+        var bd = document.getElementById('sidebar-overlay');
+        if (sb && !sb.classList.contains('-translate-x-full')) {
+            sb.classList.add('-translate-x-full');
+        }
+        if (bd) bd.classList.add('hidden');
+    }
+    function toggleTalleresSub(e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        var wrap = document.getElementById('sidebar-talleres-wrap');
+        var chev = document.getElementById('talleres-chevron');
+        if (!wrap) return;
+        var collapsed = wrap.classList.toggle('collapsed');
+        if (chev) chev.classList.toggle('rotated', collapsed);
+        try { localStorage.setItem('koux-talleres-open', collapsed ? '0' : '1'); } catch(err) {}
+    }
+    (function initTalleresSub() {
+        try {
+            if (localStorage.getItem('koux-talleres-open') === '0') {
+                var wrap = document.getElementById('sidebar-talleres-wrap');
+                var chev = document.getElementById('talleres-chevron');
+                if (wrap) wrap.classList.add('collapsed');
+                if (chev) chev.classList.add('rotated');
+            }
+        } catch(e) {}
+    })();
+    function kouxHighlightNav(targetPath) {
+        var p = targetPath || window.location.pathname || '';
+        var key = 'ventas';
+        if (p.indexOf('chat') !== -1) key = 'chat';
+        else if (p.indexOf('modelos') !== -1) key = 'modelos';
+        else if (p.indexOf('talleres') !== -1) key = 'talleres';
+        else if (p.indexOf('depositos') !== -1) key = 'depositos';
+        else if (p.indexOf('stock') !== -1 || p.indexOf('unidades') !== -1) key = 'stock';
+        else if (p.indexOf('pedidos') !== -1 || p.indexOf('clientes') !== -1) key = 'pedidos';
+        else if (p.indexOf('fiscal') !== -1) key = 'fiscal';
+        else if (p.indexOf('proveedores') !== -1 || p.indexOf('insumos') !== -1) key = 'proveedores';
+        else if (p.indexOf('costos') !== -1) key = 'costos';
+        else if (p.indexOf('reportes') !== -1 && p.indexOf('competencia') === -1) key = 'reportes';
+        else if (p.indexOf('competencia') !== -1) key = 'competencia';
+        else if (p.indexOf('/ml') !== -1) key = 'ml';
+        else if (p.indexOf('logistica') !== -1) key = 'logistica';
+        else if (p.indexOf('notificaciones') !== -1) key = 'notificaciones';
+        else if (p.indexOf('auditoria') !== -1) key = 'auditoria';
+        else if (p.indexOf('integraciones') !== -1 || p.indexOf('ajustes') !== -1) key = 'ajustes';
+        else if (p.indexOf('dashboard') !== -1) key = 'dashboard';
+        function hexToRgba(hex, alpha) {
+            var h = hex.replace('#', '');
+            if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+            var r = parseInt(h.slice(0,2), 16), g = parseInt(h.slice(2,4), 16), b = parseInt(h.slice(4,6), 16);
+            return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+        }
+        var activeColor = '#2563eb';
+        document.querySelectorAll('.sb-link').forEach(function(a) {
+            var c = a.getAttribute('data-color') || '#2563eb';
+            a.style.setProperty('--sb-hover-bg', hexToRgba(c, 0.16));
+            a.style.setProperty('--sb-hover-c', c);
+            var isActive = (a.getAttribute('data-nav') === key);
+            if (isActive) {
+                activeColor = c;
+                a.classList.remove('text-slate-400', 'hover:bg-slate-800', 'hover:text-white');
+                a.classList.add('sb-active', 'text-white', 'shadow-lg');
+                a.style.setProperty('--sb-active-bg', c);
+                a.style.backgroundColor = c;
+                a.style.color = '#ffffff';
+                a.style.boxShadow = '0 10px 15px -3px ' + hexToRgba(c, 0.35);
+            } else {
+                a.classList.remove('sb-active', 'text-white', 'shadow-lg', 'hover:bg-slate-800', 'hover:text-white');
+                a.classList.add('text-slate-400');
+                a.style.removeProperty('--sb-active-bg');
+                a.style.backgroundColor = '';
+                a.style.color = '';
+                a.style.boxShadow = '';
+            }
+        });
+        var brandAccent = document.getElementById('sb-brand-accent');
+        if (brandAccent) {
+            brandAccent.style.color = activeColor;
+        }
+        document.querySelectorAll('#sidebar-talleres-sub a').forEach(function(a) {
+            var href = a.getAttribute('href') || '';
+            var activeSub = (p === href || p.indexOf(href + '/') === 0);
+            a.classList.toggle('border-indigo-400', activeSub);
+            a.classList.toggle('bg-indigo-500/25', activeSub);
+            a.classList.toggle('text-white', activeSub);
+            a.classList.toggle('font-medium', activeSub);
+            a.classList.toggle('border-transparent', !activeSub);
+            a.classList.toggle('text-slate-500', !activeSub);
+        });
+        document.querySelectorAll('.bottom-nav-item').forEach(function(a) {
+            a.classList.toggle('active', a.getAttribute('data-bnav') === key);
+        });
+    }
+    kouxHighlightNav();
+    window.addEventListener('popstate', function() { kouxHighlightNav(); });
+    document.body.addEventListener('htmx:configRequest', function(evt) {
+        var m = document.cookie.match(/(?:^|;\s*)koux_csrf=([^;]+)/);
+        if (m) evt.detail.headers['X-CSRFToken'] = decodeURIComponent(m[1]);
+    });
+    var _kouxBarTimer = null;
+    document.body.addEventListener('htmx:beforeRequest', function(evt) {
+        if (!evt.detail || !evt.detail.boosted) return;
+        closeMobileSidebar();
+        var reqPath = (evt.detail.pathInfo && evt.detail.pathInfo.requestPath) || '';
+        if (reqPath) {
+            kouxHighlightNav(reqPath.split('?')[0]);
+        }
+        var mainEl = document.getElementById('main-content');
+        if (mainEl) mainEl.classList.add('koux-leaving');
+        var bar = document.getElementById('koux-nav-progress');
+        if (bar) {
+            clearTimeout(_kouxBarTimer);
+            bar.style.transition = 'none';
+            bar.style.width = '0%';
+            bar.style.opacity = '1';
+            requestAnimationFrame(function() {
+                bar.style.transition = 'width 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease';
+                bar.style.width = '72%';
+            });
+        }
+    });
+    function finishNavProgress() {
+        var mainEl = document.getElementById('main-content');
+        if (mainEl) mainEl.classList.remove('koux-leaving');
+        var bar = document.getElementById('koux-nav-progress');
+        if (bar) {
+            bar.style.width = '100%';
+            _kouxBarTimer = setTimeout(function() {
+                bar.style.opacity = '0';
+                setTimeout(function() { bar.style.width = '0%'; }, 240);
+            }, 140);
+        }
+    }
+    document.body.addEventListener('htmx:beforeSwap', function(evt) {
+        if (!evt.detail || !evt.detail.boosted) return;
+        document.querySelectorAll('body > #vrBottomBar, body > #pdBottomBar').forEach(function(el) {
+            el.remove();
+        });
+    });
+    function kouxBindBoostedLinks(scope) {
+        (scope || document).querySelectorAll('#sidebar-nav a[href^="/ui/"], #bottom-nav a[href^="/ui/"], #app-main a[href^="/ui/"]').forEach(function(a) {
+            if (a.hasAttribute('hx-get') || a.hasAttribute('hx-post') || a.hasAttribute('hx-target') || a.getAttribute('target') === '_blank' || a.getAttribute('hx-boost') === 'false' || a.hasAttribute('download')) return;
+            a.setAttribute('hx-target', '#app-main');
+            a.setAttribute('hx-select', '#app-main');
+            a.setAttribute('hx-swap', 'outerHTML');
+        });
+    }
+    document.body.addEventListener('htmx:afterSettle', function(evt) {
+        finishNavProgress();
+        kouxHighlightNav();
+        var appMain = document.getElementById('app-main');
+        if (appMain) {
+            kouxBindBoostedLinks(appMain);
+            if (typeof PrecioFormatter !== 'undefined') {
+                PrecioFormatter.init(appMain);
+                PrecioFormatter.bindForms(appMain);
+            }
+        }
+    });
+    document.body.addEventListener('htmx:afterSwap', function(evt) {
+        if (evt.detail && evt.detail.target && evt.detail.target.id === 'sidebar-talleres-sub') {
+            kouxBindBoostedLinks(document.getElementById('sidebar-talleres-sub'));
+            kouxHighlightNav();
+        }
+    });
+    document.body.addEventListener('htmx:responseError', finishNavProgress);
+    document.body.addEventListener('htmx:sendError', finishNavProgress);
+    kouxReady(function() {
+        if (typeof htmx !== 'undefined') {
+            htmx.config.defaultSettleDelay = 0;
+        }
+        kouxBindBoostedLinks(document);
+    });
+    </script>
+</body>
+</html>

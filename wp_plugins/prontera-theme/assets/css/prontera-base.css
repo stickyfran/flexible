@@ -1,0 +1,277 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   PronteraTheme — Base Critical CSS
+   Se inyecta INLINE en <head> a prioridad 1.
+   Primer CSS que el browser procesa = fondo oscuro inmediato.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Reset ─────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+    height: 100%;
+    overflow: hidden;
+    background: var(--cb-bg, #0a0a0a);
+    color: var(--cb-text, #ffffff);
+    font-family: var(--cb-font, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+}
+
+a { text-decoration: none; color: inherit; }
+img { display: block; max-width: 100%; }
+button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+
+/* ─── Admin Bar Fix ─────────────────────────────────────────────────────── */
+html.admin-bar { margin-top: 0 !important; }
+html.admin-bar #cb-app { padding-top: 32px; }
+@media (max-width: 782px) {
+    html.admin-bar #cb-app { padding-top: 46px; }
+}
+
+/* ─── App Container ─────────────────────────────────────────────────────── */
+#cb-app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    height: 100vh; /* fallback */
+    overflow: hidden;
+}
+
+/* ─── Header (mismos estilos que catalogo-beta.php líneas 321-445) ──── */
+#cb-header {
+    height: var(--cb-header-h, 52px);
+    flex-shrink: 0;
+    background: var(--cb-header-bg-static, linear-gradient(180deg, rgba(10,10,10,0.85) 0%, rgba(10,10,10,0.35) 70%, rgba(10,10,10,0) 100%));
+    backdrop-filter: blur(var(--cb-header-blur-static, 16px));
+    -webkit-backdrop-filter: blur(var(--cb-header-blur-static, 16px));
+    border-bottom: 1px solid var(--cb-header-border-color, rgba(255,255,255,0.08));
+    display: flex;
+    align-items: center;
+    padding: 0 var(--cb-header-px-mb, 12px);
+    gap: var(--cb-header-gap-mb, 8px);
+    z-index: 100000;
+    position: relative;
+    transition: background 0.35s ease, backdrop-filter 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+/* Desktop header */
+@media (min-width: 641px) {
+    :root {
+        --cb-header-h: var(--cb-header-h-dt, 140px);
+    }
+    #cb-header {
+        position: absolute;
+        top: 0; left: 0; right: 0;
+        width: 100%;
+        height: var(--cb-header-h);
+        padding: 0 var(--cb-header-px-dt, 32px);
+        gap: var(--cb-header-gap-dt, 20px);
+    }
+    #cb-header.is-scrolled {
+        position: fixed;
+        background: var(--cb-header-bg-scrolled, rgba(10,10,10,0.88)) !important;
+        backdrop-filter: blur(var(--cb-header-blur-scrolled, 20px)) !important;
+        -webkit-backdrop-filter: blur(var(--cb-header-blur-scrolled, 20px)) !important;
+        box-shadow: 0 4px 24px rgba(0,0,0,0.6) !important;
+    }
+
+    /* modern_uppercase (Montserrat) */
+    .cb-btn-style-modern_uppercase .cb-cat-pill {
+        font-family: 'Montserrat', var(--cb-font);
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        font-weight: 600;
+        font-size: calc((var(--cb-header-pills-size-dt, 12px) - 1px) * var(--cb-header-scale, 1));
+        padding: 6px 14px;
+        border-radius: 4px;
+        border: none;
+        background: transparent;
+    }
+    .cb-btn-style-modern_uppercase .cb-cat-pill:hover {
+        color: var(--cb-accent);
+        background: transparent;
+    }
+    .cb-btn-style-modern_uppercase .cb-cat-pill.active {
+        border-bottom: 2px solid var(--cb-accent);
+        border-radius: 0;
+        background: transparent;
+        color: var(--cb-accent);
+        padding-bottom: 4px;
+    }
+}
+
+/* ─── Logo ───────────────────────────────────────────────────────────── */
+#cb-logo {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    color: var(--cb-text);
+    text-transform: uppercase;
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 0 4px;
+    transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1), color 0.35s ease;
+}
+#cb-logo a {
+    color: inherit;
+    display: inline-flex;
+    align-items: center;
+    position: relative;
+    height: 24px;
+}
+#cb-logo .cb-logo-text {
+    display: inline-block;
+    max-width: 250px;
+    overflow: hidden;
+    white-space: nowrap;
+    transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+                max-width 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+                transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    transform-origin: center left;
+}
+#cb-logo .cb-logo-icon {
+    height: var(--cb-logo-collapsed-size, 36px);
+    max-height: 48px;
+    width: auto;
+    max-width: 0px;
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+                max-width 0.45s cubic-bezier(0.16, 1, 0.3, 1),
+                transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+    object-fit: contain;
+}
+
+/* Logo merge (icon mode) */
+#cb-header.cb-logo-merged #cb-logo.has-merge .cb-logo-text {
+    opacity: 0; max-width: 0px; transform: scale(0.6);
+    filter: blur(4px); pointer-events: none;
+}
+#cb-header.cb-logo-merged #cb-logo.has-merge .cb-logo-icon {
+    opacity: 1; max-width: 180px; width: auto;
+    height: var(--cb-logo-collapsed-size, 36px);
+    transform: scale(1); filter: blur(0); pointer-events: auto;
+}
+
+#cb-logo-sep {
+    width: 1px; height: 20px;
+    background: rgba(255,255,255,0.15);
+    flex-shrink: 0;
+}
+
+/* ─── Category Pills ────────────────────────────────────────────────── */
+#cb-categories {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    flex: 1;
+    align-items: center;
+    padding: 4px 0;
+}
+#cb-categories::-webkit-scrollbar { display: none; }
+
+.cb-cat-pill {
+    white-space: nowrap;
+    padding: 5px 14px;
+    border-radius: 20px;
+    border: 1px solid rgba(255,255,255,0.14);
+    color: rgba(255,255,255,0.65);
+    font-size: 12px;
+    font-family: var(--cb-font);
+    font-weight: 500;
+    background: transparent;
+    cursor: pointer;
+    transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+    letter-spacing: 0.02em;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.cb-cat-pill:hover {
+    background: rgba(255,255,255,0.06);
+    color: var(--cb-text);
+}
+.cb-cat-pill.active {
+    background: var(--cb-accent, #c9a84c);
+    color: #000;
+    border-color: var(--cb-accent, #c9a84c);
+    font-weight: 600;
+}
+
+/* ─── Cart ──────────────────────────────────────────────────────────── */
+#cb-cart {
+    flex-shrink: 0;
+    padding: 6px 10px;
+    border-radius: 8px;
+    color: rgba(255,255,255,0.75);
+    font-size: 12px;
+    transition: color 0.2s, background 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    text-decoration: none;
+}
+#cb-cart:hover {
+    color: var(--cb-accent);
+    background: rgba(255,255,255,0.06);
+}
+.cb-cart-badge {
+    background: var(--cb-accent);
+    color: #000;
+    font-size: 10px;
+    font-weight: 800;
+    min-width: 16px;
+    height: 16px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4px;
+    box-shadow: 0 0 8px rgba(201,168,76,0.4);
+}
+
+/* ─── Footer ────────────────────────────────────────────────────────── */
+.cb-footer {
+    flex-shrink: 0;
+    background: rgba(0,0,0,0.4);
+    border-top: 1px solid rgba(255,255,255,0.06);
+    padding: 24px 16px;
+    text-align: center;
+}
+.cb-footer-container {
+    max-width: 600px;
+    margin: 0 auto;
+}
+.cb-footer-badges {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+.cb-footer-badge-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: rgba(255,255,255,0.55);
+    font-size: 12px;
+}
+.cb-footer-badge-item svg { opacity: 0.5; }
+.cb-footer-copy {
+    font-size: 11px;
+    color: rgba(255,255,255,0.3);
+    letter-spacing: 0.02em;
+}
+
+/* ─── Hide WordPress defaults ───────────────────────────────────────── */
+.wp-site-blocks > .wp-block-template-part:first-child,
+.wp-site-blocks > header,
+.wp-site-blocks > .wp-block-group:first-child,
+#wpadminbar ~ .site-header,
+.ast-above-header, .ast-below-header { display: none !important; }

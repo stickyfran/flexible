@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+
+{% block title %}Categorías de precio — {{ app_name }}{% endblock %}
+{% block breadcrumb %}
+<a href="/ui/admin/ajustes" class="text-slate-500 dark:text-slate-400 hover:text-slate-700 transition">
+    <i class="fas fa-cog mr-1"></i> Ajustes
+</a>
+<span class="mx-2 text-slate-300 dark:text-slate-600">/</span>
+<span class="text-slate-700 dark:text-slate-200 font-semibold">Categorías de precio</span>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-indigo-200 dark:border-indigo-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-layer-group text-indigo-600 text-sm"></i>
+                <h2 class="text-xs font-bold text-indigo-800 dark:text-indigo-300 uppercase tracking-wide">Categorías de precio</h2>
+            </div>
+            <a href="/produccion/ajustes/edicion-masiva-precios/" class="text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:text-indigo-900 transition">
+                <i class="fas fa-table mr-1"></i> Ir a Edición masiva
+            </a>
+        </div>
+
+        <form method="post" class="p-6 space-y-4" id="cat-form">
+            
+            <input type="hidden" name="action" value="save">
+
+            <p class="text-sm text-slate-600 dark:text-slate-300">
+                Al guardar, se actualizan los precios de las categorías y se <span class="font-semibold">sincronizan automáticamente</span>
+                todos los modelos que tengan esa categoría asignada.
+            </p>
+
+            <div class="overflow-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                <table class="min-w-full text-sm">
+                    <thead class="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-800">
+                        <tr class="text-left text-xs uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                            <th class="px-3 py-3 w-20">Código</th>
+                            <th class="px-3 py-3 min-w-[12rem]">Nombre</th>
+                            <th class="px-3 py-3 w-36">Local / Efectivo</th>
+                            <th class="px-3 py-3 w-36">Web / Woo</th>
+                            <th class="px-3 py-3 w-36">ML Clásica</th>
+                            <th class="px-3 py-3 w-36">ML Premium</th>
+                            <th class="px-3 py-3 w-20 text-center">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800" id="cat-tbody">
+                        {% for r in rows %}
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition" data-letra="{{ r.letra }}">
+                            <td class="px-3 py-3 font-bold text-slate-800 dark:text-slate-100 align-middle">
+                                {{ r.letra }}
+                            </td>
+                            <td class="px-3 py-3 align-middle">
+                                <input type="text"
+                                       name="nombre_{{ r.letra }}"
+                                       value="{{ r.nombre }}"
+                                       placeholder="Ej: Camperas masculinas"
+                                       class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none">
+                            </td>
+                            <td class="px-3 py-3 align-middle">
+                                <input type="text"
+                                       inputmode="decimal"
+                                       name="precio_{{ r.letra }}"
+                                       value="{{ r.precio|round(0) }}"
+                                       class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-bold focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none">
+                            </td>
+                            <td class="px-3 py-3 align-middle">
+                                <input type="text"
+                                       inputmode="decimal"
+                                       name="precio_web_{{ r.letra }}"
+                                       value="{% if r.precio_web %}{{ r.precio_web|round(0) }}{% endif %}"
+                                       placeholder="Auto"
+                                       class="w-full px-3 py-2 rounded-xl border {% if r.precio_web %}border-sky-400 text-sky-800 font-bold{% else %}border-slate-300 dark:border-slate-700 text-slate-700{% endif %} text-sm focus:ring-2 focus:ring-sky-200 focus:border-sky-400 outline-none">
+                            </td>
+                            <td class="px-3 py-3 align-middle">
+                                <input type="text"
+                                       inputmode="decimal"
+                                       name="precio_ml_clasica_{{ r.letra }}"
+                                       value="{% if r.precio_ml_clasica %}{{ r.precio_ml_clasica|round(0) }}{% endif %}"
+                                       placeholder="Auto"
+                                       class="w-full px-3 py-2 rounded-xl border {% if r.precio_ml_clasica %}border-blue-400 text-blue-800 font-bold{% else %}border-slate-300 dark:border-slate-700 text-slate-700{% endif %} text-sm focus:ring-2 focus:ring-blue-200 focus:border-blue-400 outline-none">
+                            </td>
+                            <td class="px-3 py-3 align-middle">
+                                <input type="text"
+                                       inputmode="decimal"
+                                       name="precio_ml_premium_{{ r.letra }}"
+                                       value="{% if r.precio_ml_premium %}{{ r.precio_ml_premium|round(0) }}{% endif %}"
+                                       placeholder="Auto"
+                                       class="w-full px-3 py-2 rounded-xl border {% if r.precio_ml_premium %}border-purple-400 text-purple-800 font-bold{% else %}border-slate-300 dark:border-slate-700 text-slate-700{% endif %} text-sm focus:ring-2 focus:ring-purple-200 focus:border-purple-400 outline-none">
+                            </td>
+                            <td class="px-3 py-3 text-center align-middle">
+                                <button type="button"
+                                        class="inline-flex items-center justify-center w-8 h-8 rounded-xl border border-red-200 dark:border-red-800 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-400 transition delete-cat"
+                                        title="Eliminar categoría {{ r.letra }}"
+                                        data-letra="{{ r.letra }}">
+                                    <i class="fas fa-trash-alt text-xs"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr id="empty-row">
+                            <td colspan="7" class="px-6 py-8 text-center text-slate-400 dark:text-slate-500">
+                                No hay categorías de precio. Creá una abajo.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Nueva categoría -->
+            <div class="rounded-xl border border-dashed border-indigo-300 bg-indigo-50/40 p-4">
+                <div class="flex flex-wrap items-end gap-3">
+                    <div class="flex-1 min-w-[8rem]">
+                        <label class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide block mb-1">Código</label>
+                        <input type="text"
+                               name="new_letra"
+                               id="new-letra"
+                               maxlength="10"
+                               placeholder="Ej: G"
+                               class="w-full px-3 py-2 rounded-xl border border-indigo-300 text-sm focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none uppercase">
+                    </div>
+                    <div class="flex-1 min-w-[12rem]">
+                        <label class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide block mb-1">Nombre</label>
+                        <input type="text"
+                               name="new_nombre"
+                               id="new-nombre"
+                               placeholder="Ej: Camperas masculinas"
+                               class="w-full px-3 py-2 rounded-xl border border-indigo-300 text-sm focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none">
+                    </div>
+                    <div class="flex-1 min-w-[10rem]">
+                        <label class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide block mb-1">Precio</label>
+                        <input type="text"
+                               inputmode="decimal"
+                               name="new_precio"
+                               id="new-precio"
+                               placeholder="0"
+                               class="w-full px-3 py-2 rounded-xl border border-indigo-300 text-sm focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none">
+                    </div>
+                    <button type="button" id="btn-add-cat"
+                            class="inline-flex items-center gap-2 bg-indigo-600 text-white font-bold text-sm px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition shadow-sm whitespace-nowrap">
+                        <i class="fas fa-plus"></i> Agregar
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-3">
+                <a href="/produccion/ajustes/edicion-masiva-precios/"
+                   class="inline-flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold text-sm px-5 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                    <i class="fas fa-arrow-left"></i> Volver
+                </a>
+                <button type="submit"
+                        class="inline-flex items-center gap-2 bg-indigo-600 text-white font-bold text-sm px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition shadow-sm">
+                    <i class="fas fa-check"></i> Guardar y sincronizar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Hidden form for delete (submits via POST) -->
+<form method="post" id="delete-form" class="hidden">
+    
+    <input type="hidden" name="action" value="delete">
+    <input type="hidden" name="delete_letra" id="delete-letra" value="">
+</form>
+
+<script>
+(() => {
+    const csrf = document.querySelector('#delete-form input[name="csrfmiddlewaretoken"]')?.value;
+
+    // ── Add new category row to table before submit ──
+    document.getElementById('btn-add-cat')?.addEventListener('click', () => {
+        const letra = document.getElementById('new-letra').value.trim().toUpperCase();
+        const nombre = document.getElementById('new-nombre').value.trim();
+        const precio = document.getElementById('new-precio').value.trim();
+        if (!letra) { alert('El código es obligatorio.'); return; }
+        if (!precio) { alert('El precio es obligatorio.'); return; }
+
+        // Remove empty-row if present
+        const emptyRow = document.getElementById('empty-row');
+        if (emptyRow) emptyRow.remove();
+
+        const tbody = document.getElementById('cat-tbody');
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/50 transition';
+        tr.dataset.letra = letra;
+        tr.innerHTML = `
+            <td class="px-4 py-3 font-bold text-slate-800 dark:text-slate-100 align-middle">${letra}</td>
+            <td class="px-4 py-3 align-middle">
+                <input type="text" name="nombre_${letra}" value="${nombre}"
+                       placeholder="Ej: Camperas masculinas"
+                       class="w-full max-w-[16rem] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none">
+            </td>
+            <td class="px-4 py-3 align-middle">
+                <input type="text" inputmode="decimal" name="precio_${letra}" value="${precio}"
+                       class="w-full max-w-[12rem] px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-sm focus:ring-2 focus:ring-indigo-200 focus:border-indigo-400 outline-none">
+                <div class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">Formateado: <span class="font-semibold">$${parseInt(precio.replace(/\./g,'').replace(/,/g,'')) || 0}</span></div>
+            </td>
+            <td class="px-4 py-3 text-center align-middle">
+                <button type="button"
+                        class="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-red-200 dark:border-red-800 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 hover:border-red-400 transition delete-cat"
+                        title="Eliminar categoría ${letra}"
+                        data-letra="${letra}">
+                    <i class="fas fa-trash-alt text-xs"></i>
+                </button>
+            </td>
+        `;
+        tbody.appendChild(tr);
+
+        // Clear inputs
+        document.getElementById('new-letra').value = '';
+        document.getElementById('new-nombre').value = '';
+        document.getElementById('new-precio').value = '';
+
+        // Attach delete handler to new button
+        attachDeleteHandler(tr.querySelector('.delete-cat'));
+    });
+
+    // ── Delete category ──
+    function attachDeleteHandler(btn) {
+        if (!btn) return;
+        btn.addEventListener('click', () => {
+            const letra = btn.dataset.letra;
+            if (!confirm(`¿Eliminar categoría "${letra}"? Los modelos que la tengan quedarán sin categoría.`)) return;
+            document.getElementById('delete-letra').value = letra;
+            document.getElementById('delete-form').submit();
+        });
+    }
+
+    // Attach to existing delete buttons
+    document.querySelectorAll('.delete-cat').forEach(attachDeleteHandler);
+})();
+</script>
+{% endblock %}

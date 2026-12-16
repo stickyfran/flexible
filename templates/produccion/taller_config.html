@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Configurar Talleres — {{ app_name }}{% endblock %}
+{% block page_title %}<i class="fas fa-industry mr-2"></i> <span class="font-normal text-slate-500">Producción / <a href="/ui/talleres" class="hover:text-slate-700 dark:hover:text-slate-200">Talleres</a> /</span> Configuración{% endblock %}
+
+{% block content %}
+
+{% if talleres %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                    <th class="px-4 sm:px-6 py-3 text-left">Nombre</th>
+                    <th class="px-4 sm:px-6 py-3 text-left">Tipo</th>
+                    <th class="px-4 sm:px-6 py-3 text-left">Contacto</th>
+                    <th class="px-4 sm:px-6 py-3 text-center">Cortes</th>
+                    <th class="px-4 sm:px-6 py-3 text-center">Confecciones</th>
+                    <th class="px-4 sm:px-6 py-3 text-center">Deuda</th>
+                    <th class="px-4 sm:px-6 py-3 text-right">Acciones</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                {% for taller in talleres %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+                    <td class="px-4 sm:px-6 py-3 font-semibold text-slate-800 dark:text-slate-100">
+                        <a href="/ui/talleres/{{ taller.pk }}" class="text-indigo-600 hover:text-indigo-800 transition">
+                            {{ taller.nombre }}
+                        </a>
+                    </td>
+                    <td class="px-4 sm:px-6 py-3">
+                        {% if taller.tipo == 'CORTE' %}
+                        <span class="bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 px-2 py-0.5 rounded-full text-xs font-bold"><i class="fas fa-scissors mr-1"></i>Corte</span>
+                        {% elif taller.tipo == 'CONFECCION' %}
+                        <span class="bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full text-xs font-bold"><i class="fas fa-shirt mr-1"></i>Confección</span>
+                        {% else %}
+                        <span class="bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 px-2 py-0.5 rounded-full text-xs font-bold"><i class="fas fa-arrows-rotate mr-1"></i>Ambos</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 sm:px-6 py-3 text-slate-500 dark:text-slate-400">{{ taller.contacto|default("—") }}</td>
+                    <td class="px-4 sm:px-6 py-3 text-center tabular-nums text-slate-700 dark:text-slate-200">
+                        <a href="/ui/talleres/{{ taller.pk }}" class="hover:text-indigo-600 transition">
+                            {{ taller.num_cortes }}
+                        </a>
+                    </td>
+                    <td class="px-4 sm:px-6 py-3 text-center tabular-nums text-slate-700 dark:text-slate-200">
+                        <a href="/ui/talleres/{{ taller.pk }}" class="hover:text-indigo-600 transition">
+                            {{ taller.num_confecciones }}
+                        </a>
+                    </td>
+                    <td class="px-4 sm:px-6 py-3 text-center">
+                        {% if taller.deuda_total > 0 %}
+                        <span class="text-sm font-bold text-red-600">${{ taller.deuda_total }}</span>
+                        {% else %}
+                        <span class="text-xs text-emerald-600 font-semibold"><i class="fas fa-check-circle mr-0.5"></i> Al día</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 sm:px-6 py-3 text-right space-x-2">
+                        <a href="/ui/talleres/{{ taller.pk }}" class="text-indigo-600 hover:text-indigo-800 font-semibold text-xs"><i class="fas fa-eye mr-1"></i>Ver</a>
+                        <a href="/ui/talleres/configuracion/{{ taller.pk }}" class="text-slate-600 dark:text-slate-300 hover:text-slate-800 font-semibold text-xs"><i class="fas fa-pen mr-1"></i>Editar</a>
+                        <a href="/ui/talleres/configuracion" class="text-red-600 hover:text-red-800 font-semibold text-xs"><i class="fas fa-trash mr-1"></i>Eliminar</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% else %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 sm:p-12 text-center">
+    <div class="h-14 w-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-industry text-slate-400 dark:text-slate-500 text-2xl"></i>
+    </div>
+    <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">Sin talleres</h3>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Empezá agregando tu primer taller.</p>
+    <a href="/ui/talleres/crear" class="mt-4 inline-flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
+        <i class="fas fa-plus"></i> Nuevo Taller
+    </a>
+</div>
+{% endif %}
+
+<div class="flex items-center gap-3 mt-8 justify-end">
+    <a href="/ui/talleres" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
+        <i class="fas fa-file-csv"></i> CSV
+    </a>
+    <a href="/ui/talleres/crear" class="flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
+        <i class="fas fa-plus"></i> Nuevo Taller
+    </a>
+</div>
+{% endblock %}

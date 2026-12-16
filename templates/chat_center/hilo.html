@@ -1,0 +1,38 @@
+<div class="flex flex-col h-full" hx-get="/ui/chat/hilo?id={{ conv.id }}" hx-trigger="every 15s" hx-swap="outerHTML">
+    <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+        <div>
+            <h3 class="font-bold text-sm">{{ conv.nombre_contacto }} <span class="text-xs font-mono text-slate-400">({{ conv.canal }})</span></h3>
+            <p class="text-xs text-slate-500">{{ conv.contacto_identificador }} · Estado: <strong>{{ conv.estado }}</strong></p>
+        </div>
+        {% if conv.notas_internas %}
+        <span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 text-xs">Nota: {{ conv.notas_internas }}</span>
+        {% endif %}
+    </div>
+    <div class="flex-1 p-4 space-y-2 overflow-y-auto max-h-96 bg-slate-50/50 dark:bg-slate-950/40">
+        {% for m in mensajes %}
+        <div class="flex {% if m.direccion == 'SALIENTE' %}justify-end{% else %}justify-start{% endif %}">
+            <div class="max-w-md rounded-2xl px-3.5 py-2 text-sm {% if m.direccion == 'SALIENTE' %}bg-indigo-600 text-white{% else %}bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700{% endif %}">
+                <div>{{ m.texto }}</div>
+                <div class="text-[10px] opacity-75 mt-1">{{ m.remitente_nombre }} · {{ m.fecha }}</div>
+            </div>
+        </div>
+        {% else %}
+        <p class="text-xs text-slate-400">Sin mensajes en este hilo.</p>
+        {% endfor %}
+    </div>
+    <form hx-post="/ui/chat/responder" hx-target="#res-chat-resp" hx-swap="innerHTML" class="p-4 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs items-end">
+        <input type="hidden" name="conversacion_id" value="{{ conv.id }}">
+        <input type="text" name="texto" placeholder="Responder al cliente..." class="sm:col-span-2 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2">
+        <input type="text" name="nota_interna" placeholder="Nota interna..." class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2">
+        <div class="flex gap-2">
+            <select name="estado" class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-2 py-2">
+                <option value="">Estado</option>
+                <option value="ABIERTA">ABIERTA</option>
+                <option value="PENDIENTE">PENDIENTE</option>
+                <option value="CERRADA">CERRADA</option>
+            </select>
+            <button type="submit" class="px-3 py-2 rounded-xl bg-indigo-600 text-white font-semibold cursor-pointer">Enviar</button>
+        </div>
+        <div id="res-chat-resp" class="sm:col-span-4 text-xs"></div>
+    </form>
+</div>

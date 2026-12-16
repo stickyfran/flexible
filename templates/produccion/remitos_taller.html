@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Remitos de Taller — {{ app_name }}{% endblock %}
+{% block page_title %}Remitos de Taller ({{ remitos | length }}){% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="flex justify-end">
+        <a href="/ui/talleres" class="btn btn-xs btn-outline">Volver a Talleres</a>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <h3 class="font-bold text-sm mb-3">Generar Remito de Taller</h3>
+        <form hx-post="/ui/talleres/remitos/generar" hx-target="#res-rem-tal" hx-swap="innerHTML" class="flex flex-wrap items-end gap-2 text-xs">
+            <div>
+                <label class="block text-slate-500 mb-1">Taller</label>
+                <select name="taller_id" required class="select select-bordered select-xs">
+                    {% for t in talleres %}
+                    <option value="{{ t.taller_id }}">{{ t.taller }} ({{ t.tipo }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Tipo</label>
+                <select name="tipo" class="select select-bordered select-xs">
+                    <option value="CONFECCION">CONFECCION</option>
+                    <option value="CORTE">CORTE</option>
+                </select>
+            </div>
+            <div class="flex-1 min-w-48">
+                <label class="block text-slate-500 mb-1">Notas</label>
+                <input type="text" name="notas" placeholder="Detalle del remito..." class="input input-bordered input-xs w-full" />
+            </div>
+            <button type="submit" class="btn btn-xs btn-primary">Generar Remito</button>
+        </form>
+        <div id="res-rem-tal" class="mt-2 text-xs"></div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto shadow-sm">
+        <table class="table table-xs w-full">
+            <thead>
+                <tr class="text-xs uppercase text-slate-500">
+                    <th>ID</th>
+                    <th>Fecha</th>
+                    <th>Taller</th>
+                    <th>Tipo</th>
+                    <th>Notas</th>
+                    <th class="text-right">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in remitos %}
+                <tr class="hover">
+                    <td class="font-mono">#{{ r.id }}</td>
+                    <td class="font-mono">{{ r.fecha }}</td>
+                    <td class="font-semibold">{{ r.taller_nombre }}</td>
+                    <td><span class="badge badge-xs badge-outline">{{ r.tipo }}</span></td>
+                    <td class="text-xs">{{ r.notas | default("-") }}</td>
+                    <td class="text-right space-x-1 whitespace-nowrap">
+                        <a href="/ui/talleres/remitos/{{ r.id }}" target="_blank" class="btn btn-xs btn-outline">Ver</a>
+                        <a href="/api/produccion/remito-taller-typst?taller_id={{ r.taller_id }}&format=pdf" target="_blank" class="btn btn-xs btn-outline">PDF</a>
+                        <form hx-post="/ui/talleres/remitos/{{ r.id }}/eliminar" hx-target="#res-rem-tal" hx-swap="innerHTML" class="inline" onsubmit="return confirm('¿Eliminar remito #{{ r.id }}?');">
+                            <button type="submit" class="btn btn-xs btn-ghost text-rose-600">✕</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center py-6 text-slate-400">Sin remitos registrados.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

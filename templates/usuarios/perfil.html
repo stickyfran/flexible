@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block title %}Mi Perfil — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-user-circle mr-2"></i> Mi Perfil{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto">
+
+    <!-- Header perfil -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 mb-6 flex items-center gap-5">
+        <div class="h-16 w-16 rounded-full bg-indigo-100 dark:bg-indigo-900/30 border-2 border-indigo-200 dark:border-indigo-800 flex items-center justify-center text-indigo-700 dark:text-indigo-300 font-bold text-2xl">
+            {{ user_initial }}
+        </div>
+        <div class="flex-1 min-w-0">
+            <h1 class="text-2xl font-bold text-slate-800 dark:text-slate-100">{{ full_name }}</h1>
+            <p class="text-slate-500 dark:text-slate-400 text-sm">@{{ username }}</p>
+            <div class="flex items-center gap-2 mt-1.5">
+                <span class="inline-block bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 text-xs font-bold px-2.5 py-0.5 rounded-full border border-purple-200 dark:border-purple-800">{{ user_role|default("Admin") }}</span>
+                {% if email %}
+                <span class="text-xs text-slate-400 dark:text-slate-500"><i class="fas fa-envelope mr-1"></i>{{ email }}</span>
+                {% endif %}
+            </div>
+        </div>
+        <a href="/ui/usuarios" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
+            <i class="fas fa-users"></i> Usuarios
+        </a>
+    </div>
+
+    <!-- Cambiar Contraseña -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 mb-6">
+        <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100 mb-3"><i class="fas fa-key mr-2 text-indigo-500"></i>Cambiar Contraseña</h2>
+        <form hx-post="/ui/perfil/password" hx-target="#res-pw" hx-swap="innerHTML" class="flex flex-wrap items-end gap-3">
+            <div class="flex-1 min-w-[200px]">
+                <label class="block text-xs font-semibold text-slate-500 mb-1">Nueva contraseña</label>
+                <input type="password" name="new_password" required minlength="6" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 text-sm">
+            </div>
+            <div class="flex-1 min-w-[200px]">
+                <label class="block text-xs font-semibold text-slate-500 mb-1">Confirmar contraseña</label>
+                <input type="password" name="confirm_password" required minlength="6" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 text-sm">
+            </div>
+            <button type="submit" class="btn-action-indigo px-4 py-2 rounded-xl text-sm font-bold">Actualizar</button>
+        </form>
+        <div id="res-pw" class="mt-2 text-xs"></div>
+    </div>
+
+    <!-- Historial de acciones -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <h2 class="text-base font-bold text-slate-800 dark:text-slate-100"><i class="fas fa-history mr-2 text-slate-400"></i>Historial de acciones</h2>
+            <span class="text-xs text-slate-400 dark:text-slate-500">{{ historial|length }} registro(s)</span>
+        </div>
+
+        {% if historial %}
+        <div class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for registro in historial %}
+            <div class="flex items-start gap-4 px-6 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+                <div class="mt-0.5 shrink-0">
+                    {% if registro.accion == 'CREAR' %}
+                    <span class="inline-flex items-center justify-center h-7 w-7 rounded-full bg-green-100 dark:bg-green-900/30 text-green-600 text-xs font-bold"><i class="fas fa-plus"></i></span>
+                    {% elif registro.accion == 'EDITAR' %}
+                    <span class="inline-flex items-center justify-center h-7 w-7 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 text-xs font-bold"><i class="fas fa-pen"></i></span>
+                    {% else %}
+                    <span class="inline-flex items-center justify-center h-7 w-7 rounded-full bg-red-100 dark:bg-red-900/30 text-red-500 text-xs font-bold"><i class="fas fa-trash-alt"></i></span>
+                    {% endif %}
+                </div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm text-slate-700 dark:text-slate-200">
+                        <span class="font-semibold">{{ registro.accion_display }}</span>
+                        <span class="text-slate-500 dark:text-slate-400"> · {{ registro.modelo }}</span>
+                        {% if registro.objeto_repr %}
+                        <span class="text-slate-400"> — <span class="text-slate-600 dark:text-slate-300 font-medium">{{ registro.objeto_repr }}</span></span>
+                        {% endif %}
+                    </p>
+                    {% if registro.ip %}
+                    <p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5"><i class="fas fa-map-marker-alt mr-1"></i>{{ registro.ip }}</p>
+                    {% endif %}
+                </div>
+                <p class="text-xs text-slate-400 dark:text-slate-500 shrink-0 mt-0.5">{{ registro.fecha }}</p>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="px-6 py-12 text-center text-slate-400 dark:text-slate-500">
+            <i class="fas fa-history text-3xl mb-3 block opacity-30"></i>
+            <p class="text-sm">Sin registros de actividad todavía.</p>
+        </div>
+        {% endif %}
+    </div>
+
+</div>
+{% endblock %}

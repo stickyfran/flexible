@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Simulador Push Precios ML — {{ app_name }}{% endblock %}
+{% block page_title %}Simulador Push Precios ML (Dry-Run){% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Modelos evaluados</div>
+            <div class="text-2xl font-bold mt-1">{{ modelos_evaluados }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Ítems a actualizar</div>
+            <div class="text-2xl font-bold mt-1">{{ items_a_actualizar_count }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Conflictos</div>
+            <div class="text-2xl font-bold mt-1">{{ conflictos_count }}</div>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
+                <tr><th class="px-4 py-3">ML Item</th><th class="px-4 py-3">Variación</th><th class="px-4 py-3">Precio</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                {% for i in items_preview %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td class="px-4 py-3 font-mono text-xs">{{ i.ml_item_id }}</td>
+                    <td class="px-4 py-3 font-mono text-xs">{{ i.ml_variation_id }}</td>
+                    <td class="px-4 py-3 font-mono">${{ i.price }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

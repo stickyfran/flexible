@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Posición IVA — {{ app_name }}{% endblock %}
+{% block page_title %}Posición IVA ({{ periodo }}){% endblock %}
+{% block content %}
+<div class="space-y-6 max-w-4xl" hx-get="/ui/fiscal/posicion-iva?periodo={{ periodo }}" hx-trigger="every 120s" hx-swap="outerHTML">
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Débito Fiscal</div>
+            <div class="text-xl font-bold font-mono mt-1">${{ debito_fiscal }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Crédito Fiscal</div>
+            <div class="text-xl font-bold font-mono mt-1">${{ credito_fiscal }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Retenciones IVA</div>
+            <div class="text-xl font-bold font-mono mt-1">${{ retenciones_iva }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Saldo IVA</div>
+            <div class="text-xl font-bold font-mono mt-1 text-indigo-600">${{ saldo_iva }}</div>
+        </div>
+    </div>
+    <div>
+        <a href="/ui/fiscal" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">Volver al Panel Fiscal</a>
+    </div>
+</div>
+{% endblock %}

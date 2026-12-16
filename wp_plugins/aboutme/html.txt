@@ -1,0 +1,165 @@
+<section class="dc-about" id="dc-about-section" aria-label="About Daniela Calcagno">
+  <!-- Dynamic Fast Floating Background Elements -->
+  <div class="dc-about__deco" aria-hidden="true">
+    <div class="dc-about__deco-block dc-about__deco-block--1"></div>
+    <div class="dc-about__deco-block dc-about__deco-block--2"></div>
+    <div class="dc-about__deco-block dc-about__deco-block--3"></div>
+    <div class="dc-about__deco-block dc-about__deco-block--4"></div>
+    <div class="dc-about__deco-block dc-about__deco-block--5"></div>
+  </div>
+
+  <!-- Scroll Progress Indicator -->
+  <div class="dc-about__progress" id="dc-progress" aria-hidden="true"></div>
+
+  <div class="dc-about__grid">
+
+    <!-- Column 1: Profile Card -->
+    <div class="dc-about__card">
+      <div class="dc-about__beam-line" aria-hidden="true"></div>
+
+      <div class="dc-about__photo-wrap dc-animate dc-animate--1">
+        <img decoding="async" src="https://dcalcagno.com/wp-content/uploads/revslider/aboutme/13882425_10210534953509491_4508390405683742542_n.jpg" alt="Daniela Calcagno — Art Director" class="dc-about__photo" loading="lazy" width="200" height="200">
+      </div>
+
+      <p class="dc-about__name dc-animate dc-animate--2">Daniela Calcagno</p>
+      <p class="dc-about__role dc-animate dc-animate--3">Art Director</p>
+
+      <div class="dc-about__divider" aria-hidden="true"></div>
+
+      <!-- Permanent Glow Badge: Current Work -->
+      <div class="dc-about__current-glow dc-animate dc-animate--3">
+        <span class="dc-about__pulse-dot"></span>
+        <div class="dc-about__current-info">
+          <span class="dc-about__current-tag">NOW WORKING ON</span>
+          <strong class="dc-about__current-title">The Challenge · MTV</strong>
+        </div>
+      </div>
+
+      <div class="dc-about__socials dc-animate dc-animate--4">
+        <!-- Vimeo -->
+        <a href="https://vimeo.com/danielacalcagno" target="_blank" rel="noopener noreferrer" class="dc-about__social-link" aria-label="Daniela Calcagno on Vimeo">
+          <svg class="dc-about__social-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M23.977 6.416c-.105 2.338-1.739 5.543-4.894 9.609-3.268 4.247-6.026 6.37-8.29 6.37-1.409 0-2.578-1.294-3.553-3.881L5.322 11.4C4.603 8.816 3.834 7.522 3.01 7.522c-.179 0-.806.378-1.881 1.132L0 7.197c1.185-1.044 2.351-2.084 3.501-3.128C5.08 2.701 6.266 1.984 7.055 1.91c1.867-.18 3.016 1.1 3.447 3.838.465 2.953.789 4.789.971 5.507.539 2.45 1.131 3.674 1.776 3.674.502 0 1.256-.796 2.265-2.385 1.004-1.589 1.54-2.797 1.612-3.628.144-1.371-.395-2.061-1.612-2.061-.574 0-1.167.121-1.777.391 1.186-3.868 3.434-5.757 6.762-5.637 2.473.06 3.628 1.664 3.478 4.807z"></path>
+          </svg>
+          Vimeo
+        </a>
+
+        <!-- IMDb -->
+        <a href="https://www.imdb.com/name/nm2030673/" target="_blank" rel="noopener noreferrer" class="dc-about__social-link" aria-label="Daniela Calcagno on IMDb">
+          <svg class="dc-about__social-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M14.31 9.588v.005c-.077-.048-.227-.07-.42-.07v4.815c.27 0 .44-.06.5-.18.062-.12.095-.42.095-.9v-2.986c0-.42-.012-.695-.038-.822-.023-.126-.073-.22-.15-.274zm5.759-.925l-.834 5.223-.91-5.223h-1.441v6.674l-.005.001v-6.675h-1.481c0 0-1.111 5.17-1.163 5.512h-.004c-.052-.342-1.135-5.512-1.135-5.512h-1.537v6.675h.972v-5.229l.936 5.229h1.249l.953-5.229v5.229h.973v.001h2.354v-.001h.001v-2.432l.24-1.404.632 3.836h1.075l.655-3.827.21 1.401v2.427h1.041V8.663h-1.531zM3.79 8.698H2.304v6.679H3.79V8.698zm6.069 1.084c-.203-.44-.5-.733-.886-.877-.271-.099-.738-.146-1.394-.146H5.984v6.618h1.35c.65 0 1.131-.052 1.443-.152.312-.103.559-.28.74-.534.18-.253.288-.551.33-.892.04-.34.06-.884.06-1.634v-1.07c0-.688-.015-1.17-.047-1.313zm-.935 3.745c0 .491-.023.817-.063.975-.042.157-.127.262-.248.314-.123.054-.384.079-.786.079h-.258v-4.624h.23c.395 0 .65.02.771.064.12.043.207.14.265.293.054.152.083.454.083.912l.006 1.987zM24 3.052C24 1.367 22.633 0 20.948 0H3.052C1.368 0 0 1.367 0 3.052v17.896C0 22.633 1.368 24 3.052 24h17.896C22.633 24 24 22.633 24 20.948V3.052zm-1.39 17.896a2.665 2.665 0 0 1-2.662 2.663H3.052a2.665 2.665 0 0 1-2.663-2.663V3.052A2.665 2.665 0 0 1 3.052 .389h17.896a2.665 2.665 0 0 1 2.662 2.663v17.896z"></path>
+          </svg>
+          IMDb
+        </a>
+
+        <!-- Email -->
+        <a href="mailto:contact@dcalcagno.com" class="dc-about__social-link" aria-label="Email Daniela Calcagno">
+          <svg class="dc-about__social-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"></path>
+          </svg>
+          contact@dcalcagno.com
+        </a>
+      </div>
+    </div>
+
+    <!-- Column 2: Bio & Reel Preview Integrated -->
+    <div class="dc-about__col">
+      <p class="dc-about__label dc-animate dc-animate--1">About Daniela</p>
+      <div class="dc-about__body dc-animate dc-animate--2" id="dc-bio-body">
+        <p>She began her professional career in 2001, and since then, her passion for the audiovisual industry has only intensified. Over the past two decades, she has built a solid and extensive portfolio.</p>
+        <p>With a specialized focus on the <strong class="dc-pink-txt">Art Department</strong>, she has made significant contributions across film, advertising, and television.</p>
+        <div class="dc-about__more-content">
+          <p>Her experience as an Art Director spans the globe, including key markets in <em>Argentina, Brazil, Chile, Panama, Mexico, Jamaica, Namibia, Thailand, the Czech Republic, Austria, and Croatia</em>. In every project, her creativity, innovation, and meticulous attention to detail truly set her apart.</p>
+          <p>Her proven ability to conceive stunning visuals and her deep passion for visual storytelling have positioned her as a driving force in the industry.</p>
+          <p>Furthermore, she is dedicated to inspiring emerging artists, actively contributing to the growth and evolution of the audiovisual world.</p>
+        </div>
+        <button type="button" class="dc-about__toggle-btn" id="dc-bio-toggle">Read Full Bio</button>
+      </div>
+
+      <!-- Integrated Featured Reel Preview -->
+      <div class="dc-about__integrated-player dc-animate dc-animate--4" id="dc-bottom-player">
+        <div class="dc-about__player-container">
+          <div class="dc-about__player-header">
+            <span class="dc-about__player-dot"></span>
+            <span class="dc-about__player-title" id="dc-player-label">FEATURED REEL PREVIEW</span>
+          </div>
+          <div class="dc-about__video-frame">
+            <video id="dc-reel-video" src="https://dcalcagno.com/wp-content/uploads/revslider/dcalca/LEICA_100_anos__Short_film-Trim.webm" muted="" loop="" playsinline="" autoplay=""></video>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Column 3: Selected Work / Highlights -->
+    <div class="dc-about__col dc-about__col--highlights">
+      <p class="dc-about__label dc-animate dc-animate--1">Selected Work</p>
+      <div class="dc-about__highlights">
+
+        <!-- Item 1 -->
+        <div class="dc-about__highlight dc-animate dc-animate--2 dc-work-item" data-video="https://dcalcagno.com/wp-content/uploads/revslider/dcalca/LEICA_100_anos__Short_film-Trim.webm">
+          <div class="dc-about__highlight-header">
+            <span class="dc-about__highlight-year">2015 · CANNES</span>
+            <span class="dc-about__preview-tag">▶ WATCH PREVIEW</span>
+          </div>
+          Art Director of short film <strong class="dc-white-txt">"Leica, 100 years"</strong> — Grand Prix winner at Cannes.
+        </div>
+
+        <!-- Item 2 -->
+        <div class="dc-about__highlight dc-animate dc-animate--2 dc-work-item" data-video="https://dcalcagno.com/wp-content/uploads/revslider/dcalca/LEICA_100_anos__Short_film-Trim.webm">
+          <div class="dc-about__highlight-header">
+            <span class="dc-about__highlight-year">2016</span>
+            <span class="dc-about__preview-tag">▶ WATCH PREVIEW</span>
+          </div>
+          Exhibition <strong class="dc-white-txt">"Us and Cinema"</strong> — 23rd season of the Contemporary Art Space.
+        </div>
+
+        <!-- Item 3 -->
+        <div class="dc-about__highlight dc-animate dc-animate--3 dc-work-item" data-video="https://dcalcagno.com/wp-content/uploads/2025/07/12noches.webm">
+          <div class="dc-about__highlight-header">
+            <span class="dc-about__highlight-year">2017</span>
+            <span class="dc-about__preview-tag">▶ WATCH PREVIEW</span>
+          </div>
+          Art Director on three films: <strong class="dc-white-txt">"A Twelve-Year Night"</strong> (Brechner), <strong class="dc-white-txt">"Don't Cry for Me, England"</strong> (Montalbano), &amp; <strong class="dc-white-txt">"Window Boy"</strong> (Piperno).
+        </div>
+
+        <!-- Item 4 -->
+        <div class="dc-about__highlight dc-animate dc-animate--4 dc-work-item" data-video="https://dcalcagno.com/wp-content/uploads/2025/07/12noches.webm">
+          <div class="dc-about__highlight-header">
+            <span class="dc-about__highlight-year">2018</span>
+            <span class="dc-about__preview-tag">▶ WATCH PREVIEW</span>
+          </div>
+          Uruguayan Art Director in video exhibition <strong class="dc-white-txt">"Radical Women"</strong> — Pinacoteca of São Paulo, Brazil. Also filmed for <strong class="dc-white-txt">"Locked Up Abroad"</strong> (NatGeo).
+        </div>
+
+        <!-- Item 5 -->
+        <div class="dc-about__highlight dc-animate dc-animate--4 dc-work-item" data-video="https://dcalcagno.com/wp-content/uploads/revslider/reproductor/9FilmTrailer.webm">
+          <div class="dc-about__highlight-header">
+            <span class="dc-about__highlight-year">2020</span>
+            <span class="dc-about__preview-tag">▶ WATCH PREVIEW</span>
+          </div>
+          Art Director of film <strong class="dc-white-txt">"9"</strong> directed by M. Barrenechea &amp; N. Branca.
+        </div>
+
+        <!-- Item 6 -->
+        <div class="dc-about__highlight dc-animate dc-animate--5 dc-work-item" data-video="https://dcalcagno.com/wp-content/uploads/revslider/reproductor/9FilmTrailer.webm">
+          <div class="dc-about__highlight-header">
+            <span class="dc-about__highlight-year">2021</span>
+            <span class="dc-about__preview-tag">▶ WATCH PREVIEW</span>
+          </div>
+          Art Director for Amazon's series <strong class="dc-white-txt">"El Presidente 2"</strong>.
+        </div>
+
+        <!-- Item 7 -->
+        <div class="dc-about__highlight dc-about__highlight--featured dc-animate dc-animate--5 dc-work-item" data-video="https://dcalcagno.com/wp-content/uploads/revslider/dcalca/LEICA_100_anos__Short_film-Trim.webm">
+          <div class="dc-about__highlight-header">
+            <span class="dc-about__highlight-year">2017 – PRESENT · MTV</span>
+            <span class="dc-about__preview-tag">▶ WATCH PREVIEW</span>
+          </div>
+          Art Director of the TV show <strong class="dc-white-txt">"The Challenge"</strong>.
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</section>

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Prontera SPA Admin — {{ app_name }}{% endblock %}
+{% block page_title %}Prontera SPA Admin (WooCommerce){% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs text-slate-500">Host WP: <span class="font-mono font-semibold">{{ wp_host | default("No configurado") }}</span></div>
+        <div class="flex gap-2">
+            <button hx-post="/ui/ventas/prontera/backup" hx-target="#res-prontera" hx-swap="innerHTML" class="btn btn-xs btn-outline">Crear Snapshot Manual</button>
+            <a href="/ui/marketing" class="btn btn-xs btn-ghost">Volver</a>
+        </div>
+    </div>
+
+    <div id="res-prontera" class="text-xs"></div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <h3 class="font-bold text-sm mb-3">Modificar Ajuste Visual (con Auto-Backup [AUTO-MCP])</h3>
+        <form hx-post="/ui/ventas/prontera/ajuste" hx-target="#res-prontera" hx-swap="innerHTML" class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs items-end">
+            <div>
+                <label class="block text-slate-500 mb-1">Clave (`prontera_spa_options`)</label>
+                <input type="text" name="clave" placeholder="Ej: hero_titulo" required class="input input-bordered input-xs w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Valor</label>
+                <input type="text" name="valor" placeholder="Nuevo valor" required class="input input-bordered input-xs w-full" />
+            </div>
+            <button type="submit" class="btn btn-xs btn-primary">Guardar con Auto-Backup</button>
+        </form>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+            <h3 class="font-bold text-sm mb-2">Ajustes Actuales</h3>
+            <pre class="text-xs font-mono bg-slate-50 dark:bg-slate-950 p-3 rounded-xl overflow-x-auto max-h-80">{{ ajustes_json }}</pre>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+            <h3 class="font-bold text-sm mb-2">Backups Recientes</h3>
+            <pre class="text-xs font-mono bg-slate-50 dark:bg-slate-950 p-3 rounded-xl overflow-x-auto max-h-80">{{ backups_json }}</pre>
+        </div>
+    </div>
+</div>
+{% endblock %}

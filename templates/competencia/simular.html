@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Simulador Competencia — {{ app_name }}{% endblock %}
+{% block page_title %}Simulador Posicionamiento Competencia{% endblock %}
+{% block content %}
+<div class="space-y-6 max-w-3xl">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <form hx-get="/ui/competencia/simular" hx-target="body" hx-swap="outerHTML" class="flex flex-wrap items-end gap-3">
+            <div>
+                <label class="block text-xs uppercase text-slate-500 font-semibold mb-1">Precio Propuesto ARS</label>
+                <input type="number" step="100" name="precio" value="{{ precio_propuesto_ars }}"
+                       class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2 text-sm font-mono">
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold cursor-pointer">Simular</button>
+            <a href="/ui/competencia" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">Volver</a>
+        </form>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Precio Propuesto</div>
+            <div class="text-2xl font-bold font-mono mt-1">${{ precio_propuesto_ars }}</div>
+            <div class="text-xs text-slate-500 mt-1">Segmento: <strong>{{ segmento_propuesto }}</strong></div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Mediana Mercado</div>
+            <div class="text-2xl font-bold font-mono mt-1">${{ mediana_ars }}</div>
+            <div class="text-xs text-slate-500 mt-1">{{ total_publicaciones }} publicaciones</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="text-xs uppercase text-slate-500">Percentil</div>
+            <div class="text-2xl font-bold mt-1">{{ percentil_propuesto }}%</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

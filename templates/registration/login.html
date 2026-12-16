@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iniciar Sesión — {{ app_name }}</title>
+    <link rel="icon" type="image/png" href="/static/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+    <script>
+    (function(){
+        var html = document.documentElement;
+        try {
+            var darkThemes = {dark:1,dracula:1,synthwave:1,sunset:1,coffee:1,luxury:1,dim:1,business:1,night:1,forest:1,black:1,abyss:1};
+            var lightPref = localStorage.getItem('koux-light-theme') || 'flexiblebeta';
+            var darkPref = localStorage.getItem('koux-dark-theme') || 'dark';
+            var savedDaisy = localStorage.getItem('koux-daisytheme');
+            if (savedDaisy) {
+                if (darkThemes[savedDaisy]) darkPref = savedDaisy;
+                else lightPref = savedDaisy;
+            }
+            var storedMode = localStorage.getItem('koux-theme');
+            var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            var isDark = storedMode ? (storedMode === 'dark') : (savedDaisy ? !!darkThemes[savedDaisy] : prefersDark);
+            html.setAttribute('data-theme', isDark ? darkPref : lightPref);
+            if (isDark) html.classList.add('dark'); else html.classList.remove('dark');
+        } catch(e){}
+    })();
+    </script>
+    <script src="/static/js/theme-registry.js"></script>
+    <link rel="stylesheet" href="/static/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/output.css?v=6">
+    <link rel="stylesheet" href="/static/css/dark-mode.css?v=6">
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 h-full flex items-center justify-center font-sans">
+    <div class="w-full max-w-md px-6">
+        <div class="text-center mb-8">
+            <span class="text-4xl font-bold tracking-tighter italic text-slate-800 dark:text-slate-100">KOUX <span class="text-indigo-600">FLEXIBLE</span></span>
+            <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">Sistema de gestión de producción y ventas</p>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-8">
+            <h2 class="text-xl font-bold text-slate-800 dark:text-slate-100 mb-6">Iniciar Sesión</h2>
+
+            {% if error %}
+            <div class="mb-4 p-4 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-800 text-sm flex items-center gap-2">
+                <i class="fas fa-exclamation-circle"></i>
+                {{ error }}
+            </div>
+            {% endif %}
+
+            <form method="post" action="/ui/login" class="space-y-5">
+                <div>
+                    <label for="id_username" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                        <i class="fas fa-user mr-1 text-slate-400 dark:text-slate-500"></i> Usuario
+                    </label>
+                    <input id="id_username" name="username" type="text" placeholder="Usuario" autocomplete="username" required
+                           class="w-full border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                </div>
+                <div>
+                    <label for="id_password" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                        <i class="fas fa-lock mr-1 text-slate-400 dark:text-slate-500"></i> Contraseña
+                    </label>
+                    <input id="id_password" name="password" type="password" placeholder="Contraseña" autocomplete="current-password" required
+                           class="w-full border border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                </div>
+                <button type="submit" class="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-2.5 rounded-xl transition cursor-pointer">
+                    <i class="fas fa-right-to-bracket"></i> Entrar
+                </button>
+            </form>
+        </div>
+        <p class="text-center text-xs text-slate-400 dark:text-slate-500 mt-6">Koux Flexible v1.0 — Sistema de Gestión</p>
+    </div>
+</body>
+</html>

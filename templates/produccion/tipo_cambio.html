@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+
+{% block title %}Tipo de Cambio — {{ app_name }}{% endblock %}
+{% block breadcrumb %}
+<i class="fas fa-dollar-sign mr-2"></i> Indicadores / Tipo de Cambio
+{% if ultimo %}
+<span class="inline-flex items-center gap-2 text-xs font-bold ml-3">
+    <span class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white">USD {{ ultimo.dolar_oficial }}</span>
+    {% if ultimo.dolar_blue %}
+    <span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white">Blue {{ ultimo.dolar_blue }}</span>
+    {% endif %}
+    {% if ultimo.ipc_mensual %}
+    <span class="px-2.5 py-1 rounded-lg bg-amber-600 text-white">IPC {{ ultimo.ipc_mensual }}%</span>
+    {% endif %}
+</span>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+
+{% if registros_list %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                    <th class="px-5 py-3 text-left">Fecha</th>
+                    <th class="px-5 py-3 text-right">Dólar Oficial</th>
+                    <th class="px-5 py-3 text-right">Dólar Blue</th>
+                    <th class="px-5 py-3 text-right">IPC Mensual</th>
+                    <th class="px-5 py-3 text-right">IPC Acumulado</th>
+                    <th class="px-5 py-3 text-left">Notas</th>
+                    <th class="px-5 py-3 text-center">Acciones</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800/60">
+                {% for r in registros_list %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition {% if loop.first %}bg-emerald-50/50 dark:bg-emerald-950/20{% endif %}">
+                    <td class="px-5 py-3 font-semibold text-slate-800 dark:text-slate-100">
+                        {{ r.fecha }}
+                        {% if loop.first %}<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400">ACTUAL</span>{% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-right font-bold text-emerald-700 dark:text-emerald-400">${{ r.dolar_oficial }}</td>
+                    <td class="px-5 py-3 text-right font-bold text-blue-700 dark:text-blue-400">{% if r.dolar_blue %}${{ r.dolar_blue }}{% else %}—{% endif %}</td>
+                    <td class="px-5 py-3 text-right">
+                        {% if r.ipc_mensual %}
+                        <span class="font-bold {% if r.ipc_mensual > 5 %}text-red-600 dark:text-red-400{% elif r.ipc_mensual > 2 %}text-amber-600 dark:text-amber-400{% else %}text-emerald-600 dark:text-emerald-400{% endif %}">{{ r.ipc_mensual }}%</span>
+                        {% else %}—{% endif %}
+                    </td>
+                    <td class="px-5 py-3 text-right tabular-nums text-slate-700 dark:text-slate-300">{% if r.ipc_acumulado %}{{ r.ipc_acumulado }}{% else %}—{% endif %}</td>
+                    <td class="px-5 py-3 text-slate-500 dark:text-slate-400 text-xs truncate max-w-xs">{% if r.notas %}{{ r.notas }}{% else %}—{% endif %}</td>
+                    <td class="px-5 py-3 text-center">
+                        <div class="flex items-center justify-center gap-2">
+                            <a href="/ui/admin/tipo-cambio/{{ r.pk }}/editar" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 text-xs font-semibold"><i class="fas fa-pen mr-1"></i>Editar</a>
+                            <a href="/ui/admin/tipo-cambio/{{ r.pk }}/eliminar" class="text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 text-xs font-semibold"><i class="fas fa-trash mr-1"></i>Eliminar</a>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if registros.has_other_pages %}
+<div class="mt-6 flex items-center justify-center gap-2">
+    {% if registros.has_previous %}
+    <a href="?page={{ registros.previous_page_number }}{% if q %}&q={{ q }}{% endif %}" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition">← Anterior</a>
+    {% endif %}
+    <span class="text-sm text-slate-500 dark:text-slate-400">Página {{ registros.number }} de {{ registros.paginator.num_pages }}</span>
+    {% if registros.has_next %}
+    <a href="?page={{ registros.next_page_number }}{% if q %}&q={{ q }}{% endif %}" class="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-sm hover:bg-slate-50 dark:hover:bg-slate-800 transition">Siguiente →</a>
+    {% endif %}
+</div>
+{% endif %}
+
+{% else %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-12 text-center">
+    <div class="h-14 w-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-dollar-sign text-slate-400 dark:text-slate-500 text-2xl"></i>
+    </div>
+    <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">Sin registros de tipo de cambio</h3>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Cargá el primer tipo de cambio para poder manejar insumos en dólares.</p>
+    <a href="/ui/admin/tipo-cambio/crear" class="btn-action-emerald mt-4 inline-flex items-center gap-2 font-bold px-5 py-2.5 rounded-xl transition">
+        <i class="fas fa-plus"></i> Cargar Tipo de Cambio
+    </a>
+</div>
+{% endif %}
+
+<div class="flex items-center gap-3 mt-8 justify-end">
+    <a href="/ui/admin/tipo-cambio/crear" class="btn-action-emerald flex items-center gap-2 font-bold px-5 py-2.5 rounded-xl transition">
+        <i class="fas fa-plus"></i> Nuevo Registro
+    </a>
+</div>
+{% endblock %}

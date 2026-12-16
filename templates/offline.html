@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sin conexión — {{ app_name }}</title>
+    <link rel="stylesheet" href="/static/css/output.css?v=6">
+</head>
+<body class="min-h-full bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex items-center justify-center p-6">
+    <div class="max-w-md w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center shadow-sm space-y-4">
+        <div class="text-4xl text-indigo-600 font-bold italic">KOUX <span class="text-slate-400">FLEXIBLE</span></div>
+        <h1 class="text-xl font-bold">Sin conexión a Internet</h1>
+        <p class="text-sm text-slate-500">No pudimos conectar con el servidor. Verificá tu conexión e intentá nuevamente.</p>
+        <button type="button" onclick="location.reload()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-semibold cursor-pointer">Reintentar</button>
+    </div>
+</body>
+</html>

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Simulador Devaluación — {{ app_name }}{% endblock %}
+{% block page_title %}Simulador Impacto Devaluación{% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <form hx-get="/ui/costos/devaluacion" hx-target="body" hx-swap="outerHTML" class="flex flex-wrap items-end gap-3">
+            <div>
+                <label class="block text-xs uppercase text-slate-500 font-semibold mb-1">Dólar Proyectado ARS</label>
+                <input type="number" step="0.01" name="nuevo_dolar" value="{{ dolar_proyectado }}"
+                       class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2 text-sm font-mono">
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold cursor-pointer">Simular</button>
+        </form>
+        <div class="text-sm text-slate-600 dark:text-slate-300">
+            Actual: <strong class="font-mono">${{ dolar_actual }}</strong> |
+            Proyectado: <strong class="font-mono">${{ dolar_proyectado }}</strong> ({{ variacion_dolar_pct }}%) |
+            Insumos USD: <strong>{{ total_insumos_usd }}</strong>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
+                <tr><th class="px-4 py-3">Insumo</th><th class="px-4 py-3">Costo USD</th><th class="px-4 py-3">Actual ARS</th><th class="px-4 py-3">Proyectado ARS</th><th class="px-4 py-3">Diferencia</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                {% for i in insumos %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td class="px-4 py-3 font-semibold">{{ i.insumo }}</td>
+                    <td class="px-4 py-3 font-mono">USD {{ i.costo_usd }}</td>
+                    <td class="px-4 py-3 font-mono">${{ i.costo_ars_actual }}</td>
+                    <td class="px-4 py-3 font-mono">${{ i.costo_ars_proyectado }}</td>
+                    <td class="px-4 py-3 font-mono text-amber-600">${{ i.diferencia_ars }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

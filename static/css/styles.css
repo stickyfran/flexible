@@ -1,0 +1,372 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@theme {
+    --color-slate-850: #131c2e;
+}
+@plugin "daisyui" {
+    themes: all;
+}
+@source "../../templates/**/*.html";
+@source "../../produccion/**/*.py";
+@source "../../ventas/**/*.py";
+@source "../../fiscal/**/*.py";
+@source "../../usuarios/**/*.py";
+@source "../../auditoria/**/*.py";
+@source "../../koux_flexible/**/*.py";
+
+@utility touch-target {
+    min-height: 44px;
+    min-width: 44px;
+}
+
+@utility touch-target-h {
+    min-height: 44px;
+}
+
+@utility touch-target-w {
+    min-width: 44px;
+}
+
+.btn-squircle {
+    border-radius: 20px !important;
+    -webkit-corner-smoothing: antialiased;
+}
+
+/* ─── Card grid: responsive grid for mobile cards ──────── */
+@utility card-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+}
+
+@utility card-grid-sm {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.75rem;
+}
+
+@utility card-grid-md {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+}
+
+/* ─── Mobile card view (replace table on <640px) ──────── */
+@utility only-mobile {
+    display: block;
+}
+
+@utility only-desktop {
+    display: none;
+}
+
+@media (min-width: 640px) {
+    .only-mobile { display: none; }
+    .only-desktop { display: block; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   TEMA FLEXIBLE BETA (Paleta original de Koux Flexible preservada como tema)
+   ═══════════════════════════════════════════════════════════════════════ */
+[data-theme="flexiblebeta"] {
+    color-scheme: light;
+    --color-base-100: #ffffff;
+    --color-base-200: #f8fafc;
+    --color-base-300: #f1f5f9;
+    --color-base-content: #0f172a;
+    --color-primary: #4f46e5;
+    --color-primary-content: #ffffff;
+    --color-secondary: #0d9488;
+    --color-secondary-content: #ffffff;
+    --color-accent: #7c3aed;
+    --color-accent-content: #ffffff;
+    --color-neutral: #1e293b;
+    --color-neutral-content: #ffffff;
+    --color-info: #3b82f6;
+    --color-info-content: #ffffff;
+    --color-success: #10b981;
+    --color-success-content: #ffffff;
+    --color-warning: #f59e0b;
+    --color-warning-content: #ffffff;
+    --color-error: #ef4444;
+    --color-error-content: #ffffff;
+    --radius-selector: 0.5rem;
+    --radius-field: 0.375rem;
+    --radius-box: 0.75rem;
+}
+
+/* ─── Botones de Acción Estándar (Light & Dark Theme aware con tokens semánticos) ──────── */
+@utility btn-action-green {
+    background-color: var(--color-emerald-600, #059669);
+    color: #ffffff;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+    &:hover { background-color: var(--color-emerald-700, #047857); }
+    &:active { background-color: var(--color-emerald-800, #065f46); }
+}
+
+@utility btn-action-emerald {
+    background-color: var(--color-emerald-600, #059669);
+    color: #ffffff;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+    &:hover { background-color: var(--color-emerald-700, #047857); }
+    &:active { background-color: var(--color-emerald-800, #065f46); }
+}
+
+@utility btn-action-blue {
+    background-color: var(--color-blue-600, #2563eb);
+    color: #ffffff;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+    &:hover { background-color: var(--color-blue-700, #1d4ed8); }
+    &:active { background-color: var(--color-blue-800, #1e40af); }
+}
+
+@utility btn-action-indigo {
+    background-color: var(--color-indigo-600, #4f46e5);
+    color: #ffffff;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+    &:hover { background-color: var(--color-indigo-700, #4338ca); }
+    &:active { background-color: var(--color-indigo-800, #3730a3); }
+}
+
+@utility btn-action-orange {
+    background-color: var(--color-orange-600, #ea580c);
+    color: #ffffff;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+    &:hover { background-color: var(--color-orange-700, #c2410c); }
+    &:active { background-color: var(--color-orange-800, #9a3412); }
+}
+
+@utility btn-action-amber {
+    background-color: var(--color-amber-600, #d97706);
+    color: #ffffff;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+    &:hover { background-color: var(--color-amber-700, #b45309); }
+    &:active { background-color: var(--color-amber-800, #92400e); }
+}
+
+@utility btn-action-yellow {
+    background-color: var(--color-yellow-400, #ffe600);
+    color: #1a1a2e !important;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+    &:hover { background-color: var(--color-yellow-500, #ebd500); color: #1a1a2e !important; }
+    &:active { background-color: var(--color-yellow-600, #d6c200); color: #1a1a2e !important; }
+}
+
+@utility btn-action-purple {
+    background-color: var(--color-purple-600, #7c3aed);
+    color: #ffffff;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+    &:hover { background-color: var(--color-purple-700, #6d28d9); }
+    &:active { background-color: var(--color-purple-800, #5b21b6); }
+}
+
+@utility btn-action-red {
+    background-color: var(--color-red-600, #dc2626);
+    color: #ffffff;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+    &:hover { background-color: var(--color-red-700, #b91c1c); }
+    &:active { background-color: var(--color-red-800, #991b1b); }
+}
+
+@utility btn-action-rose {
+    background-color: var(--color-rose-600, #e11d48);
+    color: #ffffff;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+    &:hover { background-color: var(--color-rose-700, #be123c); }
+    &:active { background-color: var(--color-rose-800, #9f1239); }
+}
+
+@utility btn-action-slate {
+    background-color: var(--color-slate-600, #475569);
+    color: #ffffff;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+    &:hover { background-color: var(--color-slate-700, #334155); }
+    &:active { background-color: var(--color-slate-800, #1e293b); }
+}
+
+html.dark {
+    .btn-action-green   { background-color: var(--color-emerald-600, #059669); &:hover { background-color: var(--color-emerald-500, #10b981); } }
+    .btn-action-emerald { background-color: var(--color-emerald-600, #059669); &:hover { background-color: var(--color-emerald-500, #10b981); } }
+    .btn-action-blue    { background-color: var(--color-blue-600, #2563eb); &:hover { background-color: var(--color-blue-500, #3b82f6); } }
+    .btn-action-indigo  { background-color: var(--color-indigo-600, #4f46e5); &:hover { background-color: var(--color-indigo-500, #6366f1); } }
+    .btn-action-orange  { background-color: var(--color-orange-600, #ea580c); &:hover { background-color: var(--color-orange-500, #f97316); } }
+    .btn-action-amber   { background-color: var(--color-amber-600, #d97706); &:hover { background-color: var(--color-amber-500, #f59e0b); } }
+    .btn-action-yellow  { background-color: var(--color-yellow-400, #ffe600); color: #1a1a2e !important; &:hover { background-color: var(--color-yellow-300, #ffea33); color: #1a1a2e !important; } }
+    .btn-action-purple  { background-color: var(--color-purple-600, #7c3aed); &:hover { background-color: var(--color-purple-500, #8b5cf6); } }
+    .btn-action-red     { background-color: var(--color-red-600, #dc2626); &:hover { background-color: var(--color-red-500, #ef4444); } }
+    .btn-action-rose    { background-color: var(--color-rose-600, #e11d48); &:hover { background-color: var(--color-rose-500, #f43f5e); } }
+    .btn-action-slate   { background-color: var(--color-slate-600, #475569); &:hover { background-color: var(--color-slate-500, #64748b); } }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   SISTEMA DE TEMAS DE ACENTO — se activa con data-accent="xxx" en <html>
+   Los 3 temas redefinen las variables --accent-* usadas por btn-action-primary
+   y los estilos de foco/ring en todo el UI.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* Tema base (indigo — por defecto) */
+:root {
+    --accent-500:   #6366f1;
+    --accent-600:   #4f46e5;
+    --accent-700:   #4338ca;
+    --accent-800:   #3730a3;
+    --accent-100:   rgba(99,102,241,0.12);
+    --accent-ring:  rgba(99,102,241,0.35);
+    --accent-name:  "Índigo";
+}
+
+/* Tema Esmeralda */
+html[data-accent="esmeralda"] {
+    --accent-500:   #10b981;
+    --accent-600:   #059669;
+    --accent-700:   #047857;
+    --accent-800:   #065f46;
+    --accent-100:   rgba(16,185,129,0.12);
+    --accent-ring:  rgba(16,185,129,0.35);
+    --accent-name:  "Esmeralda";
+}
+
+/* Tema Ámbar */
+html[data-accent="ambar"] {
+    --accent-500:   #f59e0b;
+    --accent-600:   #d97706;
+    --accent-700:   #b45309;
+    --accent-800:   #92400e;
+    --accent-100:   rgba(245,158,11,0.12);
+    --accent-ring:  rgba(245,158,11,0.35);
+    --accent-name:  "Ámbar";
+}
+
+/* Tema Cielo */
+html[data-accent="cielo"] {
+    --accent-500:   #0ea5e9;
+    --accent-600:   #0284c7;
+    --accent-700:   #0369a1;
+    --accent-800:   #075985;
+    --accent-100:   rgba(14,165,233,0.12);
+    --accent-ring:  rgba(14,165,233,0.35);
+    --accent-name:  "Cielo";
+}
+
+/* Tema Rosa */
+html[data-accent="rosa"] {
+    --accent-500:   #ec4899;
+    --accent-600:   #db2777;
+    --accent-700:   #be185d;
+    --accent-800:   #9d174d;
+    --accent-100:   rgba(236,72,153,0.12);
+    --accent-ring:  rgba(236,72,153,0.35);
+    --accent-name:  "Rosa";
+}
+
+/* ─── btn-action-primary — botón acento que sigue el tema ──────── */
+@utility btn-action-primary {
+    background-color: var(--accent-600);
+    color: #ffffff;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+    &:hover { background-color: var(--accent-700); }
+    &:active { background-color: var(--accent-800); }
+    &:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 2px; }
+}
+
+/* Dark mode: elevar ligeramente los acentos */
+html.dark {
+    .btn-action-primary { background-color: var(--accent-500); &:hover { background-color: var(--accent-600); } }
+    --d-border-focus: var(--accent-500);
+    --d-accent: var(--accent-500);
+    --d-accent-soft: var(--accent-100);
+    --d-accent-ring: var(--accent-ring);
+}
+
+/* Overrides de ring/focus de inputs para que sigan el tema */
+html[data-accent="esmeralda"] input:focus,
+html[data-accent="esmeralda"] select:focus,
+html[data-accent="esmeralda"] textarea:focus {
+    --tw-ring-color: var(--accent-ring);
+    border-color: var(--accent-600);
+}
+html[data-accent="ambar"] input:focus,
+html[data-accent="ambar"] select:focus,
+html[data-accent="ambar"] textarea:focus {
+    --tw-ring-color: var(--accent-ring);
+    border-color: var(--accent-600);
+}
+html[data-accent="cielo"] input:focus,
+html[data-accent="cielo"] select:focus,
+html[data-accent="cielo"] textarea:focus {
+    --tw-ring-color: var(--accent-ring);
+    border-color: var(--accent-600);
+}
+html[data-accent="rosa"] input:focus,
+html[data-accent="rosa"] select:focus,
+html[data-accent="rosa"] textarea:focus {
+    --tw-ring-color: var(--accent-ring);
+    border-color: var(--accent-600);
+}
+
+/* ─── Dynamic Badges & Dots (consumen variables inline como --badge-c) ──────── */
+@utility badge-dynamic {
+    background-color: var(--badge-c);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+}
+@utility badge-dynamic-soft {
+    background-color: color-mix(in srgb, var(--badge-c) 15%, transparent);
+    color: var(--badge-c);
+    border-color: color-mix(in srgb, var(--badge-c) 30%, transparent);
+}
+html.dark .badge-dynamic {
+    filter: brightness(0.92) saturate(1.1);
+}
+html.dark .badge-dynamic-soft {
+    background-color: color-mix(in srgb, var(--badge-c) 25%, transparent);
+    color: color-mix(in srgb, var(--badge-c) 85%, #ffffff);
+    border-color: color-mix(in srgb, var(--badge-c) 45%, transparent);
+}
+
+/* ─── Clases de utilidad para documentos impresos ──────── */
+@utility print-heading { color: #1e293b; }
+@utility print-muted   { color: #64748b; }
+@utility print-border  { border-color: #cbd5e1; }
+@utility print-link    { color: #2563eb; }
+
+/* ─── Validation Error States (PrecioFormatter) ──────── */
+@utility pf-error-state {
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.15) !important;
+}
+@utility pf-error-msg {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #ef4444;
+}
+
+/* ─── Pill Filter Tabs ──────── */
+@utility pill-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.625rem;
+    border-radius: 0.5rem;
+    border-width: 1px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+}
+
+/* ─── Desktop Header Filter Area (Single horizontal row, no vertical wrap) ─── */
+#desktop-filter-area {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+#desktop-filter-area::-webkit-scrollbar {
+    display: none;
+}
+#desktop-filter-area, #desktop-filter-area * {
+    flex-wrap: nowrap !important;
+    white-space: nowrap !important;
+}

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Unidades Físicas — {{ app_name }}{% endblock %}
+{% block page_title %}Inventario de Unidades Físicas ({{ unidades | length }}){% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <form method="get" action="/ui/stock/unidades" class="flex flex-wrap items-end gap-2 text-xs">
+            <div>
+                <label class="block text-slate-500 mb-1">Estado</label>
+                <select name="estado" class="select select-bordered select-xs">
+                    <option value="">Todos</option>
+                    <option value="PENDIENTE" {% if filtro_estado == "PENDIENTE" %}selected{% endif %}>PENDIENTE</option>
+                    <option value="CORTE" {% if filtro_estado == "CORTE" %}selected{% endif %}>CORTE</option>
+                    <option value="CORTE_LISTO" {% if filtro_estado == "CORTE_LISTO" %}selected{% endif %}>CORTE_LISTO</option>
+                    <option value="CONFECCION" {% if filtro_estado == "CONFECCION" %}selected{% endif %}>CONFECCION</option>
+                    <option value="STOCK" {% if filtro_estado == "STOCK" %}selected{% endif %}>STOCK</option>
+                    <option value="VENDIDO" {% if filtro_estado == "VENDIDO" %}selected{% endif %}>VENDIDO</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Depósito</label>
+                <select name="deposito_id" class="select select-bordered select-xs">
+                    <option value="">Todos</option>
+                    {% for d in depositos %}
+                    <option value="{{ d.id }}" {% if filtro_deposito == d.id %}selected{% endif %}>{{ d.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Buscar</label>
+                <input type="text" name="q" value="{{ filtro_q }}" placeholder="Modelo, talle, color..." class="input input-bordered input-xs w-44" />
+            </div>
+            <button type="submit" class="btn btn-xs btn-primary">Filtrar</button>
+        </form>
+        <a href="/ui/stock" class="btn btn-xs btn-outline">Volver a Stock Valorizado</a>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
+        <h3 class="font-bold text-sm mb-3">Crear Lote de Unidades Físicas</h3>
+        <form hx-post="/ui/stock/lote" hx-target="#res-lote" hx-swap="innerHTML" class="grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs items-end">
+            <div class="sm:col-span-2">
+                <label class="block text-slate-500 mb-1">Modelo</label>
+                <select name="modelo_id" required class="select select-bordered select-xs w-full">
+                    {% for m in modelos %}
+                    <option value="{{ m.id }}">{{ m.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Cantidad</label>
+                <input type="number" name="cantidad" value="1" min="1" max="200" required class="input input-bordered input-xs w-full font-mono" />
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Estado Inicial</label>
+                <select name="estado_inicial" class="select select-bordered select-xs w-full">
+                    <option value="PENDIENTE">PENDIENTE</option>
+                    <option value="CORTE">CORTE</option>
+                    <option value="CORTE_LISTO">CORTE_LISTO</option>
+                    <option value="CONFECCION">CONFECCION</option>
+                    <option value="STOCK">STOCK</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-slate-500 mb-1">Depósito</label>
+                <select name="deposito_id" class="select select-bordered select-xs w-full">
+                    <option value="">(Principal)</option>
+                    {% for d in depositos %}
+                    <option value="{{ d.id }}">{{ d.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="btn btn-xs btn-success text-white">Crear Lote</button>
+        </form>
+        <div id="res-lote" class="mt-2 text-xs"></div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto shadow-sm">
+        <table class="table table-xs w-full">
+            <thead>
+                <tr class="text-xs uppercase text-slate-500">
+                    <th>ID</th>
+                    <th>Modelo</th>
+                    <th>Talle</th>
+                    <th>Color</th>
+                    <th>Estado</th>
+                    <th>Depósito</th>
+                    <th>Fecha Stock</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in unidades %}
+                <tr class="hover">
+                    <td class="font-mono">#{{ u.id }}</td>
+                    <td class="font-semibold"><a href="/ui/admin/modelos/{{ u.modelo_id }}" class="hover:underline">{{ u.modelo_nombre }}</a></td>
+                    <td class="font-mono">{{ u.talle }}</td>
+                    <td>{{ u.color }}</td>
+                    <td><span class="badge badge-xs badge-outline">{{ u.estado_produccion }}</span></td>
+                    <td>{{ u.deposito_nombre | default("-") }}</td>
+                    <td class="font-mono">{{ u.fecha_stock | default("-") }}</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center py-6 text-slate-400">Sin unidades para el filtro.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

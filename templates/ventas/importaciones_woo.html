@@ -1,0 +1,287 @@
+{% extends "base.html" %}
+
+{% block title %}WooCommerce — {{ app_name }}{% endblock %}
+{% block page_title %}Ventas / Importar / WooCommerce{% endblock %}
+{% block breadcrumb %}
+<i class="fab fa-wordpress mr-2 text-purple-600"></i>
+<a href="/ui/ventas" class="hover:text-slate-700 dark:hover:text-slate-200">Ventas</a> /
+<a href="/ui/importaciones" class="hover:text-slate-700 dark:hover:text-slate-200">Importar</a> / WooCommerce
+{% endblock %}
+
+{% block content %}
+<div class="flex flex-col gap-3">
+    <!-- Unified Header Card: Title + Order Filter Badges -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 flex-wrap">
+            <h1 class="text-sm font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wide flex items-center gap-2">
+                <i class="fab fa-wordpress text-purple-600"></i> WooCommerce
+            </h1>
+            <button type="button" onclick="document.getElementById('filterBadges').classList.toggle('hidden');this.querySelector('.fa-chevron-down').classList.toggle('rotated')"
+                    class="sm:hidden flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 rounded-lg transition">
+                <i class="fas fa-sliders-h"></i> Filtrar
+                <i class="fas fa-chevron-down text-[9px] transition-transform duration-200"></i>
+            </button>
+        </div>
+
+        <div class="hidden sm:flex items-center gap-1.5 flex-wrap" id="filterBadges">
+            <button type="button" data-badge="pending"
+                    class="badge-filter rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition cursor-pointer">
+                <span class="text-[9px] font-bold">{{ badge_counts.pending }}</span> <i class="fas fa-clock mr-0.5"></i> Pendientes
+            </button>
+            <button type="button" data-badge="processing"
+                    class="badge-filter rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition cursor-pointer">
+                <span class="text-[9px] font-bold">{{ badge_counts.processing }}</span> <i class="fas fa-rotate mr-0.5"></i> En proceso
+            </button>
+            <button type="button" data-badge="completed"
+                    class="badge-filter rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition cursor-pointer">
+                <span class="text-[9px] font-bold">{{ badge_counts.completed }}</span> <i class="fas fa-check-circle mr-0.5"></i> Completados
+            </button>
+            <button type="button" data-badge="cancelled"
+                    class="badge-filter rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition cursor-pointer">
+                <span class="text-[9px] font-bold">{{ badge_counts.cancelled }}</span> <i class="fas fa-times-circle mr-0.5"></i> Cancelados
+            </button>
+            <button type="button" data-badge="imported"
+                    class="badge-filter rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition cursor-pointer">
+                <span class="text-[9px] font-bold">{{ badge_counts.imported }}</span> <i class="fas fa-check mr-0.5"></i> Ya importados
+            </button>
+            <button type="button" data-badge="archived"
+                    class="badge-filter rounded-full px-2.5 py-0.5 text-[11px] font-semibold border transition cursor-pointer">
+                <span class="text-[9px] font-bold">{{ badge_counts.archived }}</span> <i class="fas fa-box-archive mr-0.5"></i> Archivados
+            </button>
+        </div>
+    </div>
+
+    {% if error_msg %}
+    <div class="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl px-4 py-2.5 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2">
+        <i class="fas fa-info-circle"></i> {{ error_msg }}
+    </div>
+    {% endif %}
+
+    <!-- Orders Compact Table -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+        {% if orders %}
+        <form method="post" action="/ui/importaciones/woocommerce/bulk" id="bulkForm">
+            <input type="hidden" name="action_type" id="bulkActionType" value="completed">
+
+            <div id="bulkActionBar" class="hidden px-4 py-2 border-b border-slate-100 dark:border-slate-800 bg-indigo-50/60 dark:bg-indigo-950/30 flex flex-wrap items-center gap-2.5">
+                <span id="bulkCount" class="text-xs font-bold text-indigo-700 dark:text-indigo-300">0 seleccionados</span>
+                <div class="h-4 w-px bg-indigo-200 dark:bg-indigo-800 hidden sm:block"></div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <button type="button" onclick="submitBulkAction('completed')"
+                            class="flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition shadow-sm cursor-pointer">
+                        <i class="fas fa-check-circle"></i> Finalizar
+                    </button>
+                    <button type="button" onclick="submitBulkAction('cancelled')"
+                            class="flex items-center gap-1 px-2.5 py-1 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg transition shadow-sm cursor-pointer">
+                        <i class="fas fa-ban"></i> Cancelar
+                    </button>
+                    <button type="button" onclick="submitBulkAction('ignore_local')"
+                            class="flex items-center gap-1 px-2.5 py-1 bg-slate-600 hover:bg-slate-700 text-white text-xs font-bold rounded-lg transition shadow-sm cursor-pointer">
+                        <i class="fas fa-box-archive"></i> Archivar en Django
+                    </button>
+                </div>
+                <button type="button" onclick="clearBulkSelection()"
+                        class="text-xs text-slate-400 dark:text-slate-500 hover:text-slate-600 transition ml-auto cursor-pointer">
+                    <i class="fas fa-times mr-1"></i>Limpiar
+                </button>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs" id="ordersTable">
+                    <thead class="bg-slate-50 dark:bg-slate-800 text-[11px] text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
+                        <tr>
+                            <th class="px-3 py-2.5 text-center w-9">
+                                <input type="checkbox" id="selectAll" class="h-3.5 w-3.5 rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                            </th>
+                            <th class="px-3 py-2.5 text-left whitespace-nowrap">Acciones</th>
+                            <th class="px-3 py-2.5 text-left whitespace-nowrap">ID / Fecha</th>
+                            <th class="px-3 py-2.5 text-left whitespace-nowrap">Cliente</th>
+                            <th class="px-3 py-2.5 text-left whitespace-nowrap">Dirección</th>
+                            <th class="px-3 py-2.5 text-center whitespace-nowrap">Estado</th>
+                            <th class="px-3 py-2.5 text-right whitespace-nowrap">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800" id="ordersTableBody">
+                        {% for o in orders %}
+                        <tr class="transition {% if o.is_done_muted %}bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 opacity-75 hover:opacity-100{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/50{% endif %}"
+                            data-status="{{ o.status }}"
+                            data-imported="{% if o.already_imported %}1{% else %}0{% endif %}"
+                            data-archived="{% if o.is_archived %}1{% else %}0{% endif %}">
+                            <td class="px-3 py-1.5 text-center">
+                                {% if not o.already_imported %}
+                                <input type="checkbox" name="order_ids" value="{{ o.id }}"
+                                       class="order-check h-3.5 w-3.5 rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500 cursor-pointer">
+                                {% endif %}
+                            </td>
+                            <td class="px-3 py-1.5 text-left whitespace-nowrap">
+                                {% if not o.already_imported %}
+                                <div class="inline-flex items-center gap-1 justify-start">
+                                    <a href="/ui/ventas/nuevo-pedido"
+                                       class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition">
+                                        <i class="fas fa-bolt"></i> Importar
+                                    </a>
+                                </div>
+                                {% else %}
+                                {% if o.pedido_id %}
+                                <a href="/ui/pedidos/{{ o.pedido_id }}" class="inline-flex items-center gap-1 text-[11px] text-emerald-600 font-semibold hover:underline">
+                                    <i class="fas fa-check-circle"></i>Pedido #{{ o.pedido_id }}
+                                </a>
+                                {% else %}
+                                <span class="text-[11px] text-slate-400 dark:text-slate-500">Archivado</span>
+                                {% endif %}
+                                {% endif %}
+                            </td>
+                            <td class="px-3 py-1.5 whitespace-nowrap">
+                                <span class="font-mono font-semibold text-slate-700 dark:text-slate-200">#{{ o.id }}</span>
+                                {% if o.date %}
+                                <span class="text-[10px] text-slate-400 dark:text-slate-500 ml-1.5">{{ o.date }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-3 py-1.5 whitespace-nowrap">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-semibold text-slate-800 dark:text-slate-100">{{ o.customer|default("—") }}</span>
+                                    {% if o.province_label %}
+                                    <span class="text-[10px] font-medium px-1.5 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-300">{{ o.province_label }}</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="px-3 py-1.5 text-slate-600 dark:text-slate-300 max-w-[240px] truncate" title="{{ o.direction }}">
+                                {{ o.direction|default("—") }}
+                            </td>
+                            <td class="px-3 py-1.5 text-center whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1">
+                                    {% if o.status_visual == 'completed' %}
+                                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">{{ o.status_label }}</span>
+                                    {% elif o.status_visual == 'processing' %}
+                                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">{{ o.status_label }}</span>
+                                    {% elif o.status_visual == 'cancelled' %}
+                                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">{{ o.status_label }}</span>
+                                    {% else %}
+                                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">{{ o.status_label }}</span>
+                                    {% endif %}
+                                    {% if o.is_archived %}
+                                    <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300">Archivado</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td class="px-3 py-1.5 text-right font-semibold whitespace-nowrap text-slate-800 dark:text-slate-100">{{ o.currency }} {{ o.total|pesos }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+                <span>{{ total }} pedido(s) · Página {{ page }} de {{ total_pages }}</span>
+                <div class="flex gap-2">
+                    {% if prev_page %}
+                    <a href="?page={{ prev_page }}" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 transition">Anterior</a>
+                    {% endif %}
+                    {% if next_page %}
+                    <a href="?page={{ next_page }}" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 transition">Siguiente</a>
+                    {% endif %}
+                </div>
+            </div>
+        </form>
+        {% else %}
+        <div class="p-10 text-center text-slate-500 dark:text-slate-400 text-sm">No hay pedidos en esta página.</div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+(function() {
+    const selectAll = document.getElementById('selectAll');
+    const checkboxes = document.querySelectorAll('.order-check');
+    const bulkBar = document.getElementById('bulkActionBar');
+    const bulkCount = document.getElementById('bulkCount');
+    const badgeButtons = document.querySelectorAll('.badge-filter');
+    const activeBadges = new Set(['pending', 'processing', 'completed', 'cancelled']);
+    const badgeColors = {
+        pending: { bg: '#f59e0b', text: '#fff' },
+        processing: { bg: '#3b82f6', text: '#fff' },
+        completed: { bg: '#10b981', text: '#fff' },
+        cancelled: { bg: '#ef4444', text: '#fff' },
+        imported: { bg: '#64748b', text: '#fff' },
+        archived: { bg: '#8b5cf6', text: '#fff' }
+    };
+
+    function applyFilters() {
+        document.querySelectorAll('#ordersTableBody tr').forEach(function(row, idx) {
+            const status = row.getAttribute('data-status') || '';
+            const imported = row.getAttribute('data-imported') === '1';
+            const archived = row.getAttribute('data-archived') === '1';
+            let group;
+            if (archived) group = 'archived';
+            else if (imported) group = 'imported';
+            else if (status === 'completed') group = 'completed';
+            else if (status === 'processing') group = 'processing';
+            else if (['cancelled', 'refunded', 'failed', 'trash'].includes(status)) group = 'cancelled';
+            else group = 'pending';
+            row.style.display = (idx < 20 || activeBadges.has(group)) ? '' : 'none';
+        });
+    }
+
+    function updateBadgeStyles() {
+        badgeButtons.forEach(function(btn) {
+            const badge = btn.getAttribute('data-badge');
+            const isActive = activeBadges.has(badge);
+            const colors = badgeColors[badge];
+            if (!colors) return;
+            if (isActive) {
+                btn.style.backgroundColor = colors.bg;
+                btn.style.borderColor = colors.bg;
+                btn.style.color = colors.text;
+            } else {
+                btn.style.backgroundColor = 'transparent';
+                btn.style.borderColor = colors.bg;
+                btn.style.color = colors.bg;
+            }
+        });
+    }
+
+    updateBadgeStyles();
+    badgeButtons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const badge = this.getAttribute('data-badge');
+            if (activeBadges.has(badge)) activeBadges.delete(badge);
+            else activeBadges.add(badge);
+            updateBadgeStyles();
+            applyFilters();
+        });
+    });
+
+    if (selectAll) {
+        selectAll.addEventListener('change', function() {
+            document.querySelectorAll('.order-check').forEach(cb => {
+                const row = cb.closest('tr');
+                if (row && row.style.display !== 'none') cb.checked = selectAll.checked;
+            });
+            if (bulkBar && bulkCount) {
+                const count = document.querySelectorAll('.order-check:checked').length;
+                bulkBar.classList.toggle('hidden', count === 0);
+                bulkCount.textContent = count + ' seleccionado' + (count !== 1 ? 's' : '');
+            }
+        });
+    }
+    checkboxes.forEach(cb => {
+        cb.addEventListener('change', function() {
+            if (bulkBar && bulkCount) {
+                const count = document.querySelectorAll('.order-check:checked').length;
+                bulkBar.classList.toggle('hidden', count === 0);
+                bulkCount.textContent = count + ' seleccionado' + (count !== 1 ? 's' : '');
+            }
+        });
+    });
+    window.clearBulkSelection = function() {
+        checkboxes.forEach(cb => { cb.checked = false; });
+        if (selectAll) selectAll.checked = false;
+        if (bulkBar) bulkBar.classList.add('hidden');
+    };
+    window.submitBulkAction = function(actionType) {
+        document.getElementById('bulkActionType').value = actionType;
+        document.getElementById('bulkForm').submit();
+    };
+    applyFilters();
+})();
+</script>
+{% endblock %}

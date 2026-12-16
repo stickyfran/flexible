@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block title %}Usuarios — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-users-cog mr-2"></i> Usuarios{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8">
+    <div>
+        <h1 class="text-3xl font-bold text-slate-800 dark:text-slate-100">Usuarios</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Gestión de cuentas y roles del sistema</p>
+    </div>
+    <div class="flex items-center gap-3 mt-3 sm:mt-0">
+        <a href="/ui/usuarios/roles"
+           class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
+            <i class="fas fa-user-tag"></i> Roles
+        </a>
+        <a href="/ui/usuarios/crear"
+           class="flex items-center gap-2 btn-action-indigo font-bold px-4 py-2.5 rounded-xl transition shadow-sm text-sm">
+            <i class="fas fa-user-plus"></i> Nuevo Usuario
+        </a>
+    </div>
+</div>
+
+<!-- Filtros -->
+<div class="flex flex-wrap items-center gap-3 mb-5">
+    <form method="get" class="flex items-center gap-3 flex-wrap flex-1">
+        <div class="relative flex-1 max-w-md">
+            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-sm"></i>
+            <input type="text" name="q" value="{{ q|default('') }}" placeholder="Buscar usuario..."
+                   class="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm focus:ring-indigo-500 focus:border-indigo-500 transition outline-none">
+        </div>
+        {% if rol_filter %}<input type="hidden" name="rol" value="{{ rol_filter }}">{% endif %}
+        <button type="submit" class="btn-action-slate font-semibold px-4 py-2.5 rounded-xl transition text-sm">
+            <i class="fas fa-search mr-1"></i> Buscar
+        </button>
+    </form>
+    <div class="flex items-center gap-1.5 flex-wrap">
+        <a href="/ui/usuarios"
+           class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold transition
+                  {% if not rol_filter %}bg-indigo-600 text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+            Todos
+        </a>
+        {% for rol in roles %}
+        <a href="/ui/usuarios?rol={{ rol.nombre }}"
+           class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition"
+           {% if rol_filter == rol.nombre %}style="background-color: {{ rol.color }}; color: white;"{% else %}style="background-color: #f1f5f9; color: #475569;"{% endif %}>
+            <i class="fas {{ rol.icono }} text-[8px]"></i> {{ rol.nombre }}
+        </a>
+        {% endfor %}
+        <a href="/ui/usuarios?rol=sin_rol"
+           class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold transition
+                  {% if rol_filter == 'sin_rol' %}bg-slate-600 text-white{% else %}bg-slate-100 text-slate-600 hover:bg-slate-200{% endif %}">
+            Sin rol
+        </a>
+    </div>
+</div>
+
+{% if usuarios %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+    <table class="w-full text-sm">
+        <thead class="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
+            <tr>
+                <th class="px-4 py-3 text-left">Usuario</th>
+                <th class="px-4 py-3 text-left">Nombre</th>
+                <th class="px-4 py-3 text-left">Email</th>
+                <th class="px-4 py-3 text-center">Rol</th>
+                <th class="px-4 py-3 text-center">Estado</th>
+                <th class="px-4 py-3 text-center">Último acceso</th>
+                <th class="px-4 py-3 text-center">Acciones</th>
+            </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+            {% for u in usuarios %}
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50/50 transition">
+                <td class="px-4 py-3">
+                    <div class="flex items-center gap-3">
+                        {% if u.perfil.get_avatar_url %}
+                        <img src="{{ u.perfil.get_avatar_url }}" alt="Avatar {{ u.username }}" 
+                             class="h-8 w-8 rounded-full object-cover border border-slate-200 dark:border-slate-800">
+                        {% else %}
+                        <div class="h-8 w-8 rounded-full flex items-center justify-center font-bold text-sm
+                                    {% if u.is_superuser %}bg-red-100 text-red-700 border border-red-200
+                                    {% elif u.perfil_rol %}text-white border-0{% else %}bg-slate-100 text-slate-500 border border-slate-200{% endif %}"
+                             {% if u.perfil_rol and not u.is_superuser %}style="background-color: {{ u.perfil_rol.color }}20; color: {{ u.perfil_rol.color }}; border: 1px solid {{ u.perfil_rol.color }}40;"{% endif %}>
+                            {{ u.username|first|upper }}
+                        </div>
+                        {% endif %}
+                        <div>
+                            <span class="font-semibold text-slate-700 dark:text-slate-200">{{ u.username }}</span>
+                            {% if u.is_superuser %}
+                            <span class="ml-1 inline-flex items-center rounded-full px-1.5 py-0.5 text-[9px] font-bold bg-red-100 dark:bg-red-900/30 text-red-600">SUPER</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </td>
+                <td class="px-4 py-3 text-slate-600 dark:text-slate-300">
+                    {{ u.get_full_name|default("—") }}
+                </td>
+                <td class="px-4 py-3 text-slate-500 dark:text-slate-400 text-xs font-mono">
+                    {{ u.email|default("—") }}
+                </td>
+                <td class="px-4 py-3 text-center">
+                    {% if u.is_superuser %}
+                    <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300">
+                        <i class="fas fa-crown text-[8px]"></i> Superadmin
+                    </span>
+                    {% elif u.perfil_rol %}
+                    <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold text-white"
+                          style="background-color: {{ u.perfil_rol.color }}">
+                        <i class="fas {{ u.perfil_rol.icono }} text-[8px]"></i> {{ u.perfil_rol.nombre }}
+                    </span>
+                    {% else %}
+                    <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-500">
+                        <i class="fas fa-user text-[8px]"></i> Sin rol
+                    </span>
+                    {% endif %}
+                </td>
+                <td class="px-4 py-3 text-center">
+                    {% if u.is_active %}
+                    <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300">
+                        <i class="fas fa-circle text-[6px]"></i> Activo
+                    </span>
+                    {% else %}
+                    <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-red-100 dark:bg-red-900/30 text-red-600">
+                        <i class="fas fa-circle text-[6px]"></i> Inactivo
+                    </span>
+                    {% endif %}
+                </td>
+                <td class="px-4 py-3 text-center text-xs text-slate-400 dark:text-slate-500 font-mono">
+                    {% if u.last_login %}
+                    {{ u.last_login }}
+                    {% else %}
+                    <span class="text-slate-300 dark:text-slate-600">Nunca</span>
+                    {% endif %}
+                </td>
+                <td class="px-4 py-3 text-center">
+                    <div class="flex items-center justify-center gap-2">
+                        <a href="/ui/usuarios/{{ u.pk }}/editar"
+                           class="text-slate-500 dark:text-slate-400 hover:text-indigo-600 transition text-xs" title="Editar">
+                            <i class="fas fa-pen-to-square"></i>
+                        </a>
+                        {% if u.username != username and not u.is_superuser %}
+                        <form method="post" action="/ui/usuarios/{{ u.pk }}/toggle" class="inline">
+                            
+                            <button type="submit"
+                                    class="text-xs transition {% if u.is_active %}text-slate-400 hover:text-red-600{% else %}text-slate-400 hover:text-green-600{% endif %}"
+                                    title="{% if u.is_active %}Desactivar{% else %}Activar{% endif %}"
+                                    onclick="return confirm('¿{% if u.is_active %}Desactivar{% else %}Activar{% endif %} a {{ u.username }}?')">
+                                <i class="fas {% if u.is_active %}fa-user-slash{% else %}fa-user-check{% endif %}"></i>
+                            </button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% set page_obj = pagination %}{% set query_string = "" %}{% include "includes/pagination.html" %}
+{% else %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-12 text-center">
+    <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-users text-2xl text-slate-400 dark:text-slate-500"></i>
+    </div>
+    <h3 class="text-lg font-bold text-slate-700 dark:text-slate-200">Sin resultados</h3>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">No se encontraron usuarios con esos filtros.</p>
+</div>
+{% endif %}
+
+<!-- Roles del sistema -->
+<div class="mt-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6">
+    <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200"><i class="fas fa-info-circle text-indigo-500 mr-1"></i> Roles del sistema</h3>
+        <a href="/ui/usuarios/roles" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition">
+            <i class="fas fa-cog mr-0.5"></i> Gestionar roles
+        </a>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-slate-600 dark:text-slate-300">
+        {% for rol in roles %}
+        <div class="space-y-1">
+            <p class="font-bold" style="color: {{ rol.color }}">
+                <i class="fas {{ rol.icono }} mr-1"></i> {{ rol.nombre }}
+            </p>
+            <p>{{ rol.descripcion|default("Sin descripción") }}</p>
+            <p class="text-[10px] text-slate-400 dark:text-slate-500 font-mono">{{ rol.permisos|length }} permiso{% if rol.permisos|length != 1 %}s{% endif %}</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

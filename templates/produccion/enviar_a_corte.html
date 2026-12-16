@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+
+{% block title %}Enviar a Corte — {{ app_name }}{% endblock %}
+{% block header_title %}<i class="fas fa-scissors text-amber-500 mr-2"></i>Enviar a Corte{% endblock %}
+{% block header_subtitle %}Seleccioná un modelo, elegí los talles y enviá a cortar{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6">
+    <div></div>
+    <div class="flex items-center gap-3">
+        <a href="/ui/talleres" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
+            <i class="fas fa-arrow-right-arrow-left"></i> Pipeline
+        </a>
+        <a href="/ui/enviar-a-confeccion" class="flex items-center gap-2 border border-blue-300 text-blue-600 font-semibold px-4 py-2.5 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950/40 transition text-sm">
+            <i class="fas fa-shirt"></i> Enviar a Confección
+        </a>
+    </div>
+</div>
+
+{% if grupos %}
+<form method="post" id="corte-form">
+    <!-- Taller y costo (sticky top bar) -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-amber-200 dark:border-amber-800 p-5 mb-6 sticky top-0 z-10">
+        <div class="flex flex-col sm:flex-row sm:items-end gap-4">
+            <div class="flex-1">
+                <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                    <i class="fas fa-industry mr-1 text-amber-500"></i> Taller de Corte
+                </label>
+                <select name="taller_corte" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-amber-500 outline-none">
+                    <option value="">— Seleccionar taller —</option>
+                    {% for t in talleres_corte %}
+                    <option value="{{ t.pk }}">{{ t.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="w-full sm:w-48">
+                <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                    <i class="fas fa-dollar-sign mr-1 text-amber-500"></i> Costo por unidad
+                </label>
+                <input type="text" name="costo_corte" placeholder="0.00"
+                       class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-amber-500 outline-none">
+            </div>
+            <div class="flex items-center gap-3">
+                <span class="text-sm text-slate-500 dark:text-slate-400">
+                    <strong id="total-count">0</strong> unidad(es)
+                </span>
+                <button type="submit" class="flex items-center gap-2 bg-amber-500 text-white font-bold px-6 py-2.5 rounded-xl hover:bg-amber-600 transition disabled:opacity-50 disabled:cursor-not-allowed" id="submit-btn" disabled>
+                    <i class="fas fa-scissors"></i> Crear y Enviar a Corte
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modelos agrupados por nombre + color -->
+    {% for grupo in grupos %}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 mb-5 overflow-hidden modelo-card">
+        <div class="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-800 px-5 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                {% if grupo.imagen_url %}
+                <img src="{{ grupo.imagen_url }}" alt="{{ grupo.nombre }}" class="h-14 w-14 rounded-xl object-cover border border-slate-200 dark:border-slate-800">
+                {% else %}
+                <div class="h-14 w-14 rounded-xl bg-slate-200 dark:bg-slate-700 flex items-center justify-center">
+                    <i class="fas fa-tshirt text-slate-400 dark:text-slate-500 text-xl"></i>
+                </div>
+                {% endif %}
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100">{{ grupo.nombre }}</h2>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">{{ grupo.color }}</p>
+                    <p class="text-xs text-slate-400 dark:text-slate-500">${{ grupo.precio_lista }}</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <button type="button" class="text-xs font-bold text-amber-600 hover:text-amber-800 transition select-all-btn"
+                        data-key="{{ grupo.key }}">
+                    <i class="fas fa-check-double mr-1"></i> Todos los talles
+                </button>
+                <button type="button" class="text-xs font-bold text-slate-400 dark:text-slate-500 hover:text-slate-600 transition deselect-all-btn hidden"
+                        data-key="{{ grupo.key }}">
+                    <i class="fas fa-times mr-1"></i> Limpiar
+                </button>
+            </div>
+        </div>
+
+        <div class="px-5 py-4">
+            <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-3">Seleccionar talles a cortar</p>
+            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-3">
+                {% for talle in talles_standard %}
+                <div class="talle-item" data-key="{{ grupo.key }}">
+                    <label class="block cursor-pointer select-none">
+                        <input type="checkbox" name="talles_{{ grupo.key }}" value="{{ talle }}"
+                               class="sr-only peer talle-cb" data-key="{{ grupo.key }}">
+                        <div class="rounded-xl border-2 border-slate-200 dark:border-slate-700 p-2.5 text-center transition peer-checked:border-amber-500 peer-checked:bg-amber-50 dark:peer-checked:bg-amber-900/20 hover:border-slate-300">
+                            <div class="font-bold text-sm text-slate-800 dark:text-slate-100">{{ talle }}</div>
+                        </div>
+                    </label>
+                    <input type="number" name="cant_{{ grupo.key }}__{{ talle }}" value="1" min="1" max="99"
+                           class="mt-1.5 w-full text-center text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-lg py-1 cant-input hidden"
+                           data-key="{{ grupo.key }}">
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</form>
+
+<script>
+kouxReady(function() {
+    function updateTotals() {
+        let total = 0;
+        document.querySelectorAll('.talle-cb').forEach(cb => {
+            const item = cb.closest('.talle-item');
+            const cant = item.querySelector('.cant-input');
+            if (cb.checked) {
+                cant.classList.remove('hidden');
+                total += Math.max(1, parseInt(cant.value || '1', 10));
+            } else {
+                cant.classList.add('hidden');
+            }
+        });
+        document.getElementById('total-count').textContent = total;
+        document.getElementById('submit-btn').disabled = total === 0;
+    }
+
+    document.querySelectorAll('.talle-cb').forEach(cb => cb.addEventListener('change', updateTotals));
+    document.querySelectorAll('.cant-input').forEach(inp => inp.addEventListener('input', updateTotals));
+
+    document.querySelectorAll('.select-all-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const key = btn.dataset.key;
+            document.querySelectorAll(`.talle-cb[data-key="${CSS.escape(key)}"]`).forEach(cb => { cb.checked = true; });
+            btn.classList.add('hidden');
+            document.querySelector(`.deselect-all-btn[data-key="${CSS.escape(key)}"]`)?.classList.remove('hidden');
+            updateTotals();
+        });
+    });
+
+    document.querySelectorAll('.deselect-all-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const key = btn.dataset.key;
+            document.querySelectorAll(`.talle-cb[data-key="${CSS.escape(key)}"]`).forEach(cb => { cb.checked = false; });
+            btn.classList.add('hidden');
+            document.querySelector(`.select-all-btn[data-key="${CSS.escape(key)}"]`)?.classList.remove('hidden');
+            updateTotals();
+        });
+    });
+});
+</script>
+{% else %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-12 text-center">
+    <i class="fas fa-scissors text-4xl text-slate-300 dark:text-slate-600 mb-3"></i>
+    <p class="text-slate-500 dark:text-slate-400">No hay modelos activos cargados.</p>
+</div>
+{% endif %}
+{% endblock %}

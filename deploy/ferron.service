@@ -1,0 +1,12 @@
+[Unit]
+Description=Ferron Rust Web Server / Reverse Proxy for Koux Flexible
+After=network.target koux-api.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/ferron -c /home/ubuntu/kouxinator/rust/deploy/ferron.kdl
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

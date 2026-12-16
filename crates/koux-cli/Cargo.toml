@@ -1,0 +1,17 @@
+[package]
+name = "koux-cli"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+clap.workspace = true
+flate2.workspace = true
+koux-core = { path = "../koux-core" }
+koux-db = { path = "../koux-db" }
+koux-integrations = { path = "../koux-integrations" }
+rust_decimal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true

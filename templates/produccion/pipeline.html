@@ -1,0 +1,332 @@
+{% extends "base.html" %}
+
+{% block title %}Pipeline de Producción — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-arrow-right-arrow-left mr-2"></i> Producción / Pipeline{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6">
+    <div>
+        <h1 class="text-3xl font-bold text-slate-800 dark:text-slate-100">Pipeline de Producción</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Flujo visual: Pendiente → Corte → Confección → Stock → Vendido</p>
+    </div>
+    <div class="flex items-center gap-3 mt-3 sm:mt-0">
+        <a href="/ui/produccion/unidades" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
+            <i class="fas fa-list"></i> Lista
+        </a>
+        <a href="/ui/produccion/unidades/crear" class="flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
+            <i class="fas fa-plus"></i> Nueva Unidad
+        </a>
+    </div>
+</div>
+
+<!-- Filtros -->
+<div class="flex flex-col sm:flex-row gap-3 mb-6">
+    <form method="get" class="flex gap-3 flex-1">
+        <div class="relative flex-1 max-w-xs">
+            <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-sm"></i>
+            <input type="text" name="q" value="{{ q }}" placeholder="Buscar modelo, color..."
+                   class="w-full pl-10 pr-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition">
+        </div>
+        <select name="modelo" onchange="this.form.submit()"
+                class="border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            <option value="">Todos los modelos</option>
+            {% for m in modelos %}
+            <option value="{{ m.pk }}" {% if modelo_actual == m.pk|string %}selected{% endif %}>{{ m.nombre }} {{ m.talle }} — {{ m.color }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn-action-slate px-4 py-2 rounded-xl text-sm font-semibold transition">
+            Filtrar
+        </button>
+    </form>
+</div>
+
+<!-- Flow indicator -->
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 mb-6">
+    <div class="flex items-center justify-center gap-2 text-sm font-semibold flex-wrap">
+        <span class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 text-slate-600 px-3 py-1.5 rounded-full">
+            <i class="fas fa-hourglass-start"></i> Pendiente
+        </span>
+        <i class="fas fa-arrow-right text-slate-300 dark:text-slate-600"></i>
+        <span class="flex items-center gap-1.5 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 px-3 py-1.5 rounded-full">
+            <i class="fas fa-scissors"></i> Corte
+        </span>
+        <i class="fas fa-arrow-right text-slate-300 dark:text-slate-600"></i>
+        <span class="flex items-center gap-1.5 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-3 py-1.5 rounded-full">
+            <i class="fas fa-shirt"></i> Confección
+        </span>
+        <i class="fas fa-arrow-right text-slate-300 dark:text-slate-600"></i>
+        <span class="flex items-center gap-1.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 px-3 py-1.5 rounded-full">
+            <i class="fas fa-box"></i> Stock
+        </span>
+        <i class="fas fa-arrow-right text-slate-300 dark:text-slate-600"></i>
+        <span class="flex items-center gap-1.5 bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 px-3 py-1.5 rounded-full">
+            <i class="fas fa-check-circle"></i> Vendido
+        </span>
+    </div>
+</div>
+
+<!-- Kanban Board -->
+<div class="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-4 mb-8">
+    {% for col in columnas %}
+    <div class="flex flex-col">
+        <!-- Column header -->
+        <div class="bg-{{ col.color }}-50 border border-{{ col.color }}-200 rounded-t-2xl px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fas {{ col.icon }} text-{{ col.color }}-600"></i>
+                <span class="font-bold text-{{ col.color }}-800 text-sm">{{ col.label }}</span>
+            </div>
+            <span class="bg-{{ col.color }}-200 text-{{ col.color }}-800 text-xs font-bold px-2 py-0.5 rounded-full">{{ col.items|length }}</span>
+        </div>
+
+        <!-- Column body -->
+        <div class="bg-{{ col.color }}-50/30 border-x border-b border-{{ col.color }}-200 rounded-b-2xl p-3 space-y-2 min-h-[200px] flex-1">
+            {% if col.items %}
+                <!-- Batch select form for this column -->
+                <form method="post" action="/ui/produccion/pipeline/avanzar-bulk" id="batch-form-{{ col.estado }}">
+                    
+                    <input type="hidden" name="next" value="/ui/produccion/pipeline{% if q %}?q={{ q }}{% endif %}{% if modelo_actual %}&modelo={{ modelo_actual }}{% endif %}">
+
+                    {% for u in col.items %}
+                    <!-- Unit Card -->
+                    <div class="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-slate-200 dark:border-slate-800 p-3 hover:shadow-md transition group">
+                        <div class="flex items-start justify-between mb-2">
+                            <div class="flex items-center gap-2">
+                                <input type="checkbox" name="unidad_ids" value="{{ u.pk }}"
+                                       class="h-3.5 w-3.5 rounded border-slate-300 dark:border-slate-700 text-indigo-600 focus:ring-indigo-500 batch-check-{{ col.estado }}">
+                                <span class="text-xs text-slate-400 dark:text-slate-500 font-mono">#{{ u.pk }}</span>
+                            </div>
+                            <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition">
+                                <a href="/ui/produccion/unidades/{{ u.pk }}/editar" class="text-slate-400 dark:text-slate-500 hover:text-indigo-600 text-xs" title="Editar">
+                                    <i class="fas fa-pen"></i>
+                                </a>
+                                <a href="/ui/auditoria?modelo=UnidadFisica" class="text-slate-400 dark:text-slate-500 hover:text-slate-600 text-xs" title="Historial">
+                                    <i class="fas fa-clock-rotate-left"></i>
+                                </a>
+                            </div>
+                        </div>
+                        <p class="font-semibold text-slate-800 dark:text-slate-100 text-sm leading-tight">{{ u.modelo.nombre }}</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">{{ u.modelo.talle }} · {{ u.modelo.color }}</p>
+
+                        {% if u.taller_corte and col.estado == 'CORTE' %}
+                        <p class="text-xs text-amber-600 mt-1"><i class="fas fa-industry mr-1"></i>{{ u.taller_corte.nombre }}</p>
+                        {% endif %}
+                        {% if u.taller_confeccion and col.estado == 'CONFECCION' %}
+                        <p class="text-xs text-blue-600 mt-1"><i class="fas fa-industry mr-1"></i>{{ u.taller_confeccion.nombre }}</p>
+                        {% endif %}
+
+                        {% if u.dias_en_estado > 0 %}
+                        <p class="text-xs mt-1 {% if u.dias_en_estado > 7 %}text-red-500 font-semibold{% else %}text-slate-400{% endif %}">
+                            <i class="fas fa-clock mr-1"></i>{{ u.dias_en_estado }} día{% if u.dias_en_estado != 1 %}s{% endif %}
+                        </p>
+                        {% endif %}
+
+                        {% if u.es_personalizada %}
+                        <span class="inline-block mt-1 bg-pink-100 dark:bg-pink-900/30 text-pink-700 dark:text-pink-300 px-2 py-0.5 rounded-full text-xs font-bold">
+                            <i class="fas fa-wand-magic-sparkles mr-0.5"></i> Custom
+                        </span>
+                        {% endif %}
+
+                        <!-- Quick advance button -->
+                        {% if u.siguiente_estado %}
+                        <div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                            <button type="button" onclick="openAdvanceModal({{ u.pk }}, '{{ u.siguiente_estado }}', '{{ u.modelo.nombre }} #{{ u.pk }}')"
+                                    class="w-full flex items-center justify-center gap-1.5 text-xs font-bold py-1.5 rounded-lg transition
+                                    {% if u.siguiente_estado == 'CORTE' %}bg-amber-50 text-amber-700 hover:bg-amber-100
+                                    {% elif u.siguiente_estado == 'CONFECCION' %}bg-blue-50 text-blue-700 hover:bg-blue-100
+                                    {% elif u.siguiente_estado == 'STOCK' %}bg-green-50 text-green-700 hover:bg-green-100
+                                    {% elif u.siguiente_estado == 'VENDIDO' %}bg-purple-50 text-purple-700 hover:bg-purple-100
+                                    {% else %}bg-slate-50 text-slate-600 hover:bg-slate-100{% endif %}">
+                                <i class="fas fa-arrow-right"></i>
+                                {% for code, label in estados_list %}{% if code == u.siguiente_estado %}{{ label }}{% endif %}{% endfor %}
+                            </button>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+
+                    <!-- Batch actions for this column -->
+                    <div class="mt-3 hidden" id="batch-actions-{{ col.estado }}">
+                        <div class="bg-white dark:bg-slate-900 rounded-xl border border-dashed border-indigo-300 p-3">
+                            <p class="text-xs font-semibold text-indigo-700 dark:text-indigo-300 mb-2">
+                                <i class="fas fa-layer-group mr-1"></i> Avanzar seleccionadas
+                            </p>
+                            {% if col.estado == 'PENDIENTE' %}
+                            <select name="taller_corte" class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 mb-2">
+                                <option value="">Taller de corte (opcional)</option>
+                                {% for t in talleres_corte %}<option value="{{ t.pk }}">{{ t.nombre }}</option>{% endfor %}
+                            </select>
+                            <input type="text" name="costo_corte" placeholder="Costo de corte" class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 mb-2">
+                            <input type="hidden" name="nuevo_estado" value="CORTE">
+                            {% elif col.estado == 'CORTE' %}
+                            <select name="taller_confeccion" class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 mb-2">
+                                <option value="">Taller confección (opcional)</option>
+                                {% for t in talleres_confeccion %}<option value="{{ t.pk }}">{{ t.nombre }}</option>{% endfor %}
+                            </select>
+                            <input type="text" name="costo_confeccion" placeholder="Costo confección" class="w-full text-xs border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 mb-2">
+                            <input type="hidden" name="nuevo_estado" value="CONFECCION">
+                            {% elif col.estado == 'CONFECCION' %}
+                            <input type="hidden" name="nuevo_estado" value="STOCK">
+                            {% elif col.estado == 'STOCK' %}
+                            <input type="hidden" name="nuevo_estado" value="VENDIDO">
+                            {% endif %}
+                            <button type="submit" class="w-full btn-action-indigo text-xs font-bold py-1.5 rounded-lg transition">
+                                <i class="fas fa-forward mr-1"></i> Avanzar
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            {% else %}
+                <div class="flex items-center justify-center h-24 text-slate-400 dark:text-slate-500 text-xs">
+                    <p>Sin unidades</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if personalizadas %}
+<!-- Personalizadas section -->
+<div class="mb-8">
+    <h2 class="font-semibold text-slate-700 dark:text-slate-200 text-lg mb-4">
+        <i class="fas fa-wand-magic-sparkles text-pink-600 mr-2"></i>Personalizadas
+        <span class="bg-pink-100 dark:bg-pink-900/30 text-pink-700 dark:text-pink-300 text-xs font-bold px-2 py-0.5 rounded-full ml-2">{{ personalizadas|length }}</span>
+    </h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+        {% for u in personalizadas %}
+        <div class="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-pink-200 dark:border-pink-800 p-3">
+            <div class="flex items-start justify-between mb-2">
+                <span class="text-xs text-slate-400 dark:text-slate-500 font-mono">#{{ u.pk }}</span>
+                <a href="/ui/produccion/unidades/{{ u.pk }}/editar" class="text-slate-400 dark:text-slate-500 hover:text-indigo-600 text-xs"><i class="fas fa-pen"></i></a>
+            </div>
+            <p class="font-semibold text-slate-800 dark:text-slate-100 text-sm">{{ u.modelo.nombre }}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">{{ u.modelo.talle }} · {{ u.modelo.color }}</p>
+            {% if u.notas_medidas %}
+            <p class="text-xs text-pink-600 mt-1 truncate" title="{{ u.notas_medidas }}">
+                <i class="fas fa-ruler mr-1"></i>{{ u.notas_medidas }}
+            </p>
+            {% endif %}
+            <div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex gap-2">
+                <form method="post" action="/ui/produccion/unidades/{{ u.pk }}/avanzar" class="flex-1">
+                    
+                    <input type="hidden" name="nuevo_estado" value="STOCK">
+                    <input type="hidden" name="next" value="/ui/produccion/pipeline">
+                    <button type="submit" class="w-full bg-green-50 dark:bg-green-950/40 text-green-700 dark:text-green-300 text-xs font-bold py-1.5 rounded-lg hover:bg-green-100 transition">
+                        <i class="fas fa-arrow-right mr-1"></i> Stock
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Advance Modal -->
+<div id="advance-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-md w-full p-6">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-slate-800 dark:text-slate-100 text-lg" id="modal-title">Avanzar Unidad</h3>
+            <button type="button" onclick="closeAdvanceModal()" class="text-slate-400 dark:text-slate-500 hover:text-slate-600">
+                <i class="fas fa-times text-lg"></i>
+            </button>
+        </div>
+        <form method="post" id="advance-form">
+            
+            <input type="hidden" name="nuevo_estado" id="modal-nuevo-estado">
+            <input type="hidden" name="next" value="/ui/produccion/pipeline{% if q %}?q={{ q }}{% endif %}{% if modelo_actual %}&modelo={{ modelo_actual }}{% endif %}">
+
+            <p class="text-sm text-slate-600 dark:text-slate-300 mb-4" id="modal-description"></p>
+
+            <!-- Corte fields -->
+            <div id="modal-corte-fields" class="hidden space-y-3">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">Taller de Corte</label>
+                    <select name="taller_corte" class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="">Sin asignar</option>
+                        {% for t in talleres_corte %}<option value="{{ t.pk }}">{{ t.nombre }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">Costo de Corte</label>
+                    <input type="text" name="costo_corte" placeholder="0.00"
+                           class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+            </div>
+
+            <!-- Confección fields -->
+            <div id="modal-confeccion-fields" class="hidden space-y-3">
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">Taller de Confección</label>
+                    <select name="taller_confeccion" class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                        <option value="">Sin asignar</option>
+                        {% for t in talleres_confeccion %}<option value="{{ t.pk }}">{{ t.nombre }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">Costo de Confección</label>
+                    <input type="text" name="costo_confeccion" placeholder="0.00"
+                           class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                </div>
+            </div>
+
+            <div class="flex gap-3 mt-6">
+                <button type="submit" id="modal-submit-btn"
+                        class="flex-1 flex items-center justify-center gap-2 btn-action-indigo font-bold py-2.5 rounded-xl transition">
+                    <i class="fas fa-arrow-right"></i> <span id="modal-btn-text">Avanzar</span>
+                </button>
+                <button type="button" onclick="closeAdvanceModal()"
+                        class="border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-5 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition font-semibold text-sm">
+                    Cancelar
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+const estadoLabels = {
+    'CORTE': 'En Corte', 'CONFECCION': 'Confección',
+    'STOCK': 'Stock', 'VENDIDO': 'Vendido', 'PERSONALIZADA': 'Personalizada'
+};
+
+function openAdvanceModal(pk, nuevoEstado, unidadLabel) {
+    const modal = document.getElementById('advance-modal');
+    const form = document.getElementById('advance-form');
+    form.action = `/produccion/unidades/${pk}/avanzar/`;
+    document.getElementById('modal-nuevo-estado').value = nuevoEstado;
+    document.getElementById('modal-title').textContent = `Avanzar ${unidadLabel}`;
+    document.getElementById('modal-description').textContent =
+        `Mover a: ${estadoLabels[nuevoEstado] || nuevoEstado}`;
+    document.getElementById('modal-btn-text').textContent = `Enviar a ${estadoLabels[nuevoEstado] || nuevoEstado}`;
+
+    // Show/hide relevant fields
+    document.getElementById('modal-corte-fields').classList.toggle('hidden', nuevoEstado !== 'CORTE');
+    document.getElementById('modal-confeccion-fields').classList.toggle('hidden', nuevoEstado !== 'CONFECCION');
+
+    modal.classList.remove('hidden');
+}
+
+function closeAdvanceModal() {
+    document.getElementById('advance-modal').classList.add('hidden');
+}
+
+// Close modal on backdrop click
+document.getElementById('advance-modal').addEventListener('click', function(e) {
+    if (e.target === this) closeAdvanceModal();
+});
+
+// Batch checkbox logic: show batch actions when checkboxes are checked
+document.addEventListener('change', function(e) {
+    if (e.target.type === 'checkbox' && e.target.name === 'unidad_ids') {
+        const estado = e.target.className.match(/batch-check-(\w+)/)?.[1];
+        if (!estado) return;
+        const checked = document.querySelectorAll(`.batch-check-${estado}:checked`).length;
+        const batchDiv = document.getElementById(`batch-actions-${estado}`);
+        if (batchDiv) {
+            batchDiv.classList.toggle('hidden', checked === 0);
+        }
+    }
+});
+</script>
+{% endblock %}

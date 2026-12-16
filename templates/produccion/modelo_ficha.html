@@ -1,0 +1,793 @@
+{% extends "base.html" %}
+
+{% block title %}{{ titulo }} — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-tshirt mr-2"></i> Producción / <a href="/ui/admin/modelos" class="hover:text-slate-700 dark:hover:text-slate-200">Modelos</a> / {{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto px-0">
+
+    <!-- Header -->
+    <div class="mb-6 flex items-center justify-between flex-wrap gap-4">
+        <div class="flex items-center gap-4">
+            {% if modelo and modelo.imagen %}
+            <img src="/media/{{ modelo.imagen }}" alt="{{ modelo.nombre }}" class="h-16 w-16 rounded-xl object-cover border border-slate-200 dark:border-slate-800 shadow-sm">
+            {% elif is_edit %}
+            <div class="h-16 w-16 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 flex items-center justify-center">
+                <i class="fas fa-tshirt text-xl text-slate-400 dark:text-slate-500"></i>
+            </div>
+            {% endif %}
+            <div>
+                <h1 class="text-xl sm:text-3xl font-bold text-slate-800 dark:text-slate-100">{{ titulo }}</h1>
+                {% if is_edit and modelo %}
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                    <i class="fas fa-palette mr-1"></i> {{ modelo.color }}
+                    <span class="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
+                    <i class="fas fa-tag mr-1"></i> ${{ modelo.precio_lista|pesos }}
+                </p>
+                {% endif %}
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 justify-end">
+            {% if is_edit and modelo %}
+                <form method="post" action="/ui/admin/modelos/{{ modelo.id }}/agregar-color" class="flex items-center gap-2">
+                    <input type="text" name="nuevo_color" placeholder="Nuevo color"
+                           class="w-40 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
+                           autocomplete="off">
+                    <button type="submit"
+                            class="inline-flex items-center gap-2 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-semibold px-4 py-2 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
+                        <i class="fas fa-plus"></i> Agregar color
+                    </button>
+                </form>
+                <form method="post" action="/ui/admin/modelos/{{ modelo.id }}/duplicar">
+                    <input type="hidden" name="talle" value="{{ modelo.talle }}">
+                    <input type="hidden" name="color" value="{{ modelo.color }} (Copia)">
+                    <button type="submit"
+                            class="inline-flex items-center gap-2 border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-semibold px-4 py-2 rounded-xl hover:bg-emerald-100 transition text-sm">
+                        <i class="fas fa-copy"></i> Duplicar modelo
+                    </button>
+                </form>
+                <a href="/ui/admin/modelos/{{ modelo.id }}/eliminar-confirm"
+                   class="inline-flex items-center gap-2 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 font-semibold px-4 py-2 rounded-xl hover:bg-red-100 transition text-sm">
+                    <i class="fas fa-trash-alt"></i> Eliminar modelo
+                </a>
+            {% endif %}
+            <a href="/ui/admin/modelos" class="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 transition">
+                <i class="fas fa-arrow-left mr-1"></i> Volver a modelos
+            </a>
+        </div>
+    </div>
+
+    <form id="modeloEditForm" method="post" action="{{ form_action }}" class="space-y-8">
+        <!-- Sección: Producto -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 flex items-center gap-2">
+                <i class="fas fa-info-circle text-indigo-500"></i>
+                <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wide">Producto</h2>
+            </div>
+            <div class="px-4 sm:px-6 py-4 sm:py-6">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Nombre -->
+                    <div class="md:col-span-2">
+                        <label for="id_nombre" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">Nombre</label>
+                        <input id="id_nombre" type="text" name="nombre" value="{{ modelo.nombre if modelo else '' }}" required class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                    </div>
+                    <!-- Color -->
+                    <div>
+                        <label for="id_color" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">Color</label>
+                        <input id="id_color" type="text" name="color" value="{{ modelo.color if modelo else '' }}" required class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                    </div>
+                    <!-- Género -->
+                    <div>
+                        <label for="id_genero" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">Género</label>
+                        {% set g = modelo.genero if modelo else 'U' %}
+                        <select id="id_genero" name="genero" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition">
+                            <option value="M" {% if g == 'M' %}selected{% endif %}>Masculino</option>
+                            <option value="F" {% if g == 'F' %}selected{% endif %}>Femenino</option>
+                            <option value="U" {% if g == 'U' %}selected{% endif %}>Sin género / Unisex</option>
+                            <option value="A" {% if g == 'A' %}selected{% endif %}>Accesorio (talle único)</option>
+                        </select>
+                    </div>
+                </div>
+
+                {% if is_edit and grupo_talles %}
+                <div class="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
+                    <label class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2"><i class="fas fa-ruler-horizontal mr-1 text-slate-400"></i> Talles del grupo</label>
+                    <div class="flex flex-wrap gap-2">
+                        {% for talle in grupo_talles %}
+                        <span class="px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-sm font-bold border border-indigo-200 dark:border-indigo-800">{% if talle == 'UNI' %}Único{% else %}{{ talle }}{% endif %}</span>
+                        {% endfor %}
+                    </div>
+                    <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                        {% if modelo.genero == 'A' %}Talle único por color (accesorio).{% else %}Los cambios se aplican a todos los talles del grupo.{% endif %}
+                    </p>
+                </div>
+                {% elif not is_edit %}
+                <div class="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
+                    <div class="flex items-start gap-2 px-4 py-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800">
+                        <i class="fas fa-ruler-horizontal text-indigo-500 mt-0.5"></i>
+                        <p class="text-sm text-indigo-700 dark:text-indigo-300"><span class="font-semibold">Indumentaria (género M, F o Sin género):</span> se crean los talles <span class="font-bold">XXS a XXXL</span>. <span class="font-semibold">Accesorios:</span> un solo item por nombre y color, <span class="font-bold">sin variación de talle</span> (bolsos, carteras, cinturones, etc.).</p>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Sección: Precio -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-emerald-200 dark:border-emerald-800 overflow-hidden">
+            <div class="px-4 sm:px-6 py-4 border-b border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 flex items-center gap-2">
+                <i class="fas fa-dollar-sign text-emerald-600"></i>
+                <h2 class="text-sm font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide">Precio</h2>
+            </div>
+            <div class="px-4 sm:px-6 py-4 sm:py-6">
+                <div class="max-w-xs">
+                    <label for="id_precio_lista" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">Precio Lista ($)</label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-sm font-semibold">$</span>
+                        <input id="id_precio_lista" type="number" step="0.01" name="precio_lista" value="{{ modelo.precio_lista if modelo else '' }}" required class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl pl-8 pr-4 py-2.5 text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {% if is_edit and modelo %}
+        <!-- Sección: WooCommerce -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-sky-200 dark:border-sky-800 overflow-hidden">
+            <div class="px-4 sm:px-6 py-4 border-b border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 flex items-center gap-2">
+                <i class="fab fa-wordpress text-sky-600"></i>
+                <h2 class="text-sm font-bold text-sky-800 dark:text-sky-300 uppercase tracking-wide">WooCommerce</h2>
+            </div>
+            <div class="px-4 sm:px-6 py-4 sm:py-6 space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label for="id_woo_product_id" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">WooCommerce Product ID</label>
+                        <input id="id_woo_product_id" type="number" name="woocommerce_product_id" value="{{ modelo.woocommerce_product_id if modelo.woocommerce_product_id else '' }}" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                    </div>
+                    <div>
+                        <label for="id_woo_sku" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">WooCommerce SKU</label>
+                        <input id="id_woo_sku" type="text" name="woocommerce_sku" value="{{ modelo.woocommerce_sku if modelo.woocommerce_sku else '' }}" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                        <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">SKU es opcional si vas a pushear por Product ID a todas las variaciones.</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div class="text-xs text-slate-500 dark:text-slate-400">
+                        <span class="font-bold text-slate-700 dark:text-slate-200">Push de precios:</span> envía el precio Tarjeta calculado desde Koux Flexible al plugin en WordPress.
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="alert('Dry-run push WooCommerce: usá /ui/admin/edicion-masiva-precios para push masivo.')"
+                                class="inline-flex items-center gap-2 border border-sky-300 bg-white dark:bg-slate-900 text-sky-700 font-bold px-4 py-2 rounded-xl hover:bg-sky-50 dark:hover:bg-sky-950/40 transition text-sm">
+                            <i class="fas fa-vial"></i> Dry-run push
+                        </button>
+                        <button type="button" onclick="alert('Push a WooCommerce disponible desde Edición Masiva de Precios.')"
+                                class="inline-flex items-center gap-2 bg-sky-600 text-white font-bold px-4 py-2 rounded-xl hover:bg-sky-700 transition text-sm">
+                            <i class="fas fa-cloud-upload-alt"></i> Enviar a Woo
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección: Mercado Libre -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-yellow-200 dark:border-yellow-800 overflow-hidden">
+            <div class="px-4 sm:px-6 py-4 border-b border-yellow-200 dark:border-yellow-800 bg-yellow-50 dark:bg-yellow-950/40 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="fas fa-box text-yellow-600"></i>
+                    <h2 class="text-sm font-bold text-yellow-800 dark:text-yellow-300 uppercase tracking-wide">Mercado Libre</h2>
+                </div>
+            </div>
+            <div class="px-4 sm:px-6 py-4 sm:py-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="text-xs text-slate-500 dark:text-slate-400">
+                        <span class="font-bold text-slate-700 dark:text-slate-200">Push de precio a ML:</span> calcula el precio con el esquema configurado más la comisión y lo envía a Mercado Libre.
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <a href="/ui/ml/publicaciones"
+                           class="inline-flex items-center gap-2 border border-yellow-400 bg-white dark:bg-slate-900 text-yellow-800 font-bold px-4 py-2 rounded-xl hover:bg-yellow-50 dark:hover:bg-yellow-950/40 transition text-sm">
+                            <i class="fas fa-vial"></i> Simular ML
+                        </a>
+                        <a href="/ui/ml/publicaciones"
+                           class="inline-flex items-center gap-2 bg-yellow-500 text-white font-bold px-4 py-2 rounded-xl hover:bg-yellow-600 transition text-sm">
+                            <i class="fas fa-cloud-upload-alt"></i> Push a ML
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Sección: Imagen -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-violet-200 dark:border-violet-800 overflow-hidden">
+            <div class="px-4 sm:px-6 py-4 border-b border-violet-200 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/40 flex items-center gap-2">
+                <i class="fas fa-camera text-violet-600"></i>
+                <h2 class="text-sm font-bold text-violet-800 dark:text-violet-300 uppercase tracking-wide">Imagen del Producto</h2>
+            </div>
+            <div class="px-4 sm:px-6 py-4 sm:py-6">
+                {% if modelo and modelo.imagen %}
+                <div class="mb-5 flex flex-col sm:flex-row items-start gap-5">
+                    <img src="/media/{{ modelo.imagen }}" alt="Imagen actual" class="h-32 w-32 object-cover rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="pt-1">
+                        <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">Imagen actual</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Subí una nueva para reemplazarla, o dejá este campo vacío para mantener la actual.</p>
+                    </div>
+                </div>
+                {% else %}
+                <div class="mb-5 flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-dashed border-slate-300 dark:border-slate-700">
+                    <i class="fas fa-image text-slate-400 dark:text-slate-500 text-lg"></i>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Sin imagen. Subí una foto del producto.</p>
+                </div>
+                {% endif %}
+                <div>
+                    <label for="id_imagen" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">Imagen</label>
+                    <input id="id_imagen" type="file" name="imagen" accept="image/*" class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm file:mr-4 file:py-1.5 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-violet-50 file:text-violet-700 hover:file:bg-violet-100 file:cursor-pointer cursor-pointer">
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección: Imagen de Producción -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-orange-200 dark:border-orange-800 overflow-hidden">
+            <div class="px-4 sm:px-6 py-4 border-b border-orange-200 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/40 flex items-center gap-2">
+                <i class="fas fa-scissors text-orange-600"></i>
+                <h2 class="text-sm font-bold text-orange-800 dark:text-orange-300 uppercase tracking-wide">Imagen de Producción</h2>
+            </div>
+            <div class="px-4 sm:px-6 py-4 sm:py-6">
+                {% if modelo and modelo.imagen_produccion %}
+                <div class="mb-5 flex flex-col sm:flex-row items-start gap-5">
+                    <img src="/media/{{ modelo.imagen_produccion }}" alt="Imagen de producción" class="h-32 w-32 object-cover rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="pt-1">
+                        <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">Imagen de producción actual</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Esta imagen se usa en las etiquetas de corte. Subí una nueva para reemplazarla.</p>
+                    </div>
+                </div>
+                {% else %}
+                <div class="mb-5 flex items-center gap-3 px-4 py-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-dashed border-slate-300 dark:border-slate-700">
+                    <i class="fas fa-image text-slate-400 dark:text-slate-500 text-lg"></i>
+                    <p class="text-sm text-slate-500 dark:text-slate-400">Sin imagen de producción. Se usará la imagen del producto en las etiquetas.</p>
+                </div>
+                {% endif %}
+                <div>
+                    <label for="id_imagen_produccion" class="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2">Imagen de producción</label>
+                    <input id="id_imagen_produccion" type="file" name="imagen_produccion" accept="image/*" class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-4 py-2.5 text-sm file:mr-4 file:py-1.5 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100 file:cursor-pointer cursor-pointer">
+                </div>
+            </div>
+        </div>
+
+        {% if is_edit and modelo %}
+        <!-- Sección: Insumos / Costos -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-amber-200 dark:border-amber-800 overflow-visible">
+            <div class="px-4 sm:px-6 py-4 border-b border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 flex items-center justify-between flex-wrap gap-3">
+                <div class="flex items-center gap-2">
+                    <i class="fas fa-cubes text-amber-600"></i>
+                    <h2 class="text-sm font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wide">Insumos y Costos</h2>
+                </div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    {% if modelos_para_importar %}
+                    <div class="relative" id="importar-dropdown">
+                        <button type="button" onclick="document.getElementById('importar-lista').classList.toggle('hidden')" class="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-amber-300 text-amber-700 dark:text-amber-300 hover:bg-amber-100 transition">
+                            <i class="fas fa-file-import"></i> Importar de...
+                        </button>
+                        <div id="importar-lista" class="hidden absolute right-0 mt-1 w-64 max-h-64 overflow-y-auto bg-white dark:bg-slate-900 rounded-xl shadow-lg border border-slate-200 dark:border-slate-800 z-50">
+                            {% for m in modelos_para_importar %}
+                            <button type="button" onclick="importarInsumos({{ m.pk }}, '{{ m.nombre }} - {{ m.color }}')" class="w-full text-left px-4 py-2.5 text-sm hover:bg-amber-50 dark:hover:bg-amber-950/40 transition flex items-center gap-3 border-b border-slate-100 dark:border-slate-800 last:border-0">
+                                {% if m.imagen %}
+                                <img src="/media/{{ m.imagen }}" class="h-8 w-8 rounded-lg object-cover border border-slate-200 dark:border-slate-800 flex-shrink-0">
+                                {% else %}
+                                <div class="h-8 w-8 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 flex items-center justify-center flex-shrink-0">
+                                    <i class="fas fa-tshirt text-xs text-slate-400 dark:text-slate-500"></i>
+                                </div>
+                                {% endif %}
+                                <div class="min-w-0">
+                                    <span class="font-semibold text-slate-700 dark:text-slate-200 truncate block">{{ m.nombre }}</span>
+                                    <span class="text-xs text-slate-500 dark:text-slate-400">{{ m.color }}</span>
+                                </div>
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endif %}
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300">
+                            <i class="fas fa-cubes mr-1"></i>Insumos: $<span id="live-costo-insumos">{{ costo_insumos|pesos }}</span>
+                        </span>
+                        <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300">
+                            <i class="fas fa-cut mr-1"></i>Corte: ${{ costo_corte_calc|pesos }}
+                        </span>
+                        <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300">
+                            <i class="fas fa-shirt mr-1"></i>Confección: ${{ costo_confeccion_calc|pesos }}
+                        </span>
+                        <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300">
+                            <i class="fas fa-scissors mr-1"></i>Talleres: $<span id="live-costo-talleres">{{ costo_talleres|pesos }}</span>
+                        </span>
+                        <span class="text-sm font-bold px-3 py-1 rounded-lg bg-amber-600 text-white">
+                            Total: $<span id="live-costo-total">{{ costo_total|pesos }}</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div class="px-4 sm:px-6 py-4 sm:py-6">
+                <div class="mb-6 p-4 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800">
+                    <div class="flex items-center gap-2 mb-4">
+                        <i class="fas fa-scissors text-sky-600 text-sm"></i>
+                        <h3 class="text-sm font-bold text-sky-800 dark:text-sky-300">Talleres de Corte y Confección</h3>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Taller de corte</label>
+                            <select name="taller_corte" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                                <option value="">---------</option>
+                                {% for t in talleres_corte %}
+                                <option value="{{ t.id }}" {% if taller_corte_id == t.id %}selected{% endif %}>{{ t.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Costo de corte</label>
+                            <input type="text" name="costo_corte" value="{{ costo_corte_str }}" placeholder="auto" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                            <p class="mt-0.5 text-xs text-slate-400 dark:text-slate-500">Dejar vacío para usar el precio estándar del taller</p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Taller de confección</label>
+                            <select name="taller_confeccion" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                                <option value="">---------</option>
+                                {% for t in talleres_confeccion %}
+                                <option value="{{ t.id }}" {% if taller_confeccion_id == t.id %}selected{% endif %}>{{ t.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Costo de confección</label>
+                            <input type="text" name="costo_confeccion" value="{{ costo_confeccion_str }}" placeholder="auto" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none transition">
+                            <p class="mt-0.5 text-xs text-slate-400 dark:text-slate-500">Dejar vacío para usar el precio estándar del taller</p>
+                        </div>
+                    </div>
+                </div>
+
+                <input type="hidden" name="insumos-TOTAL_FORMS" value="{{ insumo_rows|length }}">
+                <input type="hidden" name="insumos-INITIAL_FORMS" value="{{ insumo_initial_count }}">
+
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                    <p class="text-xs text-slate-600 dark:text-slate-300 font-medium"><i class="fas fa-plus-circle text-amber-600 mr-1"></i> Agregá filas para más insumos sin guardar todavía.</p>
+                    <button type="button" id="btn-add-insumo" class="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100 transition">
+                        <i class="fas fa-plus"></i> Agregar insumo
+                    </button>
+                </div>
+
+                <div class="hidden sm:flex items-end gap-3 px-3 pb-2 text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    <div class="flex-1 min-w-0">Insumo</div>
+                    <div class="w-32 text-center">Cantidad</div>
+                    <div class="w-28 text-right">Subtotal</div>
+                    <div class="w-24 text-right">Acción</div>
+                </div>
+
+                <div id="insumo-forms" class="space-y-3">
+                    {% for ir in insumo_rows %}
+                    <div class="insumo-row flex items-center gap-3 flex-wrap p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-800">
+                        <input type="hidden" name="insumos-{{ loop.index0 }}-id" value="{{ ir.id if ir.id else '' }}">
+
+                        <div class="flex-1 min-w-0">
+                            <label class="sr-only">Insumo</label>
+                            <select name="insumos-{{ loop.index0 }}-insumo" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition">
+                                <option value="">---------</option>
+                                {% for ic in insumos_catalogo %}
+                                <option value="{{ ic.id }}" {% if ir.insumo_id == ic.id %}selected{% endif %}>{{ ic.nombre }}{% if ic.unidad_medida %} ({{ ic.unidad_medida }}){% endif %}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="w-full sm:w-32">
+                            <label class="sr-only">Cantidad</label>
+                            <input type="text" inputmode="decimal" name="insumos-{{ loop.index0 }}-cantidad" value="{{ ir.cantidad }}" placeholder="1" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-lg px-3 py-2 text-sm text-center focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition">
+                        </div>
+
+                        <div class="w-full sm:w-28 text-right insumo-subtotal">
+                            <label class="sr-only">Subtotal</label>
+                            <span class="text-sm font-bold text-emerald-700 dark:text-emerald-300 js-subtotal-ars">{% if ir.id %}${{ ir.subtotal_ars }}{% else %}—{% endif %}</span>
+                            <div class="js-subtotal-usd text-[10px] text-blue-600 font-semibold" {% if not ir.id or ir.moneda != 'USD' %}style="display:none"{% endif %}>
+                                {% if ir.id and ir.moneda == 'USD' %}US${{ ir.subtotal_usd }}{% endif %}
+                            </div>
+                        </div>
+
+                        <div class="flex items-end pb-1">
+                            <span class="hidden"><input type="checkbox" name="insumos-{{ loop.index0 }}-DELETE"></span>
+                            <button type="button"
+                                    class="btn-del-insumo inline-flex items-center gap-2 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-2.5 py-2 text-xs font-bold text-red-700 dark:text-red-300 hover:bg-red-100 transition"
+                                    title="Quitar este insumo">
+                                <i class="fas fa-trash text-xs"></i>
+                                <span class="hidden sm:inline">Quitar</span>
+                            </button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <div class="mt-4 flex items-center justify-between">
+                    <p class="text-xs text-slate-500 dark:text-slate-400">
+                        <i class="fas fa-info-circle mr-1"></i>
+                        Los insumos se sincronizan a todos los talles del grupo.
+                        <a href="/ui/insumos" class="text-indigo-600 hover:text-indigo-800 font-semibold ml-1">Administrar insumos →</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Precios por Canal y Método de Pago -->
+        {% if is_edit and precios_matriz %}
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+            <div class="px-4 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between flex-wrap gap-3">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100">
+                        <i class="fas fa-tags text-amber-500 mr-2"></i>Precios por Canal y Método de Pago
+                    </h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        Se calculan automáticamente sobre el precio lista según el % de cada canal/método.
+                        <a href="/ui/admin/canales-metodos" class="text-indigo-600 hover:underline font-semibold ml-1">Editar en Canales</a>
+                    </p>
+                </div>
+            </div>
+            <div class="p-4 sm:p-6">
+                <div class="space-y-4">
+                    {% for canal in precios_matriz %}
+                    <div class="bg-slate-50 dark:bg-slate-800 rounded-xl p-4 border border-slate-200 dark:border-slate-800">
+                        <div class="flex items-center gap-2 mb-2">
+                            <span class="w-3 h-3 rounded-full flex-shrink-0" style="background-color: {{ canal.color }}"></span>
+                            <span class="text-sm font-bold text-slate-700 dark:text-slate-200">{{ canal.nombre }}</span>
+                        </div>
+                        {% if canal.esquemas %}
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                            {% for esq in canal.esquemas %}
+                            <div class="flex items-center justify-between bg-white dark:bg-slate-900 rounded-lg px-3 py-2 border border-slate-100 dark:border-slate-800">
+                                <span class="text-xs text-slate-600 dark:text-slate-300">{{ esq.metodo_nombre }}</span>
+                                <div class="flex items-center gap-2">
+                                    {% if esq.porcentaje > 0 %}
+                                    <span class="text-xs font-bold px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300">+{{ esq.porcentaje }}%</span>
+                                    {% endif %}
+                                    <span class="text-sm font-bold text-emerald-700 dark:text-emerald-300">${{ esq.precio_calc|pesos }}</span>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <p class="text-xs text-slate-400 dark:text-slate-500">Sin esquemas de precio configurados</p>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                    <i class="fas fa-info-circle mr-1"></i>
+                    Los precios de todos los talles del grupo se actualizan automáticamente al cambiar el precio lista.
+                </p>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Botones -->
+        <div class="flex items-center justify-between gap-3">
+            <a href="/ui/admin/modelos" class="border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-5 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition font-semibold text-sm">
+                <i class="fas fa-times mr-1"></i> Cancelar
+            </a>
+            <button type="submit" class="flex items-center gap-2 bg-indigo-600 text-white font-bold px-6 py-2.5 rounded-xl hover:bg-indigo-700 transition shadow-sm">
+                <i class="fas fa-save"></i> Guardar
+            </button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if is_edit and modelo %}
+<script id="insumo-precios-data" type="application/json">{{ insumo_precios_json|safe }}</script>
+<script id="taller-precios-data" type="application/json">{{ taller_precios_json|safe }}</script>
+<script>
+document.addEventListener('click', function(e) {
+    const dd = document.getElementById('importar-dropdown');
+    const lista = document.getElementById('importar-lista');
+    if (dd && lista && !dd.contains(e.target)) {
+        lista.classList.add('hidden');
+    }
+});
+
+(function () {
+    var prefix = 'insumos';
+    var btn = document.getElementById('btn-add-insumo');
+    if (!btn) return;
+
+    function totalForms() {
+        var el = document.querySelector('[name="' + prefix + '-TOTAL_FORMS"]');
+        return el ? parseInt(el.value, 10) || 0 : 0;
+    }
+    function setTotalForms(n) {
+        var el = document.querySelector('[name="' + prefix + '-TOTAL_FORMS"]');
+        if (el) el.value = String(n);
+    }
+
+    btn.addEventListener('click', function () {
+        var container = document.getElementById('insumo-forms');
+        if (!container) return;
+        var rows = container.querySelectorAll('.insumo-row');
+        if (!rows.length) return;
+
+        var idx = totalForms();
+        var tmpl = rows[rows.length - 1];
+        var clone = tmpl.cloneNode(true);
+        clone.classList.remove('hidden');
+
+        clone.querySelectorAll('[name]').forEach(function (el) {
+            el.name = (el.name || '').replace(new RegExp(prefix + '-\\d+-', 'g'), prefix + '-' + idx + '-');
+        });
+        var sel = clone.querySelector('select[name$="-insumo"]');
+        if (sel) sel.value = '';
+        var qty = clone.querySelector('input[name$="-cantidad"]');
+        if (qty) qty.value = '';
+        var idInp = clone.querySelector('input[name$="-id"]');
+        if (idInp) idInp.value = '';
+        var del = clone.querySelector('input[name$="-DELETE"]');
+        if (del) { del.checked = false; del.disabled = false; }
+
+        var sub = clone.querySelector('.insumo-subtotal');
+        if (sub) {
+            var ars = sub.querySelector('.js-subtotal-ars');
+            var usd = sub.querySelector('.js-subtotal-usd');
+            if (ars) ars.textContent = '—';
+            if (usd) { usd.textContent = ''; usd.style.display = 'none'; }
+        }
+
+        container.appendChild(clone);
+        setTotalForms(idx + 1);
+        if (typeof refreshInsumoSelects === 'function') refreshInsumoSelects();
+        if (typeof recalcModeloCostosLive === 'function') recalcModeloCostosLive();
+    });
+})();
+
+function importarInsumos(pk, nombre) {
+    if (!confirm('¿Importar insumos de "' + nombre + '"? Se reemplazarán los insumos actuales (no guardados).')) return;
+    document.getElementById('importar-lista').classList.add('hidden');
+    const templateSelect = document.querySelector('[name$="-insumo"]');
+    const optionsHTML = templateSelect ? templateSelect.innerHTML : '';
+
+    fetch('/ui/admin/modelos/' + pk + '/insumos-json')
+        .then(r => r.json())
+        .then(data => {
+            if (!data.length) {
+                alert('El modelo seleccionado no tiene insumos.');
+                return;
+            }
+            const container = document.getElementById('insumo-forms');
+            const prefix = 'insumos';
+            container.innerHTML = '';
+
+            let mirrorInp = document.querySelector('input[name="insumos_mirror"]');
+            if (!mirrorInp) {
+                mirrorInp = document.createElement('input');
+                mirrorInp.type = 'hidden';
+                mirrorInp.name = 'insumos_mirror';
+                mirrorInp.value = '1';
+                const form = container.closest('form');
+                if (form) form.appendChild(mirrorInp);
+            } else {
+                mirrorInp.value = '1';
+            }
+
+            const seen = new Set();
+            data = data.filter(function(item) {
+                const k = String(item.insumo_id || '');
+                if (!k || seen.has(k)) return false;
+                seen.add(k);
+                return true;
+            });
+
+            data.forEach(function(item, i) {
+                const row = document.createElement('div');
+                row.className = 'insumo-row flex items-center gap-3 flex-wrap p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-800';
+                row.innerHTML =
+                    '<input type="hidden" name="' + prefix + '-' + i + '-id" value="">' +
+                    '<div class="flex-1 min-w-0">' +
+                        '<select name="' + prefix + '-' + i + '-insumo" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition">' + optionsHTML + '</select>' +
+                    '</div>' +
+                    '<div class="w-full sm:w-32">' +
+                        '<input type="text" inputmode="decimal" name="' + prefix + '-' + i + '-cantidad" value="' + item.cantidad + '" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-lg px-3 py-2 text-sm text-center focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition" placeholder="1">' +
+                    '</div>' +
+                    '<div class="w-full sm:w-28 text-right insumo-subtotal">' +
+                        '<span class="text-sm font-bold text-emerald-700 dark:text-emerald-300 js-subtotal-ars">—</span>' +
+                        '<div class="js-subtotal-usd text-[10px] text-blue-600 font-semibold" style="display:none"></div>' +
+                    '</div>' +
+                    '<div class="flex items-end pb-1">' +
+                        '<span class="hidden"><input type="checkbox" name="' + prefix + '-' + i + '-DELETE"></span>' +
+                        '<button type="button" class="btn-del-insumo inline-flex items-center gap-2 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-2.5 py-2 text-xs font-bold text-red-700 dark:text-red-300 hover:bg-red-100 transition" title="Quitar este insumo">' +
+                            '<i class="fas fa-trash text-xs"></i><span class="hidden sm:inline">Quitar</span>' +
+                        '</button>' +
+                    '</div>';
+                container.appendChild(row);
+                const sel = row.querySelector('select');
+                if (sel) sel.value = item.insumo_id;
+            });
+
+            const extra = data.length;
+            const extraRow = document.createElement('div');
+            extraRow.className = 'insumo-row flex items-center gap-3 flex-wrap p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-800';
+            extraRow.innerHTML =
+                '<input type="hidden" name="' + prefix + '-' + extra + '-id" value="">' +
+                '<div class="flex-1 min-w-0">' +
+                    '<select name="' + prefix + '-' + extra + '-insumo" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition">' + optionsHTML + '</select>' +
+                '</div>' +
+                '<div class="w-full sm:w-32">' +
+                    '<input type="text" inputmode="decimal" name="' + prefix + '-' + extra + '-cantidad" value="" class="w-full border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-lg px-3 py-2 text-sm text-center focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition" placeholder="1">' +
+                '</div>' +
+                '<div class="w-full sm:w-28 text-right insumo-subtotal">' +
+                    '<span class="text-sm font-bold text-emerald-700 dark:text-emerald-300 js-subtotal-ars">—</span>' +
+                    '<div class="js-subtotal-usd text-[10px] text-blue-600 font-semibold" style="display:none"></div>' +
+                '</div>' +
+                '<div class="flex items-end pb-1">' +
+                    '<span class="hidden"><input type="checkbox" name="' + prefix + '-' + extra + '-DELETE"></span>' +
+                    '<button type="button" class="btn-del-insumo inline-flex items-center gap-2 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 px-2.5 py-2 text-xs font-bold text-red-700 dark:text-red-300 hover:bg-red-100 transition" title="Quitar este insumo">' +
+                        '<i class="fas fa-trash text-xs"></i><span class="hidden sm:inline">Quitar</span>' +
+                    '</button>' +
+                '</div>';
+            container.appendChild(extraRow);
+
+            document.querySelector('[name="' + prefix + '-TOTAL_FORMS"]').value = data.length + 1;
+            document.querySelector('[name="' + prefix + '-INITIAL_FORMS"]').value = 0;
+            refreshInsumoSelects();
+            if (typeof recalcModeloCostosLive === 'function') recalcModeloCostosLive();
+        })
+        .catch(function() { alert('Error al importar insumos.'); });
+}
+
+function refreshInsumoSelects() {
+    var container = document.getElementById('insumo-forms');
+    if (!container) return;
+    var selects = Array.prototype.slice.call(container.querySelectorAll('select[name$="-insumo"]'));
+    if (!selects.length) return;
+    var selected = new Set();
+    selects.forEach(function(sel) { if (sel.value) selected.add(sel.value); });
+    selects.forEach(function(sel) {
+        var myValue = sel.value;
+        Array.prototype.slice.call(sel.options).forEach(function(opt) {
+            if (!opt.value) return;
+            var disable = (opt.value !== myValue) && selected.has(opt.value);
+            opt.disabled = disable;
+            opt.hidden = disable;
+        });
+    });
+}
+
+document.addEventListener('change', function(e) {
+    if (e.target && e.target.matches('select[name$="-insumo"]')) refreshInsumoSelects();
+});
+
+(function () {
+    function readJson(id) {
+        var el = document.getElementById(id);
+        if (!el || !el.textContent) return {};
+        try { return JSON.parse(el.textContent); } catch (e) { return {}; }
+    }
+    var INSUMO_PRECIOS = readJson('insumo-precios-data');
+    var TALLER_PRECIOS = readJson('taller-precios-data');
+
+    function fmtMoney(n) {
+        if (!isFinite(n)) n = 0;
+        return new Intl.NumberFormat('es-AR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Math.round(n));
+    }
+
+    function parseDecimalLive(v) {
+        if (v === undefined || v === null) return null;
+        var str = String(v).trim();
+        if (str === '' || str.toLowerCase() === 'auto') return null;
+        if (str.startsWith(',') || str.startsWith('.')) str = '0' + str;
+        var lastDot = str.lastIndexOf('.');
+        var lastComma = str.lastIndexOf(',');
+        if (lastDot !== -1 && lastComma !== -1) {
+            if (lastComma > lastDot) str = str.replace(/\./g, '').replace(',', '.');
+            else str = str.replace(/,/g, '');
+        } else {
+            str = str.replace(',', '.');
+        }
+        var x = parseFloat(str);
+        return isFinite(x) ? x : null;
+    }
+
+    function rowActive(row) {
+        if (!row || row.classList.contains('hidden')) return false;
+        var del = row.querySelector('input[type="checkbox"][name$="-DELETE"]');
+        if (del && del.checked) return false;
+        return true;
+    }
+
+    function costoTalleresLive() {
+        var selCorte = document.querySelector('[name="taller_corte"]');
+        var selConf = document.querySelector('[name="taller_confeccion"]');
+        var inpCorte = document.querySelector('[name="costo_corte"]');
+        var inpConf = document.querySelector('[name="costo_confeccion"]');
+        var tidCorte = selCorte && selCorte.value;
+        var tidConf = selConf && selConf.value;
+        var expCorte = parseDecimalLive(inpCorte && inpCorte.value);
+        var expConf = parseDecimalLive(inpConf && inpConf.value);
+        var stdCorte = (tidCorte && TALLER_PRECIOS[tidCorte]) ? (TALLER_PRECIOS[tidCorte].corte || 0) : 0;
+        var stdConf = (tidConf && TALLER_PRECIOS[tidConf]) ? (TALLER_PRECIOS[tidConf].confeccion || 0) : 0;
+        var corte = tidCorte ? (expCorte !== null ? expCorte : stdCorte) : 0;
+        var conf = tidConf ? (expConf !== null ? expConf : stdConf) : 0;
+        return corte + conf;
+    }
+
+    function recalcModeloCostosLive() {
+        var container = document.getElementById('insumo-forms');
+        var sumInsumos = 0;
+        if (container) {
+            container.querySelectorAll('.insumo-row').forEach(function (row) {
+                if (!rowActive(row)) return;
+                var sel = row.querySelector('select[name$="-insumo"]');
+                var qtyInp = row.querySelector('input[name$="-cantidad"]');
+                var iid = sel && sel.value;
+                var meta = iid ? INSUMO_PRECIOS[iid] : null;
+                var qty = parseDecimalLive(qtyInp ? qtyInp.value : '');
+                var arsEl = row.querySelector('.js-subtotal-ars');
+                var usdEl = row.querySelector('.js-subtotal-usd');
+
+                if (!iid || !meta) {
+                    if (arsEl) arsEl.textContent = '—';
+                    if (usdEl) { usdEl.textContent = ''; usdEl.style.display = 'none'; }
+                    return;
+                }
+                if (qty === null) qty = 1;
+                var subArs = qty * meta.costo_ars;
+                sumInsumos += subArs;
+                if (arsEl) arsEl.textContent = '$' + subArs.toFixed(2).replace('.', ',');
+                if (meta.moneda === 'USD' && usdEl) {
+                    var subUsd = qty * meta.costo_unitario;
+                    usdEl.textContent = 'US$' + subUsd.toFixed(2).replace('.', ',');
+                    usdEl.style.display = '';
+                } else if (usdEl) {
+                    usdEl.textContent = '';
+                    usdEl.style.display = 'none';
+                }
+            });
+        }
+        var ct = costoTalleresLive();
+        var total = sumInsumos + ct;
+        var elIns = document.getElementById('live-costo-insumos');
+        var elTal = document.getElementById('live-costo-talleres');
+        var elTot = document.getElementById('live-costo-total');
+        if (elIns) elIns.textContent = fmtMoney(sumInsumos);
+        if (elTal) elTal.textContent = fmtMoney(ct);
+        if (elTot) elTot.textContent = fmtMoney(total);
+    }
+
+    window.recalcModeloCostosLive = recalcModeloCostosLive;
+
+    document.addEventListener('input', function (e) {
+        if (e.target && e.target.matches && e.target.matches('select[name$="-insumo"], input[name$="-cantidad"], [name="costo_corte"], [name="costo_confeccion"], [name="taller_corte"], [name="taller_confeccion"]')) {
+            recalcModeloCostosLive();
+        }
+    });
+    document.addEventListener('change', function (e) {
+        if (e.target && e.target.matches && e.target.matches('select[name$="-insumo"], input[name$="-cantidad"], [name="costo_corte"], [name="costo_confeccion"], [name="taller_corte"], [name="taller_confeccion"]')) {
+            recalcModeloCostosLive();
+        }
+    });
+})();
+
+kouxReady(function() {
+    refreshInsumoSelects();
+    if (typeof recalcModeloCostosLive === 'function') recalcModeloCostosLive();
+});
+
+document.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('.btn-del-insumo');
+    if (!btn) return;
+    e.preventDefault();
+    var row = btn.closest('.insumo-row');
+    if (!row) return;
+    var del = row.querySelector('input[type="checkbox"][name$="-DELETE"]');
+    if (del) {
+        del.checked = true;
+        row.classList.add('hidden');
+        refreshInsumoSelects();
+        if (typeof recalcModeloCostosLive === 'function') recalcModeloCostosLive();
+        return;
+    }
+    row.remove();
+    refreshInsumoSelects();
+    if (typeof recalcModeloCostosLive === 'function') recalcModeloCostosLive();
+});
+</script>
+{% endif %}
+{% endblock %}

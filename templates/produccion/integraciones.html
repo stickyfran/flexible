@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Integraciones — {{ app_name }}{% endblock %}
+{% block page_title %}Configuración de Integraciones{% endblock %}
+{% block content %}
+<div class="max-w-4xl space-y-6">
+    <!-- Hub de Ajustes (accesos rápidos) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+        <a href="/ui/admin/configuracion-fiscal" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition flex items-center gap-3">
+            <i class="fas fa-file-invoice-dollar text-lg text-violet-500"></i>
+            <div><div class="font-bold text-slate-800 dark:text-slate-100">Gestión Fiscal</div><div class="text-slate-400">CUIT, ARCA, Monotributo</div></div>
+        </a>
+        <a href="/ui/admin/tipo-cambio" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition flex items-center gap-3">
+            <i class="fas fa-dollar-sign text-lg text-emerald-500"></i>
+            <div><div class="font-bold text-slate-800 dark:text-slate-100">Economía / Dólar</div><div class="text-slate-400">Tipo de cambio oficial/blue</div></div>
+        </a>
+        <a href="/ui/admin/precios-categorias" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition flex items-center gap-3">
+            <i class="fas fa-tags text-lg text-amber-500"></i>
+            <div><div class="font-bold text-slate-800 dark:text-slate-100">Precios y Categorías</div><div class="text-slate-400">Edición masiva y escalas</div></div>
+        </a>
+        <a href="/ui/usuarios" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition flex items-center gap-3">
+            <i class="fas fa-users text-lg text-indigo-500"></i>
+            <div><div class="font-bold text-slate-800 dark:text-slate-100">Usuarios y Roles</div><div class="text-slate-400">Permisos y cuentas</div></div>
+        </a>
+        <a href="/ui/notificaciones/configuracion" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition flex items-center gap-3">
+            <i class="fas fa-bell text-lg text-rose-500"></i>
+            <div><div class="font-bold text-slate-800 dark:text-slate-100">Notificaciones</div><div class="text-slate-400">Umbrales de stock y demora</div></div>
+        </a>
+        <a href="/ui/perfil" class="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 transition flex items-center gap-3">
+            <i class="fas fa-user-circle text-lg text-sky-500"></i>
+            <div><div class="font-bold text-slate-800 dark:text-slate-100">Mi Perfil</div><div class="text-slate-400">Contraseña y datos</div></div>
+        </a>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm">
+        <form hx-post="/ui/admin/integraciones" hx-target="#res-int" hx-swap="innerHTML" class="space-y-4 text-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <label class="label cursor-pointer justify-start gap-3">
+                    <input type="checkbox" name="correo_sync_enabled" value="1" {% if cfg.correo_sync_enabled %}checked{% endif %} class="checkbox checkbox-sm" />
+                    <span class="label-text">Sync Correo Argentino Activo</span>
+                </label>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">Intervalo Correo (min)</label>
+                    <input type="number" name="correo_sync_interval_minutes" value="{{ cfg.correo_sync_interval_minutes }}" min="1" class="input input-bordered input-sm w-full font-mono" />
+                </div>
+            </div>
+            <div class="text-xs text-slate-500 space-y-1 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <div>Canal ML Sync: <span class="font-mono">{{ cfg.ml_sync_canal | default("-") }}</span> ({{ cfg.ml_sync_metodo_pago | default("-") }})</div>
+                <div>Woo Push URL: <span class="font-mono">{{ cfg.woo_push_url | default("-") }}</span></div>
+                <div>Correo CP Origen: <span class="font-mono">{{ cfg.correo_remitente_cp | default("-") }}</span></div>
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary">Guardar Flags de Sync</button>
+        </form>
+        <div id="res-int" class="mt-3 text-xs"></div>
+    </div>
+</div>
+{% endblock %}

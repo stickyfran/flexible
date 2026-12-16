@@ -1,0 +1,1680 @@
+{% extends "base.html" %}
+
+{% block title %}Reportes — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-chart-pie mr-2"></i> Análisis / Reportes{% endblock %}
+
+{% block content %}
+
+<div class="pb-24 sm:pb-8 space-y-6 sm:space-y-8">
+
+<!-- ───────────── Reporte Anual Interactivo ───────────── -->
+<section class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 sm:p-6 border-b border-slate-200 dark:border-slate-800">
+        <div class="min-w-0">
+            <h2 class="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                <i class="fas fa-chart-column text-indigo-500"></i>
+                Reporte anual {{ selected_year }}
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-tight">Ventas, operaciones y logística — <strong class="text-slate-600 dark:text-slate-300">una semana por punto</strong></p>
+        </div>
+        <div class="flex flex-wrap items-center justify-between sm:justify-end gap-2 shrink-0">
+            <div class="flex items-center gap-1.5 order-2 sm:order-1">
+                <a href="/reportes/competencia" class="btn-action-indigo px-2.5 py-1.5 text-xs flex items-center gap-1.5 rounded-xl shadow-2xs" title="Inteligencia de Competencia">
+                    <i class="fas fa-binoculars text-[11px]"></i><span>Competencia</span>
+                </a>
+                <a href="/ui/ventas/reportes/comparacion" class="btn-action-indigo px-2.5 py-1.5 text-xs flex items-center gap-1.5 rounded-xl shadow-2xs">
+                    <i class="fas fa-scale-balanced text-[11px]"></i><span class="hidden sm:inline">Comparar</span><span class="sm:hidden">Años</span>
+                </a>
+                <a href="/ui/ventas/reportes/exportar" class="btn-action-slate px-2.5 py-1.5 text-xs flex items-center gap-1.5 rounded-xl shadow-2xs">
+                    <i class="fas fa-file-csv text-[11px]"></i> CSV
+                </a>
+                <a href="/ui/ventas/reportes/exportar" class="btn-action-emerald px-2.5 py-1.5 text-xs flex items-center gap-1.5 rounded-xl shadow-2xs">
+                    <i class="fas fa-file-excel text-[11px]"></i> Excel
+                </a>
+            </div>
+            <div class="flex items-center gap-2 order-1 sm:order-2 ml-auto sm:ml-0">
+                <div class="inline-flex items-center rounded-full border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 p-0.5 shadow-2xs" title="Tipo de cambio referencia: ${{ tipo_cambio_ars_por_usd|round(2) }} ARS = US$ 1">
+                    <button type="button" id="reportesCurArs" data-cur="ars" class="reportes-cur-btn px-2.5 py-1 rounded-full text-xs font-bold border-2 transition">$</button>
+                    <button type="button" id="reportesCurUsd" data-cur="usd" class="reportes-cur-btn px-2.5 py-1 rounded-full text-xs font-bold border-2 transition">USD</button>
+                </div>
+                <form method="get" id="yearForm" class="flex items-center gap-1.5">
+                    <input type="hidden" name="cur" id="yearFormCur" value="{{ reportes_initial_currency }}">
+                    <select id="yearSelect" name="year" onchange="document.getElementById('yearForm').submit()"
+                        class="border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        {% for y in available_years %}
+                        <option value="{{ y }}" {% if y == selected_year %}selected{% endif %}>{{ y }}</option>
+                        {% endfor %}
+                    </select>
+                    <noscript><button type="submit" class="bg-indigo-600 text-white font-semibold px-3 py-1.5 rounded-xl text-xs">Ver</button></noscript>
+                </form>
+            </div>
+        </div>
+    </header>
+
+    <!-- ── 3 Categorías: Badges Grandes ── -->
+    <div id="catBadges" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4 px-4 sm:px-6 pt-5">
+        <button type="button" id="catBadgeProduccion" data-cat="produccion"
+            class="cat-badge flex items-center gap-3 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl border-2 transition-all text-left group">
+            <span class="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-lg sm:text-xl bg-amber-500/15 text-amber-600 dark:bg-amber-400/20 dark:text-amber-400">
+                <i class="fas fa-industry"></i>
+            </span>
+            <div class="min-w-0 flex-1">
+                <p class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">Producción</p>
+                <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 tabular-nums truncate">
+                    <span class="cat-stat font-semibold" id="catStatCortes">{{ annual_totals.cortes }}</span> cortes ·
+                    <span class="cat-stat font-semibold" id="catStatConfecciones">{{ annual_totals.confecciones }}</span> conf.</p>
+            </div>
+        </button>
+        <button type="button" id="catBadgeLogistica" data-cat="logistica"
+            class="cat-badge flex items-center gap-3 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl border-2 transition-all text-left group">
+            <span class="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-lg sm:text-xl bg-indigo-500/15 text-indigo-600 dark:bg-indigo-400/20 dark:text-indigo-400">
+                <i class="fas fa-truck-fast"></i>
+            </span>
+            <div class="min-w-0 flex-1">
+                <p class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">Logística</p>
+                <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 tabular-nums truncate">
+                    <span class="cat-stat font-semibold" id="catStatVentasU">{{ annual_totals.ventas_total_units }}</span> u. vendidas ·
+                    <span class="cat-stat font-semibold" id="catStatStock">{{ annual_totals.unidades_stock_local }}</span> stock</p>
+            </div>
+        </button>
+        <button type="button" id="catBadgeFinanciero" data-cat="financiero"
+            class="cat-badge flex items-center gap-3 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl border-2 transition-all text-left group">
+            <span class="w-10 h-10 shrink-0 rounded-xl flex items-center justify-center text-lg sm:text-xl bg-emerald-500/15 text-emerald-600 dark:bg-emerald-400/20 dark:text-emerald-400">
+                <i class="fas fa-dollar-sign"></i>
+            </span>
+            <div class="min-w-0 flex-1">
+                <p class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">Financiero</p>
+                <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 tabular-nums truncate">
+                    <span class="reportes-money cat-stat font-semibold" data-ars="{{ annual_totals.ventas_total_monto }}" id="catStatVentasMonto">{{ annual_totals.ventas_total_monto|pesos }}</span> ·
+                    <span class="reportes-money cat-stat font-semibold" data-ars="{{ annual_totals.ganancias }}" id="catStatGanancias">{{ annual_totals.ganancias|pesos }}</span></p>
+            </div>
+        </button>
+    </div>
+
+    <!-- Sub-series toggles for active category & Granularidad -->
+    <div id="subSeriesRow" class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 px-3.5 sm:px-6 py-2.5 sm:py-3.5 border-b border-slate-200 dark:border-slate-800 min-h-[50px]">
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 flex-1 min-w-0">
+            <span class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wide shrink-0">Métricas:</span>
+            <div id="subSeriesBadges" class="flex items-center gap-1.5 sm:gap-2">
+                <!-- rendered by JS -->
+            </div>
+        </div>
+        <!-- Selector Meses / Semanas -->
+        <div class="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700/80 shrink-0">
+            <button type="button" id="btnGranularityMonthly" class="px-2.5 sm:px-3 py-1 text-[11px] font-bold rounded-lg transition-all">
+                12 Meses
+            </button>
+            <button type="button" id="btnGranularityWeekly" class="px-2.5 sm:px-3 py-1 text-[11px] font-bold rounded-lg transition-all text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">
+                52 Semanas
+            </button>
+        </div>
+    </div>
+
+    <!-- Chart canvas -->
+    <div class="p-3 sm:p-6">
+        <div id="chartMobileScrollHint" class="flex items-center justify-between text-xs text-slate-400 dark:text-slate-500 mb-2 sm:hidden px-1 hidden">
+            <span class="flex items-center gap-1.5 text-[11px]"><i class="fas fa-arrows-left-right text-indigo-400"></i> Deslizá para ver las 52 semanas</span>
+            <span class="text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">52 sem.</span>
+        </div>
+        <div class="overflow-x-auto no-scrollbar rounded-xl -mx-1 px-1 sm:mx-0 sm:px-0">
+            <div id="chartWrapper" class="relative w-full min-w-0 min-h-[300px] sm:min-h-[440px]">
+                <canvas id="annualChart"></canvas>
+            </div>
+        </div>
+        <p id="chartMoneyAxisNote" class="text-[11px] text-slate-400 dark:text-slate-500 mt-2 sm:mt-3 italic">Eje izquierdo en pesos ($). Eje derecho en unidades.</p>
+    </div>
+
+    <!-- Totales por serie -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3 p-3.5 sm:p-6 bg-slate-50/40 border-t border-slate-200 dark:border-slate-800">
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 sm:px-3 sm:py-2 shadow-2xs">
+            <p class="text-[10px] uppercase font-bold text-indigo-600">Ventas totales</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 tabular-nums"><span class="reportes-money whitespace-nowrap" data-ars="{{ annual_totals.ventas_total_monto }}">{{ annual_totals.ventas_total_monto|pesos }}</span></p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">{{ annual_totals.ventas_total_units }} unidades</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 sm:px-3 sm:py-2 shadow-2xs">
+            <p class="text-[10px] uppercase font-bold text-sky-600">Minorista</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 tabular-nums"><span class="reportes-money whitespace-nowrap" data-ars="{{ annual_totals.ventas_minor_monto }}">{{ annual_totals.ventas_minor_monto|pesos }}</span></p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">{{ annual_totals.ventas_minor_units }} unidades</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 sm:px-3 sm:py-2 shadow-2xs">
+            <p class="text-[10px] uppercase font-bold text-purple-600">Mayorista</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 tabular-nums"><span class="reportes-money whitespace-nowrap" data-ars="{{ annual_totals.ventas_mayor_monto }}">{{ annual_totals.ventas_mayor_monto|pesos }}</span></p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">{{ annual_totals.ventas_mayor_units }} unidades</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 sm:px-3 sm:py-2 shadow-2xs">
+            <p class="text-[10px] uppercase font-bold text-emerald-600">Ganancias</p>
+            <p class="text-sm sm:text-base font-bold {% if annual_totals.ganancias >= 0 %}text-emerald-600{% else %}text-red-600{% endif %} tabular-nums"><span class="reportes-money whitespace-nowrap" data-ars="{{ annual_totals.ganancias }}">{{ annual_totals.ganancias|pesos }}</span></p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">Costes <span class="reportes-money whitespace-nowrap" data-ars="{{ annual_totals.costes }}">{{ annual_totals.costes|pesos }}</span></p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 sm:px-3 sm:py-2 shadow-2xs">
+            <p class="text-[10px] uppercase font-bold text-amber-600">Cortes</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 tabular-nums">{{ annual_totals.cortes }}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 sm:px-3 sm:py-2 shadow-2xs">
+            <p class="text-[10px] uppercase font-bold text-cyan-600">Confecciones</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 tabular-nums">{{ annual_totals.confecciones }}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-amber-200 dark:border-amber-800 p-2.5 sm:px-3 sm:py-2 shadow-2xs">
+            <p class="text-[10px] uppercase font-bold text-amber-700 dark:text-amber-300">Stock local</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 tabular-nums">{{ annual_totals.unidades_stock_local }}</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">unid. a cierre dic.</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 sm:px-3 sm:py-2 shadow-2xs">
+            <p class="text-[10px] uppercase font-bold text-rose-600">Devoluciones</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 tabular-nums">{{ annual_totals.devoluciones }}</p>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 sm:px-3 sm:py-2 shadow-2xs">
+            <p class="text-[10px] uppercase font-bold text-pink-600">Cambios</p>
+            <p class="text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 tabular-nums">{{ annual_totals.cambios }}</p>
+        </div>
+    </div>
+</section>
+
+<!-- KPI cards -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-5 mb-6 sm:mb-8">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-3.5 sm:p-5">
+        <div class="flex items-center gap-2.5 sm:gap-3">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center flex-shrink-0 text-emerald-600">
+                <i class="fas fa-dollar-sign text-sm sm:text-base"></i>
+            </div>
+            <div class="min-w-0">
+                <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium">Ingresos Totales</p>
+                <p class="text-sm sm:text-xl font-bold text-slate-800 dark:text-slate-100 tabular-nums truncate"><span class="reportes-money whitespace-nowrap" data-ars="{{ total_ingresos }}">{{ total_ingresos|pesos }}</span></p>
+            </div>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-3.5 sm:p-5">
+        <div class="flex items-center gap-2.5 sm:gap-3">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-red-100 dark:bg-red-900/30 flex items-center justify-center flex-shrink-0 text-red-600">
+                <i class="fas fa-receipt text-sm sm:text-base"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+                <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium">Costos Totales</p>
+                <p class="text-sm sm:text-xl font-bold text-slate-800 dark:text-slate-100 tabular-nums truncate"><span class="reportes-money whitespace-nowrap" data-ars="{{ total_costos }}">{{ total_costos|pesos }}</span></p>
+                <div class="text-[9px] sm:text-[10px] text-slate-400 dark:text-slate-500 mt-1 flex flex-wrap gap-1 tabular-nums">
+                    <span class="bg-slate-100 dark:bg-slate-800 px-1 py-0.2 rounded">Ins. <span class="reportes-money" data-ars="{{ total_costos_insumos }}">{{ total_costos_insumos|pesos }}</span></span>
+                    <span class="bg-slate-100 dark:bg-slate-800 px-1 py-0.2 rounded">Cort. <span class="reportes-money" data-ars="{{ total_costos_corte }}">{{ total_costos_corte|pesos }}</span></span>
+                    <span class="bg-slate-100 dark:bg-slate-800 px-1 py-0.2 rounded">Conf. <span class="reportes-money" data-ars="{{ total_costos_confeccion }}">{{ total_costos_confeccion|pesos }}</span></span>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-3.5 sm:p-5">
+        <div class="flex items-center gap-2.5 sm:gap-3">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center flex-shrink-0 text-indigo-600">
+                <i class="fas fa-chart-line text-sm sm:text-base"></i>
+            </div>
+            <div class="min-w-0">
+                <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium">Ganancia</p>
+                <p class="text-sm sm:text-xl font-bold tabular-nums truncate {% if ganancia_total >= 0 %}text-emerald-600{% else %}text-red-600{% endif %}"><span class="reportes-money whitespace-nowrap" data-ars="{{ ganancia_total }}">{{ ganancia_total|pesos }}</span></p>
+            </div>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-3.5 sm:p-5">
+        <div class="flex items-center gap-2.5 sm:gap-3">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center flex-shrink-0 text-amber-600">
+                <i class="fas fa-boxes-stacked text-sm sm:text-base"></i>
+            </div>
+            <div class="min-w-0">
+                <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium">Stock / Vendidas</p>
+                <p class="text-sm sm:text-xl font-bold text-slate-800 dark:text-slate-100 tabular-nums">{{ total_stock }} / {{ total_vendidas }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Valor del stock -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-5 mb-6 sm:mb-8">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-emerald-200 dark:border-emerald-800 p-3.5 sm:p-5">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center flex-shrink-0 text-emerald-600 text-base sm:text-lg">
+                <i class="fas fa-tag"></i>
+            </div>
+            <div class="min-w-0">
+                <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium uppercase tracking-wide">Valor de Venta del Stock</p>
+                <p class="text-lg sm:text-2xl font-bold text-emerald-700 dark:text-emerald-300 tabular-nums truncate"><span class="reportes-money whitespace-nowrap" data-ars="{{ valor_venta_stock }}">{{ valor_venta_stock|pesos }}</span></p>
+                <p class="text-[11px] sm:text-xs text-slate-400 dark:text-slate-500 mt-0.5">{{ total_stock }} unidades × precio lista</p>
+            </div>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-sky-200 dark:border-sky-800 p-3.5 sm:p-5">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-sky-100 dark:bg-sky-900/30 flex items-center justify-center flex-shrink-0 text-sky-600 text-base sm:text-lg">
+                <i class="fas fa-layer-group"></i>
+            </div>
+            <div class="min-w-0">
+                <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium uppercase tracking-wide">Valor de Costo del Stock</p>
+                <p class="text-lg sm:text-2xl font-bold text-sky-700 dark:text-sky-300 tabular-nums truncate"><span class="reportes-money whitespace-nowrap" data-ars="{{ valor_costo_stock }}">{{ valor_costo_stock|pesos }}</span></p>
+                <p class="text-[11px] sm:text-xs text-slate-400 dark:text-slate-500 mt-0.5">Insumos + talleres por unidad en stock</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Detalle de operaciones del mes (drill-down) -->
+<section id="monthDetailSection" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 mb-6 sm:mb-8 overflow-hidden hidden">
+    <header class="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div class="min-w-0">
+            <h2 class="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                <i class="fas fa-calendar-day text-indigo-500"></i>
+                <span id="monthDetailTitle">Detalle del mes</span>
+            </h2>
+            <p id="monthDetailSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums leading-relaxed"></p>
+        </div>
+        <button type="button" id="monthDetailClose" class="text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-50 transition touch-target-sm">
+            Cerrar
+        </button>
+    </header>
+    <div class="p-3 sm:p-6">
+        <div id="monthDetailLoading" class="text-sm text-slate-500 dark:text-slate-400 hidden py-6 text-center">
+            <i class="fas fa-spinner fa-spin mr-1"></i> Cargando operaciones del mes…
+        </div>
+        <div id="monthDetailError" class="text-sm text-red-600 hidden py-4"></div>
+
+        <!-- Vista móvil de pedidos en cards -->
+        <div id="monthDetailCardsMobile" class="sm:hidden space-y-2.5"></div>
+
+        <!-- Tabla desktop -->
+        <div class="hidden sm:block overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                        <th class="px-4 py-3 text-left">Pedido</th>
+                        <th class="px-4 py-3 text-left">Fecha</th>
+                        <th class="px-4 py-3 text-left">Cliente</th>
+                        <th class="px-4 py-3 text-left hidden md:table-cell">Canal</th>
+                        <th class="px-4 py-3 text-right">Ingreso</th>
+                        <th class="px-4 py-3 text-right hidden xl:table-cell">Insumos</th>
+                        <th class="px-4 py-3 text-right hidden xl:table-cell">Corte</th>
+                        <th class="px-4 py-3 text-right hidden xl:table-cell">Confección</th>
+                        <th class="px-4 py-3 text-right">Total costos</th>
+                        <th class="px-4 py-3 text-right">Ganancia</th>
+                        <th class="px-4 py-3 text-center hidden lg:table-cell">Unid.</th>
+                    </tr>
+                </thead>
+                <tbody id="monthDetailTbody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- Ranking de Ventas por Modelo (con desglose por talle) -->
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 mb-6 sm:mb-8 overflow-hidden">
+    <div class="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+        <h2 class="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100">
+            <i class="fas fa-trophy text-amber-500 mr-2"></i>Ranking de Ventas por Modelo
+        </h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Click en un modelo para ver desglose por talle (de mayor a menor ventas)</p>
+    </div>
+    {% if ranking_modelos %}
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                    <th class="px-4 sm:px-6 py-3 text-left w-10">#</th>
+                    <th class="px-4 sm:px-6 py-3 text-left">Modelo</th>
+                    <th class="px-4 sm:px-6 py-3 text-right">Vendidas</th>
+                    <th class="px-4 sm:px-6 py-3 text-right hidden sm:table-cell">En Stock</th>
+                    <th class="px-4 sm:px-6 py-3 hidden sm:table-cell" style="width:28%">Volumen</th>
+                    <th class="px-4 sm:px-6 py-3 w-8"></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800" id="rankingTbody">
+                {% for rm in ranking_modelos %}
+                <tr class="ranking-row hover:bg-slate-50 dark:hover:bg-slate-800/50 transition cursor-pointer"
+                    data-nombre="{{ rm.nombre }}"
+                    data-loaded="false">
+                    <td class="px-4 sm:px-6 py-3 font-bold tabular-nums whitespace-nowrap">
+                        {% if loop.index == 1 %}
+                        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-300 text-xs">🥇</span>
+                        {% elif loop.index == 2 %}
+                        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs">🥈</span>
+                        {% elif loop.index == 3 %}
+                        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 text-xs">🥉</span>
+                        {% else %}
+                        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-slate-50 dark:bg-slate-800 text-slate-400 text-xs font-bold">{{ loop.index }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 sm:px-6 py-3 font-semibold text-slate-800 dark:text-slate-100">
+                        <span class="ranking-model-name">{{ rm.nombre }}</span>
+                        <i class="fas fa-chevron-right ml-2 text-slate-300 dark:text-slate-600 transition-transform duration-200 text-[10px] ranking-chevron"></i>
+                    </td>
+                    <td class="px-4 sm:px-6 py-3 text-right font-bold text-indigo-600 tabular-nums">{{ rm.total_vendidas }}</td>
+                    <td class="px-4 sm:px-6 py-3 text-right text-slate-500 dark:text-slate-400 tabular-nums hidden sm:table-cell">{{ rm.en_stock }}</td>
+                    <td class="px-4 sm:px-6 py-3 hidden sm:table-cell">
+                        <div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                            <div class="bg-indigo-500 h-2.5 rounded-full transition-all"
+                                 style="width: {% if max_vendidas_ranking and max_vendidas_ranking > 0 %}{{ ((rm.total_vendidas * 100) / max_vendidas_ranking)|round(0)|int }}{% else %}0{% endif %}%"></div>
+                        </div>
+                    </td>
+                    <td class="px-2 py-3 text-center">
+                        <i class="fas fa-chevron-down text-slate-300 dark:text-slate-600 text-[10px] ranking-toggle-icon"></i>
+                    </td>
+                </tr>
+                <!-- Sub-fila de desglose por talle (oculta por defecto) -->
+                <tr class="ranking-detail-row hidden" data-nombre="{{ rm.nombre }}">
+                    <td colspan="6" class="px-4 sm:px-10 py-3 bg-slate-50/50">
+                        <div class="ranking-detail-content text-xs text-slate-500 dark:text-slate-400 italic">
+                            <i class="fas fa-spinner fa-spin mr-1"></i>Cargando talles...
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="p-6 text-sm text-slate-500 dark:text-slate-400">No hay datos de ventas aún.</div>
+    {% endif %}
+</div>
+
+<!-- Rentabilidad por modelo -->
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 mb-6 sm:mb-8 overflow-hidden">
+    <div class="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 class="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100"><i class="fas fa-ranking-star text-amber-500 mr-2"></i>Rentabilidad por Modelo</h2>
+        <span class="text-xs text-slate-400 dark:text-slate-500 font-medium sm:hidden">Desglose por margen</span>
+    </div>
+    {% if modelo_stats %}
+    <!-- Vista móvil de Rentabilidad (Cards) -->
+    <div class="sm:hidden divide-y divide-slate-100 dark:divide-slate-800">
+        {% for s in modelo_stats %}
+        <div class="p-3.5 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <span class="font-bold text-xs text-slate-800 dark:text-slate-100">{{ s.modelo.nombre }}</span>
+                    <span class="text-[11px] text-slate-400 dark:text-slate-500 ml-1 font-medium">{{ s.modelo.talle }} · {{ s.modelo.color }}</span>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {% if s.margen >= 40 %}bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300{% elif s.margen >= 20 %}bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300{% else %}bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300{% endif %}">
+                    {{ s.margen }}% margen
+                </span>
+            </div>
+            <div class="flex items-center justify-between text-xs pt-1">
+                <div class="tabular-nums">
+                    <span class="text-[10px] text-slate-400 block uppercase">Ingreso</span>
+                    <span class="font-bold text-emerald-600 dark:text-emerald-400"><span class="reportes-money whitespace-nowrap" data-ars="{{ s.ingreso }}">{{ s.ingreso|pesos }}</span></span>
+                </div>
+                <div class="tabular-nums text-center">
+                    <span class="text-[10px] text-slate-400 block uppercase">Costos</span>
+                    <span class="text-rose-600 dark:text-rose-400 font-semibold"><span class="reportes-money whitespace-nowrap" data-ars="{{ s.costo }}">{{ s.costo|pesos }}</span></span>
+                </div>
+                <div class="tabular-nums text-right">
+                    <span class="text-[10px] text-slate-400 block uppercase">Ganancia</span>
+                    <span class="font-bold {% if s.ganancia >= 0 %}text-emerald-600 dark:text-emerald-400{% else %}text-rose-600 dark:text-rose-400{% endif %}"><span class="reportes-money whitespace-nowrap" data-ars="{{ s.ganancia }}">{{ s.ganancia|pesos }}</span></span>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Tabla desktop -->
+    <div class="hidden sm:block overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                    <th class="px-4 sm:px-6 py-3 text-left">Modelo</th>
+                    <th class="px-4 sm:px-6 py-3 text-right">Ingreso</th>
+                    <th class="px-4 sm:px-6 py-3 text-right hidden lg:table-cell">Insumos</th>
+                    <th class="px-4 sm:px-6 py-3 text-right hidden lg:table-cell">Corte</th>
+                    <th class="px-4 sm:px-6 py-3 text-right hidden lg:table-cell">Confección</th>
+                    <th class="px-4 sm:px-6 py-3 text-right hidden sm:table-cell">Total costos</th>
+                    <th class="px-4 sm:px-6 py-3 text-right">Ganancia</th>
+                    <th class="px-4 sm:px-6 py-3 text-right">Margen</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                {% for s in modelo_stats %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+                    <td class="px-4 sm:px-6 py-3 font-semibold text-slate-800 dark:text-slate-100">
+                        {{ s.modelo.nombre }}
+                        <span class="text-xs text-slate-400 dark:text-slate-500 ml-1">{{ s.modelo.talle }} · {{ s.modelo.color }}</span>
+                    </td>
+                    <td class="px-4 sm:px-6 py-3 text-right text-emerald-600 font-bold tabular-nums"><span class="reportes-money" data-ars="{{ s.ingreso }}">{{ s.ingreso|pesos }}</span></td>
+                    <td class="px-4 sm:px-6 py-3 text-right text-red-500 tabular-nums hidden lg:table-cell"><span class="reportes-money" data-ars="{{ s.costo_insumos }}">{{ s.costo_insumos|pesos }}</span></td>
+                    <td class="px-4 sm:px-6 py-3 text-right text-red-500 tabular-nums hidden lg:table-cell"><span class="reportes-money" data-ars="{{ s.costo_corte }}">{{ s.costo_corte|pesos }}</span></td>
+                    <td class="px-4 sm:px-6 py-3 text-right text-red-500 tabular-nums hidden lg:table-cell"><span class="reportes-money" data-ars="{{ s.costo_confeccion }}">{{ s.costo_confeccion|pesos }}</span></td>
+                    <td class="px-4 sm:px-6 py-3 text-right text-red-500 tabular-nums hidden sm:table-cell"><span class="reportes-money" data-ars="{{ s.costo }}">{{ s.costo|pesos }}</span></td>
+                    <td class="px-4 sm:px-6 py-3 text-right font-bold tabular-nums {% if s.ganancia >= 0 %}text-emerald-600{% else %}text-red-600{% endif %}">
+                        <span class="reportes-money" data-ars="{{ s.ganancia }}">{{ s.ganancia|pesos }}</span>
+                    </td>
+                    <td class="px-4 sm:px-6 py-3 text-right">
+                        <span class="px-2 py-0.5 rounded-full text-xs font-bold whitespace-nowrap
+                            {% if s.margen >= 40 %}bg-emerald-100 text-emerald-700
+                            {% elif s.margen >= 20 %}bg-amber-100 text-amber-700
+                            {% else %}bg-red-100 text-red-700{% endif %}">
+                            {{ s.margen }}%
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="p-6 text-sm text-slate-500 dark:text-slate-400">No hay datos de ventas aún.</p>
+    {% endif %}
+</div>
+
+<!-- Ventas por canal -->
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden mb-6 sm:mb-8">
+    <div class="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+        <h2 class="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100"><i class="fas fa-satellite-dish text-purple-500 mr-2"></i>Ventas por Canal</h2>
+    </div>
+    {% if canal_stats %}
+    <div class="p-4 sm:p-6 space-y-3">
+        {% for cs in canal_stats %}
+        <div class="flex items-center justify-between gap-3">
+            <span class="text-sm text-slate-600 dark:text-slate-300 font-medium truncate">{{ cs.nombre }}</span>
+            <div class="flex items-center gap-3 flex-shrink-0">
+                <span class="text-xs text-slate-400 dark:text-slate-500 tabular-nums">{{ cs.num_pedidos }} pedidos</span>
+                <span class="text-sm font-bold text-emerald-600 tabular-nums"><span class="reportes-money whitespace-nowrap" data-ars="{{ cs.total_ventas }}">{{ cs.total_ventas|pesos }}</span></span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p class="p-6 text-sm text-slate-500 dark:text-slate-400">Sin canales de venta configurados.</p>
+    {% endif %}
+</div>
+
+<!-- Rendimiento de talleres -->
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+    <div class="px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h2 class="text-base sm:text-lg font-bold text-slate-800 dark:text-slate-100"><i class="fas fa-industry text-slate-500 mr-2"></i>Rendimiento de Talleres</h2>
+        <span class="text-xs text-slate-400 dark:text-slate-500 font-medium sm:hidden">Cortes y confecciones</span>
+    </div>
+    {% if taller_stats %}
+    <!-- Vista móvil de Talleres (Cards) -->
+    <div class="sm:hidden divide-y divide-slate-100 dark:divide-slate-800">
+        {% for t in taller_stats %}
+        <div class="p-3.5 space-y-2">
+            <div class="flex items-center justify-between">
+                <span class="font-bold text-xs text-slate-800 dark:text-slate-100">{{ t.nombre }}</span>
+                <span class="text-[10px] font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-full">
+                    {{ t.total_cortes + t.total_confecciones }} ops.
+                </span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-100 dark:border-slate-800">
+                <div class="bg-amber-50/50 dark:bg-amber-950/20 p-2 rounded-lg border border-amber-100 dark:border-amber-900/30">
+                    <span class="text-[10px] font-bold text-amber-700 dark:text-amber-400 block uppercase">Cortes: {{ t.total_cortes }}</span>
+                    <span class="font-bold text-slate-800 dark:text-slate-200 tabular-nums text-xs"><span class="reportes-money whitespace-nowrap" data-ars="{{ t.costo_cortes_total }}">{{ t.costo_cortes_total|pesos }}</span></span>
+                </div>
+                <div class="bg-cyan-50/50 dark:bg-cyan-950/20 p-2 rounded-lg border border-cyan-100 dark:border-cyan-900/30">
+                    <span class="text-[10px] font-bold text-cyan-700 dark:text-cyan-400 block uppercase">Conf: {{ t.total_confecciones }}</span>
+                    <span class="font-bold text-slate-800 dark:text-slate-200 tabular-nums text-xs"><span class="reportes-money whitespace-nowrap" data-ars="{{ t.costo_confecciones_total }}">{{ t.costo_confecciones_total|pesos }}</span></span>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Tabla desktop -->
+    <div class="hidden sm:block overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-slate-50 dark:bg-slate-800 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                    <th class="px-4 sm:px-6 py-3 text-left">Taller</th>
+                    <th class="px-4 sm:px-6 py-3 text-center">Cortes</th>
+                    <th class="px-4 sm:px-6 py-3 text-right hidden sm:table-cell">Costo Cortes</th>
+                    <th class="px-4 sm:px-6 py-3 text-center">Confecciones</th>
+                    <th class="px-4 sm:px-6 py-3 text-right hidden sm:table-cell">Costo Conf.</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                {% for t in taller_stats %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+                    <td class="px-4 sm:px-6 py-3 font-semibold text-slate-800 dark:text-slate-100">{{ t.nombre }}</td>
+                    <td class="px-4 sm:px-6 py-3 text-center tabular-nums text-slate-600 dark:text-slate-300">{{ t.total_cortes }}</td>
+                    <td class="px-4 sm:px-6 py-3 text-right tabular-nums text-slate-700 dark:text-slate-200 hidden sm:table-cell"><span class="reportes-money" data-ars="{{ t.costo_cortes_total }}">{{ t.costo_cortes_total|pesos }}</span></td>
+                    <td class="px-4 sm:px-6 py-3 text-center tabular-nums text-slate-600 dark:text-slate-300">{{ t.total_confecciones }}</td>
+                    <td class="px-4 sm:px-6 py-3 text-right tabular-nums text-slate-700 dark:text-slate-200 hidden sm:table-cell"><span class="reportes-money" data-ars="{{ t.costo_confecciones_total }}">{{ t.costo_confecciones_total|pesos }}</span></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="p-6 text-sm text-slate-500 dark:text-slate-400">Sin talleres registrados.</p>
+    {% endif %}
+</div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script id="reportes-money-init" type="application/json">{"tc": {{ tipo_cambio_ars_por_usd }}, "cur": "{{ reportes_initial_currency }}"}</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script>
+(function () {
+    const labelsWeekly = {{ chart_labels_short_json|safe }};
+    const chartLabelsIso = {{ chart_labels_iso_json|safe }};
+    const rawSeriesWeekly = {{ chart_series_json|safe }};
+    const labelsMonthly = {{ chart_monthly_labels_json|default("[]")|safe }};
+    const rawSeriesMonthly = {{ chart_monthly_series_json|default("{}")|safe }};
+    const selectedYear = {{ selected_year|default(0) }};
+    const MESES_DETALLE = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+    // Granularidad: 'monthly' (12 meses) o 'weekly' (52 semanas)
+    var chartGranularity = 'monthly';
+
+    if (typeof Chart !== 'undefined' && typeof ChartDataLabels !== 'undefined') {
+        Chart.register(ChartDataLabels);
+    }
+
+    function mesTituloCapitalizado(monthNum) {
+        var m = MESES_DETALLE[monthNum - 1] || '';
+        if (!m.length) return '';
+        return m.charAt(0).toUpperCase() + m.slice(1);
+    }
+
+    /** Pre-compute index of the max value for each month in a dataset.
+     *  Uses chartLabelsIso (ISO strings "YYYY-MM-DD") to group by month. */
+    function computeMonthlyMaxIndices(data) {
+        var maxByMonth = {};
+        for (var i = 0; i < data.length && i < chartLabelsIso.length; i++) {
+            var iso = chartLabelsIso[i];
+            if (!iso) continue;
+            var month = iso.substring(5, 7); // "MM"
+            var v = Number(data[i]);
+            if (!isFinite(v)) continue;
+            if (!(month in maxByMonth) || v > maxByMonth[month].value) {
+                maxByMonth[month] = { index: i, value: v };
+            }
+        }
+        var indices = new Set();
+        for (var m in maxByMonth) {
+            if (maxByMonth[m].value > 0) {
+                indices.add(maxByMonth[m].index);
+            }
+        }
+        return indices;
+    }
+
+    /** Etiquetas numéricas: solo en desktop en modo mensual en la serie principal */
+    function unitLineLabelDisplay(context) {
+        // En pantallas móviles (< 640px) nunca mostrar números flotantes para que el gráfico respire
+        if (window.innerWidth < 640) return false;
+        // En modo semanal tampoco para no superponer 52 etiquetas
+        if (chartGranularity === 'weekly') return false;
+
+        var ds = context.dataset;
+        if (ds._unit !== 'u' && ds._unit !== '$') return false;
+        if (ds.hidden) return false;
+        // Solo en la serie principal visible
+        if (ds._key !== 'ganancias' && ds._key !== 'ventas_total_units' && ds._key !== 'ventas_total_monto') return false;
+
+        var data = ds.data;
+        var i = context.dataIndex;
+        var n = data.length;
+        if (!n) return false;
+        var v = Number(data[i]);
+        return isFinite(v) && v > 0;
+    }
+
+    var REPORTES_TC = 1;
+    var currencyMode = 'ars';
+    (function loadMoneyInit() {
+        var el = document.getElementById('reportes-money-init');
+        if (!el) return;
+        try {
+            var mi = JSON.parse(el.textContent);
+            REPORTES_TC = Number(mi.tc) || 1;
+            if (mi.cur === 'usd') currencyMode = 'usd';
+        } catch (e) {}
+    })();
+
+    /** Montos en ARS (API / data-ars) → texto según moneda activa */
+    function fmtFromArs(ars) {
+        var n = Number(ars);
+        if (!isFinite(n)) n = 0;
+        if (currencyMode === 'usd') {
+            var u = REPORTES_TC > 0 ? n / REPORTES_TC : 0;
+            return 'US$' + u.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        return '$' + Math.round(n).toLocaleString('es-AR');
+    }
+
+    /** Valor ya en la unidad del eje Y del chart (ARS o USD según modo) */
+    function fmtMoneyChartVal(v) {
+        var n = Number(v);
+        if (!isFinite(n)) n = 0;
+        if (currencyMode === 'usd') {
+            return 'US$' + n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+        }
+        return '$' + Math.round(n).toLocaleString('es-AR');
+    }
+
+    function applyReportesMoneyDom() {
+        document.querySelectorAll('.reportes-money').forEach(function (el) {
+            var raw = String(el.getAttribute('data-ars') || '0').replace(',', '.');
+            var ars = parseFloat(raw);
+            if (!isFinite(ars)) ars = 0;
+            el.textContent = fmtFromArs(ars);
+        });
+    }
+
+    function updateCurBadgeStyles() {
+        var bArs = document.getElementById('reportesCurArs');
+        var bUsd = document.getElementById('reportesCurUsd');
+        var yf = document.getElementById('yearFormCur');
+        if (yf) yf.value = currencyMode;
+        var isDark = document.documentElement.classList.contains('dark');
+        function styleBtn(btn, active) {
+            if (!btn) return;
+            btn.style.backgroundColor = active
+                ? (isDark ? '#6366f1' : '#0f172a')
+                : (isDark ? '#121a30' : '#ffffff');
+            btn.style.borderColor = active
+                ? (isDark ? '#6366f1' : '#0f172a')
+                : (isDark ? '#2c365a' : '#cbd5e1');
+            btn.style.color = active ? '#ffffff' : (isDark ? '#a8b1cc' : '#64748b');
+            btn.style.fontWeight = active ? '800' : '600';
+            btn.style.boxShadow = active ? '0 1px 3px rgba(15,23,42,0.12)' : 'none';
+        }
+        styleBtn(bArs, currencyMode === 'ars');
+        styleBtn(bUsd, currencyMode === 'usd');
+    }
+
+    function setCurrencyMode(mode) {
+        currencyMode = (mode === 'usd') ? 'usd' : 'ars';
+        updateCurBadgeStyles();
+        applyReportesMoneyDom();
+        syncChartToCurrency();
+        var note = document.getElementById('chartMoneyAxisNote');
+        if (note) {
+            note.textContent =
+                (currencyMode === 'usd'
+                    ? 'Eje izquierdo en dólares (US$). TC ref. ' + REPORTES_TC.toLocaleString('es-AR') + ' ARS/USD.'
+                    : 'Eje izquierdo en pesos ($).') +
+                ' Cada punto = 1 semana. Fondos alternados por mes con etiqueta de 3 letras arriba. Línea gruesa = inicio de mes. Línea fina discontinua = separación entre semanas. Curvas en u.: etiquetas en picos, valles y saltos.';
+        }
+    }
+
+    const CATEGORIES = {
+        produccion: {
+            label: 'Producción', icon: 'fa-industry',
+            color: '#d97706', bgRgba: 'rgba(245,158,11,0.12)',
+        },
+        logistica: {
+            label: 'Logística', icon: 'fa-truck-fast',
+            color: '#4f46e5', bgRgba: 'rgba(79,70,229,0.12)',
+        },
+        financiero: {
+            label: 'Financiero', icon: 'fa-dollar-sign',
+            color: '#059669', bgRgba: 'rgba(5,150,105,0.12)',
+        },
+    };
+
+    const SERIES_DEF = [
+        // ── Producción ──
+        { key: 'cortes',        label: 'Cortes (u.)',       category: 'produccion', axis: 'y1', color: '#d97706', kind: 'line',  unit: 'u', parent: null },
+        { key: 'confecciones',  label: 'Confecciones (u.)',  category: 'produccion', axis: 'y1', color: '#0891b2', kind: 'line',  unit: 'u', parent: null },
+        // ── Logística ──
+        { key: 'ventas_total_units',  label: 'Ventas Totales (u.)', category: 'logistica', axis: 'y1', color: '#4f46e5', kind: 'bar',  unit: 'u', parent: null },
+        { key: 'ventas_minor_units',  label: '↳ Minorista (u.)',    category: 'logistica', axis: 'y1', color: '#0284c7', kind: 'line', unit: 'u', parent: 'ventas_total_units' },
+        { key: 'ventas_mayor_units',  label: '↳ Mayorista (u.)',    category: 'logistica', axis: 'y1', color: '#9333ea', kind: 'line', unit: 'u', parent: 'ventas_total_units' },
+        { key: 'cambios',             label: 'Cambios (u.)',        category: 'logistica', axis: 'y1', color: '#db2777', kind: 'line', unit: 'u', parent: null },
+        { key: 'devoluciones',        label: 'Devoluciones (u.)',   category: 'logistica', axis: 'y1', color: '#e11d48', kind: 'line', unit: 'u', parent: null },
+        { key: 'unidades_stock_local',label: 'Stock local (u.)',    category: 'logistica', axis: 'y1', color: '#b45309', kind: 'line', unit: 'u', parent: null },
+        // ── Financiero ──
+        { key: 'ventas_total_monto',  label: 'Ventas Totales ($)',  category: 'financiero', axis: 'y', color: '#4f46e5', kind: 'line', unit: '$', parent: null },
+        { key: 'ventas_minor_monto',  label: '↳ Minorista ($)',     category: 'financiero', axis: 'y', color: '#0284c7', kind: 'line', unit: '$', parent: 'ventas_total_monto' },
+        { key: 'ventas_mayor_monto',  label: '↳ Mayorista ($)',     category: 'financiero', axis: 'y', color: '#9333ea', kind: 'line', unit: '$', parent: 'ventas_total_monto' },
+        { key: 'costes',              label: 'Costes ($)',          category: 'financiero', axis: 'y', color: '#dc2626', kind: 'line', unit: '$', parent: null },
+        { key: 'ganancias',           label: 'Ganancias ($)',       category: 'financiero', axis: 'y', color: '#059669', kind: 'bar',  unit: '$', parent: null },
+    ];
+
+    // Por defecto: solo las series "padre" (no las hijas) visibles
+    const DEFAULT_VISIBLE = new Set(
+        SERIES_DEF.filter(function(d){ return d.parent === null; }).map(function(d){ return d.key; })
+    );
+    // Categoría activa al iniciar
+    var activeCategory = 'financiero';
+
+    function fmtUnits(v) {
+        return Math.round(v).toLocaleString('es-AR') + ' u.';
+    }
+
+    // Fast lookup: series key -> def (evita depender del índice)
+    const SERIES_BY_KEY = {};
+    SERIES_DEF.forEach(function (d) { SERIES_BY_KEY[d.key] = d; });
+
+    // Build datasets once; we hide/show via dataset.hidden toggle.
+    const datasets = SERIES_DEF.map(function (d) {
+        const weeklyVals = (rawSeriesWeekly[d.key] || []).slice();
+        const monthlyVals = (rawSeriesMonthly[d.key] || []).slice();
+        const initVals = (chartGranularity === 'monthly' ? monthlyVals : weeklyVals).slice();
+        const base = {
+            _key: d.key,
+            _category: d.category,
+            _unit: d.unit,
+            _dataWeekly: weeklyVals.slice(),
+            _dataWeeklyArs: d.unit === '$' ? weeklyVals.slice() : null,
+            _dataMonthly: monthlyVals.slice(),
+            _dataMonthlyArs: d.unit === '$' ? monthlyVals.slice() : null,
+            label: d.label,
+            data: initVals.slice(),
+            _dataArs: d.unit === '$' ? initVals.slice() : null,
+            backgroundColor: d.kind === 'bar' ? d.color + 'CC' : d.color + '33',
+            borderColor: d.color,
+            borderWidth: 2,
+            pointRadius: d.unit === 'u' ? 2 : 3,
+            pointHoverRadius: 6,
+            pointHitRadius: 16,
+            yAxisID: d.axis,
+            hidden: !DEFAULT_VISIBLE.has(d.key),
+        };
+        const dlUnits =
+            (d.unit === 'u' || d.unit === '$')
+                ? {
+                    datalabels: {
+                        display: unitLineLabelDisplay,
+                        align: function (ctx) {
+                            var ds = ctx.dataset;
+                            var i = ctx.dataIndex;
+                            var v = Number(ds.data[i]);
+                            var prev = i > 0 ? Number(ds.data[i - 1]) : null;
+                            var next = i < ds.data.length - 1 ? Number(ds.data[i + 1]) : null;
+                            if (prev !== null && next !== null && v < prev && v < next) return 'bottom';
+                            return 'top';
+                        },
+                        offset: 5,
+                        clip: true,
+                        padding: { top: 3, right: 5, bottom: 3, left: 5 },
+                        backgroundColor: function (ctx) {
+                            return ctx.dataset.borderColor || '#475569';
+                        },
+                        borderRadius: 5,
+                        borderWidth: 0,
+                        borderColor: 'transparent',
+                        color: '#ffffff',
+                        font: { size: 10, weight: '800' },
+                        formatter: function (value) {
+                            return (d.unit === '$')
+                                ? fmtMoneyChartVal(value)
+                                : Math.round(Number(value)).toLocaleString('es-AR');
+                        },
+                    },
+                }
+                : {};
+        if (d.kind === 'bar') {
+            return Object.assign(base, dlUnits, {
+                type: 'bar',
+                borderRadius: 4,
+                borderWidth: 1,
+            });
+        }
+        return Object.assign(base, dlUnits, {
+            type: 'line',
+            tension: d.unit === 'u' ? 0.15 : 0.3,
+            fill: false,
+        });
+    });
+
+    function syncChartToCurrency() {
+        chart.data.datasets.forEach(function (ds) {
+            ds._monthlyMaxIndices = null;
+            if (ds._unit === '$') {
+                if (currencyMode === 'usd') {
+                    if (ds._dataWeeklyArs) {
+                        ds._dataWeekly = ds._dataWeeklyArs.map(function(v) { return REPORTES_TC > 0 ? Number(v) / REPORTES_TC : 0; });
+                    }
+                    if (ds._dataMonthlyArs) {
+                        ds._dataMonthly = ds._dataMonthlyArs.map(function(v) { return REPORTES_TC > 0 ? Number(v) / REPORTES_TC : 0; });
+                    }
+                } else {
+                    if (ds._dataWeeklyArs) ds._dataWeekly = ds._dataWeeklyArs.slice();
+                    if (ds._dataMonthlyArs) ds._dataMonthly = ds._dataMonthlyArs.slice();
+                }
+                var currentSource = (chartGranularity === 'monthly') ? ds._dataMonthly : ds._dataWeekly;
+                ds.data = (currentSource || []).slice();
+            }
+        });
+        chart.options.scales.y.title.text = currencyMode === 'usd' ? 'Dólares (US$)' : 'Pesos ($)';
+        chart.options.scales.y.ticks.callback = function (v) {
+            return fmtMoneyChartVal(v);
+        };
+        chart.update();
+    }
+
+    /** Días en el año civil local (365 o 366). */
+    function reportesNdaysInYear(y) {
+        return Math.round((new Date(y + 1, 0, 1).getTime() - new Date(y, 0, 1).getTime()) / 86400000);
+    }
+
+    /** Índice 0 = 1 ene, 1 = 2 ene, … (local). */
+    function reportesDayIndexJan1(y, month, day) {
+        return Math.round((new Date(y, month - 1, day).getTime() - new Date(y, 0, 1).getTime()) / 86400000);
+    }
+
+    /** Posición X del *inicio* del día `bd` dentro del eje por semanas (coherente con el backend). */
+    function reportesXForDayIndex(ch, bd, ndays) {
+        var xs = ch.scales.x;
+        var n = (ch.data.labels && ch.data.labels.length) || 0;
+        if (!xs || n < 1 || !isFinite(ndays) || ndays < 1) return null;
+        bd = Math.max(0, Math.min(ndays - 1, bd));
+        var w = Math.floor(bd / 7);
+        if (w >= n) w = n - 1;
+        var dayStart = w * 7;
+        var dayEnd = Math.min(dayStart + 6, ndays - 1);
+        var span = dayEnd - dayStart + 1;
+        var off = bd - dayStart;
+        function bucketLeft(i) {
+            if (i <= 0) return ch.chartArea.left;
+            return (xs.getPixelForTick(i - 1) + xs.getPixelForTick(i)) / 2;
+        }
+        function bucketRight(i) {
+            if (i >= n - 1) return ch.chartArea.right;
+            return (xs.getPixelForTick(i) + xs.getPixelForTick(i + 1)) / 2;
+        }
+        var left = bucketLeft(w);
+        var right = bucketRight(w);
+        return left + (span > 0 ? (off / span) * (right - left) : 0);
+    }
+
+    var MESES3_LETRAS = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
+
+    function reportesIsDark() {
+        return document.documentElement.classList.contains('dark');
+    }
+
+    var reportesVerticalGuidesPlugin = {
+        id: 'reportesVerticalGuides',
+        beforeDatasetsDraw: function () {},
+        afterDraw: function (ch) {
+            // En modo mensual, el eje X nativo de Chart.js dibuja los 12 meses de manera limpia sin guías
+            if (chartGranularity === 'monthly') return;
+
+            var Y = selectedYear;
+            var ndays = reportesNdaysInYear(Y);
+            var top = ch.chartArea.top;
+            var bottom = ch.chartArea.bottom;
+            var L = ch.chartArea.left;
+            var R = ch.chartArea.right;
+            var ctx = ch.ctx;
+            var isDark = reportesIsDark();
+            var xScale = ch.scales.x;
+            var n = (ch.data.labels && ch.data.labels.length) || 0;
+            var H = bottom - top;
+            if (!xScale || n < 1) return;
+
+            // colores
+            var fillA  = isDark ? 'rgba(56, 72, 128, 0.18)' : 'rgba(79, 70, 229, 0.08)';
+            var fillB  = isDark ? 'rgba(56, 72, 128, 0.06)' : 'rgba(79, 70, 229, 0.02)';
+            var lblClr = isDark ? 'rgba(210, 220, 245, 0.17)' : 'rgba(15, 23, 42, 0.11)';
+            var wkClr  = isDark ? 'rgba(150, 165, 200, 0.36)' : 'rgba(148, 163, 184, 0.45)';
+            var moClr  = isDark ? 'rgba(190, 205, 230, 0.62)' : 'rgba(30, 41, 59, 0.60)';
+
+            // ── Posiciones X por proporción día-del-año (sin depender de ticks) ──
+            var monX = [];
+            var chartW = R - L;
+            for (var mi = 0; mi < 12; mi++) {
+                var d1 = reportesDayIndexJan1(Y, mi + 1, 1);
+                monX[mi] = L + (d1 / ndays) * chartW;
+            }
+
+            // ── Dibujar bandas + etiquetas + líneas ──
+            for (var mi = 0; mi < 12; mi++) {
+                var x0 = monX[mi];
+                var x1 = mi < 11 ? monX[mi + 1] : R;
+                if (x0 === null || x1 === null) continue;
+                if (x1 <= x0 + 1) continue;
+
+                // banda de fondo
+                ctx.fillStyle = (mi % 2 === 0) ? fillA : fillB;
+                ctx.fillRect(x0, top, x1 - x0, H);
+
+                // etiqueta 3 letras (horizontal, arriba-centro)
+                var bw = x1 - x0;
+                var fs = Math.min(48, Math.max(16, bw * 0.22));
+                ctx.save();
+                ctx.font = '800 ' + fs + 'px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+                ctx.fillStyle = lblClr;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+                ctx.fillText(MESES3_LETRAS[mi], (x0 + x1) / 2, top + 8);
+                ctx.restore();
+
+                // línea de inicio de mes (desde feb en adelante)
+                if (mi > 0) {
+                    ctx.save();
+                    ctx.lineWidth = isDark ? 2.5 : 3;
+                    ctx.strokeStyle = moClr;
+                    ctx.setLineDash([]);
+                    ctx.beginPath();
+                    ctx.moveTo(x0, top);
+                    ctx.lineTo(x0, bottom);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            // ── líneas semanales (discontinuas) ──
+            ctx.save();
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = wkClr;
+            ctx.setLineDash([3, 5]);
+            for (var i = 1; i < n; i++) {
+                var px0 = xScale.getPixelForTick(i - 1);
+                var px1 = xScale.getPixelForTick(i);
+                if (!isFinite(px0) || !isFinite(px1)) continue;
+                var xm = (px0 + px1) / 2;
+                ctx.beginPath();
+                ctx.moveTo(xm, top);
+                ctx.lineTo(xm, bottom);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // ── Colored X-axis tick labels (centered per month) ──
+            var xTickColors = ch._xTickColors;
+            if (!xTickColors) return;
+            var ticks = xScale.ticks;
+            if (!ticks) return;
+            ctx.save();
+            ctx.font = '600 9px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            for (var ti = 0; ti < ticks.length; ti++) {
+                var colors = xTickColors[ti];
+                if (!colors) continue;
+                var label = ticks[ti].label;
+                if (!label || !Array.isArray(label) || !label.length) continue;
+                // Determine month index from the first line (e.g., "ENE" → 0)
+                var monthAbbr = label[0];
+                var monthIdx = MESES3_LETRAS.indexOf(monthAbbr);
+                if (monthIdx < 0) continue;
+                // Center X within the month band (same as top labels)
+                var x0 = monX[monthIdx];
+                var x1 = monthIdx < 11 ? monX[monthIdx + 1] : R;
+                var cx = (x0 + x1) / 2;
+                if (!isFinite(cx)) continue;
+
+                // Solo dibujar montos si el mes tiene al menos 85px de ancho disponible para no encimar números
+                var monthWidth = x1 - x0;
+                var maxLines = (monthWidth >= 85) ? label.length : 1;
+
+                var lineH = 11;
+                var y0 = bottom + 10;
+                for (var li = 0; li < maxLines; li++) {
+                    ctx.fillStyle = colors[li] || '#64748b';
+                    ctx.fillText(label[li], cx, y0 + li * lineH);
+                }
+            }
+            ctx.restore();
+        },
+    };
+
+    const ctx = document.getElementById('annualChart').getContext('2d');
+    const chart = new Chart(ctx, {
+        data: {
+            labels: (chartGranularity === 'monthly' ? labelsMonthly.map(function(m){ return m.toUpperCase(); }) : labelsWeekly),
+            datasets: datasets
+        },
+        plugins: [reportesVerticalGuidesPlugin],
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            layout: { padding: { bottom: chartGranularity === 'monthly' ? 14 : 36 } },
+            interaction: { intersect: false, mode: 'index' },
+            onClick: function (evt, elements) {
+                if (!elements || !elements.length) return;
+                var index = elements[0].index;
+                var monthNum = null;
+                if (chartGranularity === 'monthly') {
+                    monthNum = index + 1;
+                } else if (chartLabelsIso && chartLabelsIso[index]) {
+                    monthNum = parseInt(chartLabelsIso[index].substring(5, 7), 10);
+                }
+                if (monthNum && monthNum >= 1 && monthNum <= 12) {
+                    loadMonthDetail(monthNum);
+                }
+            },
+            datasets: {
+                bar: {
+                    maxBarThickness: chartGranularity === 'monthly' ? 32 : 12,
+                    categoryPercentage: chartGranularity === 'monthly' ? 0.75 : 0.85,
+                    barPercentage: chartGranularity === 'monthly' ? 0.85 : 0.9,
+                },
+            },
+            plugins: {
+                datalabels: { display: false },
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        title: function (items) {
+                            if (!items || !items.length) return '';
+                            var i = items[0].dataIndex;
+                            if (chartGranularity === 'monthly') {
+                                return (mesTituloCapitalizado(i + 1) || labelsMonthly[i] || '') + ' ' + selectedYear;
+                            }
+                            var iso = chartLabelsIso[i];
+                            var rangeLbl = labelsWeekly[i] || '';
+                            if (!iso) return rangeLbl || '';
+                            var p = iso.split('-');
+                            if (p.length < 3) return rangeLbl || iso;
+                            var da = parseInt(p[2], 10);
+                            var mo = parseInt(p[1], 10);
+                            var y = p[0];
+                            var inicio = da + ' ' + mesTituloCapitalizado(mo) + ' ' + y;
+                            return rangeLbl ? rangeLbl + ' (desde ' + inicio + ')' : inicio;
+                        },
+                        label: function (ctx) {
+                            const ds = ctx.dataset;
+                            const v = ctx.raw || 0;
+                            if (ds._unit !== '$') return ds.label + ': ' + fmtUnits(v);
+                            if (currencyMode === 'usd') {
+                                return ds.label.replace('($)', '(US$)') + ': ' + fmtMoneyChartVal(v);
+                            }
+                            return ds.label + ': ' + fmtFromArs(v);
+                        },
+                    },
+                },
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grace: '8%',
+                    position: 'left',
+                    title: { display: true, text: currencyMode === 'usd' ? 'Dólares (US$)' : 'Pesos ($)', color: '#475569', font: { size: 11, weight: '600' } },
+                    ticks: {
+                        callback: function (v) { return fmtMoneyChartVal(v); },
+                        color: '#64748b',
+                    },
+                    grid: { color: 'rgba(148,163,184,0.15)' },
+                },
+                y1: {
+                    beginAtZero: true,
+                    grace: 2,
+                    position: 'right',
+                    title: { display: true, text: 'Unidades', color: '#475569', font: { size: 11, weight: '600' } },
+                    ticks: {
+                        callback: function (v) { return Number(v).toLocaleString('es-AR'); },
+                        color: '#64748b',
+                    },
+                    grid: { display: false },
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: {
+                        maxRotation: 0,
+                        autoSkip: false,
+                        font: { size: 10, weight: '700' },
+                        color: function() {
+                            return (chartGranularity === 'monthly')
+                                ? (reportesIsDark() ? '#94a3b8' : '#475569')
+                                : 'transparent';
+                        },
+                        callback: function (value, index) {
+                            if (chartGranularity === 'monthly') {
+                                return (labelsMonthly[index] || '').toUpperCase();
+                            }
+                            if (index >= chartLabelsIso.length) return '';
+                            var iso = chartLabelsIso[index];
+                            if (!iso) return '';
+                            var monthNum = parseInt(iso.substring(5, 7), 10);
+                            // Only first tick of each month
+                            if (index > 0) {
+                                var prevIso = chartLabelsIso[index - 1];
+                                if (prevIso && parseInt(prevIso.substring(5, 7), 10) === monthNum) return '';
+                            }
+                            var mon = MESES3_LETRAS[monthNum - 1] || '';
+                            function monthTotal(ds) {
+                                if (!ds || ds.hidden) return 0;
+                                var total = 0;
+                                for (var i2 = index; i2 < chartLabelsIso.length; i2++) {
+                                    var iso2 = chartLabelsIso[i2];
+                                    if (!iso2 || parseInt(iso2.substring(5, 7), 10) !== monthNum) break;
+                                    total += Number(ds.data[i2]) || 0;
+                                }
+                                return total;
+                            }
+                            // Collect parent datasets for active category
+                            var allDs = this.chart.data.datasets;
+                            var catDs = [];
+                            for (var d = 0; d < allDs.length; d++) {
+                                var ds = allDs[d];
+                                var def = SERIES_BY_KEY[ds._key];
+                                if (!def || def.category !== activeCategory || def.parent !== null) continue;
+                                catDs.push(ds);
+                            }
+                            var lines = [mon];
+                            var colors = [reportesIsDark() ? '#94a3b8' : '#64748b']; // month name (neutral, dark-aware)
+                            for (var d = 0; d < catDs.length; d++) {
+                                var ds = catDs[d];
+                                var total = monthTotal(ds);
+                                var def2 = SERIES_BY_KEY[ds._key];
+                                var dsColor = def2 ? def2.color : '#64748b';
+                                var shortLabel = ds.label
+                                    .replace(' ($)', '').replace(' (u.)', '')
+                                    .replace('Totales ', 'Tot.')
+                                    .replace('↳ ', '');
+                                if (shortLabel.length > 7) shortLabel = shortLabel.substring(0, 6) + '.';
+                                var valStr;
+                                if (ds._unit === '$') {
+                                    valStr = total > 0 ? fmtMoneyChartVal(total) : '—';
+                                } else {
+                                    valStr = total > 0 ? Math.round(total).toLocaleString('es-AR') : '—';
+                                }
+                                lines.push(shortLabel + ' ' + valStr);
+                                colors.push(dsColor);
+                            }
+                            // Store per-line colors for custom plugin rendering
+                            if (!this.chart._xTickColors) this.chart._xTickColors = {};
+                            this.chart._xTickColors[index] = colors;
+                            return lines.length > 1 ? lines : '';
+                        },
+                    },
+                },
+            },
+        },
+    });
+
+    function setGranularity(mode) {
+        chartGranularity = mode;
+        const btnM = document.getElementById('btnGranularityMonthly');
+        const btnW = document.getElementById('btnGranularityWeekly');
+        const scrollHint = document.getElementById('chartMobileScrollHint');
+        const chartWrapper = document.getElementById('chartWrapper');
+        const note = document.getElementById('chartMoneyAxisNote');
+        const isDark = reportesIsDark();
+
+        function styleActive(btn) {
+            if (!btn) return;
+            btn.className = 'px-2.5 sm:px-3 py-1 text-[11px] font-bold rounded-lg transition-all ' +
+                (isDark ? 'bg-indigo-600 text-white shadow-xs' : 'bg-white text-indigo-700 shadow-xs border border-slate-200');
+        }
+        function styleInactive(btn) {
+            if (!btn) return;
+            btn.className = 'px-2.5 sm:px-3 py-1 text-[11px] font-bold rounded-lg transition-all text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200';
+        }
+
+        if (mode === 'monthly') {
+            styleActive(btnM);
+            styleInactive(btnW);
+            if (scrollHint) scrollHint.classList.add('hidden');
+            if (chartWrapper) {
+                chartWrapper.className = 'relative w-full min-w-0 min-h-[300px] sm:min-h-[440px]';
+            }
+            chart.data.labels = labelsMonthly.map(function(m) { return m.toUpperCase(); });
+            chart.options.layout.padding.bottom = 14;
+            chart.options.datasets.bar.maxBarThickness = 32;
+            chart.options.datasets.bar.categoryPercentage = 0.75;
+            chart.options.datasets.bar.barPercentage = 0.85;
+        } else {
+            styleActive(btnW);
+            styleInactive(btnM);
+            if (scrollHint) scrollHint.classList.remove('hidden');
+            if (chartWrapper) {
+                chartWrapper.className = 'relative w-full min-w-[960px] sm:min-w-0 min-h-[320px] sm:min-h-[460px]';
+            }
+            chart.data.labels = labelsWeekly;
+            chart.options.layout.padding.bottom = 36;
+            chart.options.datasets.bar.maxBarThickness = 12;
+            chart.options.datasets.bar.categoryPercentage = 0.85;
+            chart.options.datasets.bar.barPercentage = 0.9;
+        }
+
+        // Actualizar series con los datos de la granularidad seleccionada
+        chart.data.datasets.forEach(function (ds) {
+            ds._monthlyMaxIndices = null;
+            var source = (mode === 'monthly') ? ds._dataMonthly : ds._dataWeekly;
+            ds.data = (source || []).slice();
+        });
+
+        chart.update();
+        if (note) {
+            note.textContent = (currencyMode === 'usd'
+                ? 'Eje izquierdo en dólares (US$). TC ref. ' + REPORTES_TC.toLocaleString('es-AR') + ' ARS/USD.'
+                : 'Eje izquierdo en pesos ($).') +
+                (mode === 'monthly'
+                    ? ' Cada barra/punto representa 1 mes. Tocá cualquier mes para abrir su detalle.'
+                    : ' Cada punto = 1 semana. Fondos alternados por mes.');
+        }
+    }
+
+    document.getElementById('btnGranularityMonthly') && document.getElementById('btnGranularityMonthly').addEventListener('click', function () { setGranularity('monthly'); });
+    document.getElementById('btnGranularityWeekly') && document.getElementById('btnGranularityWeekly').addEventListener('click', function () { setGranularity('weekly'); });
+
+    document.getElementById('reportesCurArs') && document.getElementById('reportesCurArs').addEventListener('click', function () { setCurrencyMode('ars'); });
+    document.getElementById('reportesCurUsd') && document.getElementById('reportesCurUsd').addEventListener('click', function () { setCurrencyMode('usd'); });
+
+    updateCurBadgeStyles();
+    applyReportesMoneyDom();
+    syncChartToCurrency();
+    setGranularity(chartGranularity);
+
+    // ── Month drill-down ──
+    const detailSection = document.getElementById('monthDetailSection');
+    const detailTitle = document.getElementById('monthDetailTitle');
+    const detailSubtitle = document.getElementById('monthDetailSubtitle');
+    const detailClose = document.getElementById('monthDetailClose');
+    const detailLoading = document.getElementById('monthDetailLoading');
+    const detailError = document.getElementById('monthDetailError');
+    const detailTbody = document.getElementById('monthDetailTbody');
+    const detailCardsMobile = document.getElementById('monthDetailCardsMobile');
+
+    function showDetailSection() {
+        detailSection.classList.remove('hidden');
+        detailSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function hideDetailSection() {
+        detailSection.classList.add('hidden');
+    }
+    detailClose.addEventListener('click', hideDetailSection);
+
+    function setLoading(loading) {
+        detailLoading.classList.toggle('hidden', !loading);
+    }
+    function setError(msg) {
+        detailError.textContent = msg || '';
+        detailError.classList.toggle('hidden', !msg);
+    }
+
+    function renderRows(rows) {
+        detailTbody.innerHTML = '';
+        if (detailCardsMobile) detailCardsMobile.innerHTML = '';
+
+        if (!rows || rows.length === 0) {
+            if (detailCardsMobile) {
+                detailCardsMobile.innerHTML = '<p class="text-sm text-center text-slate-400 py-6">No hay operaciones registradas en este período.</p>';
+            }
+            return;
+        }
+
+        rows.forEach(function (r) {
+            // Desktop table row
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/50 transition';
+            tr.innerHTML =
+                '<td class="px-4 py-3 font-semibold text-slate-800 dark:text-slate-100 tabular-nums">' +
+                    '<a class="text-indigo-600 hover:text-indigo-800" href="' + r.url + '">#' + String(r.pedido_id).padStart(5, '0') + '</a>' +
+                '</td>' +
+                '<td class="px-4 py-3 text-slate-600 dark:text-slate-300 tabular-nums">' + (r.fecha || '—') + '</td>' +
+                '<td class="px-4 py-3 text-slate-700 dark:text-slate-200">' +
+                    (r.cliente ? (r.cliente + (r.mayorista ? ' <span class="ml-1 text-[10px] font-bold text-purple-600">(mayor)</span>' : '')) : '<span class="text-slate-400 dark:text-slate-500">—</span>') +
+                '</td>' +
+                '<td class="px-4 py-3 text-slate-500 dark:text-slate-400 hidden md:table-cell">' + (r.canal || '—') + '</td>' +
+                '<td class="px-4 py-3 text-right font-bold text-emerald-600 tabular-nums">' + fmtFromArs(r.ingreso || 0) + '</td>' +
+                '<td class="px-4 py-3 text-right text-red-500 tabular-nums hidden xl:table-cell">' + fmtFromArs(r.costo_insumos || 0) + '</td>' +
+                '<td class="px-4 py-3 text-right text-red-500 tabular-nums hidden xl:table-cell">' + fmtFromArs(r.costo_corte || 0) + '</td>' +
+                '<td class="px-4 py-3 text-right text-red-500 tabular-nums hidden xl:table-cell">' + fmtFromArs(r.costo_confeccion || 0) + '</td>' +
+                '<td class="px-4 py-3 text-right font-bold text-red-600 tabular-nums">' + fmtFromArs(r.costo_total || 0) + '</td>' +
+                '<td class="px-4 py-3 text-right font-bold tabular-nums ' + ((r.ganancia || 0) >= 0 ? 'text-emerald-600' : 'text-red-600') + '">' + fmtFromArs(r.ganancia || 0) + '</td>' +
+                '<td class="px-4 py-3 text-center text-slate-600 dark:text-slate-300 tabular-nums hidden lg:table-cell">' + (r.unidades || 0) + '</td>';
+            detailTbody.appendChild(tr);
+
+            // Mobile card
+            if (detailCardsMobile) {
+                const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+                const card = document.createElement('div');
+                card.className = 'p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs space-y-2';
+
+                const clientHtml = r.cliente
+                    ? '<span class="font-medium text-slate-800 dark:text-slate-200">' + escHtml(r.cliente) + '</span>' + (r.mayorista ? ' <span class="px-1.5 py-0.5 text-[10px] font-bold rounded-md bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">Mayorista</span>' : '')
+                    : '<span class="text-slate-400">—</span>';
+
+                const canalBadge = r.canal
+                    ? '<span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">' + escHtml(r.canal) + '</span>'
+                    : '';
+
+                const gananciaClass = (r.ganancia || 0) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400';
+
+                card.innerHTML =
+                    '<div class="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">' +
+                        '<div class="flex items-center gap-2">' +
+                            '<a href="' + r.url + '" class="font-bold text-sm text-indigo-600 dark:text-indigo-400 hover:underline">#' + String(r.pedido_id).padStart(5, '0') + '</a>' +
+                            '<span class="text-xs text-slate-400 tabular-nums">' + (r.fecha || '—') + '</span>' +
+                        '</div>' +
+                        canalBadge +
+                    '</div>' +
+                    '<div class="flex items-center justify-between text-xs">' +
+                        '<div class="truncate max-w-[200px]">' + clientHtml + '</div>' +
+                        '<div class="text-slate-500 dark:text-slate-400 tabular-nums font-medium">' + (r.unidades || 0) + ' u.</div>' +
+                    '</div>' +
+                    '<div class="grid grid-cols-3 gap-2 pt-1.5 border-t border-slate-100 dark:border-slate-800 text-xs text-center">' +
+                        '<div class="bg-slate-50 dark:bg-slate-800/60 p-1.5 rounded-lg">' +
+                            '<div class="text-[10px] text-slate-400 uppercase font-semibold">Ingreso</div>' +
+                            '<div class="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums truncate">' + fmtFromArs(r.ingreso || 0) + '</div>' +
+                        '</div>' +
+                        '<div class="bg-slate-50 dark:bg-slate-800/60 p-1.5 rounded-lg">' +
+                            '<div class="text-[10px] text-slate-400 uppercase font-semibold">Costos</div>' +
+                            '<div class="font-bold text-red-600 dark:text-red-400 tabular-nums truncate">' + fmtFromArs(r.costo_total || 0) + '</div>' +
+                        '</div>' +
+                        '<div class="bg-slate-50 dark:bg-slate-800/60 p-1.5 rounded-lg">' +
+                            '<div class="text-[10px] text-slate-400 uppercase font-semibold">Ganancia</div>' +
+                            '<div class="font-bold ' + gananciaClass + ' tabular-nums truncate">' + fmtFromArs(r.ganancia || 0) + '</div>' +
+                        '</div>' +
+                    '</div>';
+                detailCardsMobile.appendChild(card);
+            }
+        });
+    }
+
+    async function loadMonthDetail(monthNumber) {
+        detailTitle.textContent = 'Detalle del mes — ' + mesTituloCapitalizado(monthNumber) + ' ' + selectedYear;
+        setError('');
+        setLoading(true);
+        renderRows([]);
+        showDetailSection();
+
+        try {
+            const url = "/ui/ventas/reportes/mes-detalle" + "?year=" + encodeURIComponent(selectedYear) + "&month=" + encodeURIComponent(monthNumber) + "&cur=" + encodeURIComponent(currencyMode);
+            const resp = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const data = await resp.json();
+
+            const t = data.totals || {};
+            detailSubtitle.textContent =
+                (data.label || '') + ' · ' +
+                (t.pedidos || 0) + ' pedidos · ' +
+                (t.unidades || 0) + ' unidades · ' +
+                'Ingresos ' + fmtFromArs(t.ingresos || 0) + ' · ' +
+                'Costos ' + fmtFromArs(t.costos || 0) + ' (Insumos ' + fmtFromArs(t.insumos || 0) + ' · Corte ' + fmtFromArs(t.corte || 0) + ' · Confección ' + fmtFromArs(t.confeccion || 0) + ') · ' +
+                'Ganancia ' + fmtFromArs(t.ganancia || 0);
+
+            renderRows(data.rows || []);
+        } catch (e) {
+            setError('No se pudo cargar el detalle del mes. (' + String(e && e.message ? e.message : e) + ')');
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    // Click sobre el chart: detalle del mes del día clickeado
+    chart.canvas.addEventListener('click', function (evt) {
+        const points = chart.getElementsAtEventForMode(evt, 'nearest', { intersect: true }, true);
+        if (!points || !points.length) return;
+        const idx = points[0].index;
+        const iso = chartLabelsIso[idx];
+        if (!iso || typeof idx !== 'number') return;
+        const monthNum = parseInt(iso.slice(5, 7), 10);
+        if (!monthNum) return;
+        loadMonthDetail(monthNum);
+    });
+
+    // ── Sub-series badges ──
+    const subSeriesContainer = document.getElementById('subSeriesBadges');
+    const SUB_BADGE_BASE = 'sub-badge inline-flex items-center gap-2 rounded-full text-xs font-semibold px-3 py-1.5 border-2 transition';
+
+    function hexToRgba(hex, alpha) {
+        if (!hex) return 'rgba(255,255,255,' + String(alpha || 1) + ')';
+        var h = String(hex).replace('#', '').trim();
+        if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+        if (h.length !== 6) return 'rgba(255,255,255,' + String(alpha || 1) + ')';
+        var r = parseInt(h.slice(0, 2), 16);
+        var g = parseInt(h.slice(2, 4), 16);
+        var b = parseInt(h.slice(4, 6), 16);
+        return 'rgba(' + r + ',' + g + ',' + b + ',' + String(alpha || 1) + ')';
+    }
+
+    function updateSubBadgeStyle(btn, active, seriesDef) {
+        btn.className = SUB_BADGE_BASE;
+        var isDark = document.documentElement.classList.contains('dark');
+        if (!seriesDef || !seriesDef.color) {
+            btn.style.backgroundColor = active ? '#0f172a' : (isDark ? '#121a30' : '#ffffff');
+            btn.style.borderColor = active ? '#0f172a' : (isDark ? '#2c365a' : '#e2e8f0');
+            btn.style.color = active ? '#ffffff' : (isDark ? '#a8b1cc' : '#64748b');
+            btn.style.opacity = active ? '1' : '0.8';
+            btn.style.boxShadow = active ? '0 1px 3px rgba(15,23,42,0.08)' : 'none';
+            btn.style.fontWeight = active ? '700' : '600';
+            return;
+        }
+        var c = seriesDef.color;
+        if (active) {
+            btn.style.backgroundColor = hexToRgba(c, 0.18);
+            btn.style.borderColor = c;
+            btn.style.color = document.documentElement.classList.contains('dark') ? '#ffffff' : '#0f172a';
+            btn.style.opacity = '1';
+            btn.style.boxShadow = '0 1px 3px rgba(15,23,42,0.08)';
+            btn.style.fontWeight = '700';
+        } else {
+            btn.style.backgroundColor = isDark ? '#121a30' : '#ffffff';
+            btn.style.borderColor = isDark ? '#2c365a' : '#e2e8f0';
+            btn.style.color = isDark ? '#a8b1cc' : '#64748b';
+            btn.style.opacity = '0.8';
+            btn.style.boxShadow = 'none';
+            btn.style.fontWeight = '600';
+        }
+    }
+
+    function renderSubSeriesBadges(category) {
+        subSeriesContainer.innerHTML = '';
+        var seriesForCat = SERIES_DEF.filter(function(d){ return d.category === category; });
+        seriesForCat.forEach(function (d) {
+            var dsIdx = -1;
+            for (var j = 0; j < datasets.length; j++) {
+                if (datasets[j]._key === d.key) { dsIdx = j; break; }
+            }
+            var btn = document.createElement('button');
+            btn.type = 'button';
+            btn.dataset.key = d.key;
+            btn.innerHTML =
+                '<span class="w-2.5 h-2.5 shrink-0 rounded-full shadow-sm" style="background:' +
+                d.color +
+                ';box-shadow:inset 0 0 0 1px rgba(15,23,42,0.1)"></span>' +
+                '<span class="text-left leading-tight">' +
+                d.label +
+                '</span>';
+            btn.addEventListener('click', function () {
+                var ds = chart.data.datasets[dsIdx];
+                ds.hidden = !ds.hidden;
+                updateSubBadgeStyle(btn, !ds.hidden, d);
+                // Si desmarcás un padre, ocultá sus hijos también
+                if (!ds.hidden && d.parent === null) {
+                    // Al activar padre, no activamos hijos automáticamente — el usuario decide
+                }
+                if (ds.hidden && d.parent === null) {
+                    // Al ocultar padre, ocultar hijos también
+                    chart.data.datasets.forEach(function (cds, ci) {
+                        var cdef = SERIES_BY_KEY[cds._key];
+                        if (cdef && cdef.parent === d.key && !cds.hidden) {
+                            cds.hidden = true;
+                            var cb = subSeriesContainer.querySelector('[data-key="' + cds._key + '"]');
+                            if (cb) updateSubBadgeStyle(cb, false, cdef);
+                        }
+                    });
+                }
+                chart.update();
+            });
+            subSeriesContainer.appendChild(btn);
+            updateSubBadgeStyle(btn, !datasets[dsIdx].hidden, d);
+        });
+    }
+
+    // ── 3 Large Category Badges ──
+    function setCategoryBadgeVisual(cat) {
+        document.querySelectorAll('.cat-badge').forEach(function (b) {
+            var c = b.dataset.cat;
+            var info = CATEGORIES[c];
+            var isActive = (c === cat);
+            b.className = 'cat-badge flex items-center gap-3 px-3.5 sm:px-4 py-2.5 sm:py-3 rounded-2xl border-2 transition-all text-left group';
+            b.style.boxShadow = 'none';
+            b.style.outline = 'none';
+
+            if (isActive) {
+                b.style.backgroundColor = info.color;
+                b.style.borderColor = info.color;
+                b.style.color = '#ffffff';
+                b.style.boxShadow = '0 4px 14px ' + hexToRgba(info.color, 0.35);
+                b.style.fontWeight = '700';
+                // Icono blanco
+                var icon = b.querySelector('span:first-child');
+                if (icon) { icon.style.background = 'rgba(255,255,255,0.22)'; icon.style.color = '#ffffff'; }
+                // Texto
+                b.querySelectorAll('p').forEach(function(p){
+                    if (p.classList.contains('cat-stat') || p.closest('.cat-stat')) return;
+                    p.style.color = 'rgba(255,255,255,0.9)';
+                });
+                b.querySelectorAll('.cat-stat').forEach(function(s){ s.style.color = '#ffffff'; });
+                b.querySelectorAll('.reportes-money').forEach(function(s){ s.style.color = '#ffffff'; });
+            } else {
+                var isDark = document.documentElement.classList.contains('dark');
+                b.style.backgroundColor = isDark ? '#121a30' : '#ffffff';
+                b.style.borderColor = isDark ? '#2c365a' : '#e2e8f0';
+                b.style.color = isDark ? '#e7eaf5' : '#334155';
+                b.style.fontWeight = '600';
+                b.style.boxShadow = isDark ? '0 4px 14px -2px rgba(0,0,0,0.55)' : '0 1px 2px rgba(0,0,0,0.04)';
+                var icon2 = b.querySelector('span:first-child');
+                if (icon2) { icon2.style.background = info.bgRgba; icon2.style.color = info.color; }
+                var pText = isDark ? '#a8b1cc' : '#334155';
+                b.querySelectorAll('p').forEach(function(p){
+                    if (p.classList.contains('cat-stat') || p.closest('.cat-stat')) return;
+                    p.style.color = pText;
+                });
+                var statColor = isDark ? '#a8b1cc' : '#475569';
+                b.querySelectorAll('.cat-stat').forEach(function(s){ s.style.color = statColor; });
+                b.querySelectorAll('.reportes-money').forEach(function(s){ s.style.color = statColor; });
+            }
+        });
+    }
+
+    function activateCategory(cat) {
+        activeCategory = cat;
+        setCategoryBadgeVisual(cat);
+
+        // Show only series from active category (parents visible, children hidden by default)
+        chart.data.datasets.forEach(function (ds) {
+            var def = SERIES_BY_KEY[ds._key];
+            if (!def) return;
+            if (def.category === cat) {
+                ds.hidden = (def.parent !== null); // solo los padres visibles al cambiar de categoría
+            } else {
+                ds.hidden = true;
+            }
+        });
+        chart.update();
+        renderSubSeriesBadges(cat);
+    }
+
+    // Click handlers on the 3 large badges
+    ['produccion', 'logistica', 'financiero'].forEach(function (cat) {
+        var el = document.getElementById('catBadge' + cat.charAt(0).toUpperCase() + cat.slice(1));
+        if (el) {
+            el.addEventListener('click', function () { activateCategory(cat); });
+        }
+    });
+
+    // Init
+    setCategoryBadgeVisual(activeCategory);
+    // Hide all non-financiero datasets on init
+    chart.data.datasets.forEach(function (ds) {
+        var def = SERIES_BY_KEY[ds._key];
+        if (def && def.category !== activeCategory) { ds.hidden = true; }
+        if (def && def.category === activeCategory && def.parent !== null) { ds.hidden = true; }
+    });
+    chart.update();
+    renderSubSeriesBadges(activeCategory);
+})();
+</script>
+
+<!-- Ranking de ventas: expandir/colapsar y cargar desglose por talle -->
+<script>
+(function () {
+    const tbody = document.getElementById('rankingTbody');
+    if (!tbody) return;
+
+    // Caché en memoria: { nombre: [talles] }
+    const cache = {};
+
+    tbody.addEventListener('click', function (e) {
+        const row = e.target.closest('.ranking-row');
+        if (!row) return;
+
+        const nombre = row.dataset.nombre;
+        if (!nombre) return;
+
+        // Buscar la sub-fila de detalle (sibling siguiente)
+        const detailRow = row.nextElementSibling;
+        if (!detailRow || !detailRow.classList.contains('ranking-detail-row')) return;
+        if (detailRow.dataset.nombre !== nombre) return;
+
+        const isOpen = !detailRow.classList.contains('hidden');
+        const detailContent = detailRow.querySelector('.ranking-detail-content');
+        const chevron = row.querySelector('.ranking-chevron');
+        const toggleIcon = row.querySelector('.ranking-toggle-icon');
+
+        if (isOpen) {
+            // Colapsar
+            detailRow.classList.add('hidden');
+            if (chevron) chevron.classList.remove('rotate-90');
+            if (toggleIcon) {
+                toggleIcon.classList.remove('fa-chevron-up');
+                toggleIcon.classList.add('fa-chevron-down');
+            }
+            row.classList.remove('bg-indigo-50/50');
+            return;
+        }
+
+        // Expandir
+        detailRow.classList.remove('hidden');
+        if (chevron) chevron.classList.add('rotate-90');
+        if (toggleIcon) {
+            toggleIcon.classList.remove('fa-chevron-down');
+            toggleIcon.classList.add('fa-chevron-up');
+        }
+        row.classList.add('bg-indigo-50/50');
+
+        // Si ya tenemos datos en caché, mostrar sin fetch
+        if (cache[nombre]) {
+            renderTalles(detailContent, cache[nombre]);
+            return;
+        }
+
+        // Fetch AJAX
+        detailContent.innerHTML = '<span class="text-slate-400 dark:text-slate-500"><i class="fas fa-spinner fa-spin mr-1"></i>Cargando talles...</span>';
+
+        var url = "/ui/ventas/reportes/modelo-talles" + "?nombre=" + encodeURIComponent(nombre);
+        fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
+            .then(function (data) {
+                cache[nombre] = data.talles || [];
+                renderTalles(detailContent, cache[nombre], data.nombre);
+            })
+            .catch(function (err) {
+                detailContent.innerHTML = '<span class="text-red-500">Error al cargar talles: ' + (err.message || 'desconocido') + '</span>';
+            });
+    });
+
+    function renderTalles(container, talles, nombre) {
+        if (!talles || !talles.length) {
+            container.innerHTML = '<span class="text-slate-400 dark:text-slate-500">Sin datos de ventas por talle.</span>';
+            return;
+        }
+        var maxVendidas = 0;
+        for (var i = 0; i < talles.length; i++) {
+            if (talles[i].vendidas > maxVendidas) maxVendidas = talles[i].vendidas;
+        }
+        var html = '<div class="space-y-2">';
+        html += '<p class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-2 uppercase tracking-wide">Desglose por talle:</p>';
+        for (var i = 0; i < talles.length; i++) {
+            var t = talles[i];
+            var pct = maxVendidas > 0 ? (t.vendidas / maxVendidas * 100) : 0;
+            html += '<div class="flex items-center gap-3">';
+            html += '<span class="w-10 text-right text-xs font-bold text-slate-700 dark:text-slate-200 tabular-nums">' + escHtml(t.talle) + '</span>';
+            html += '<span class="text-xs font-semibold text-indigo-600 tabular-nums w-8 text-right">' + t.vendidas + '</span>';
+            html += '<div class="flex-1 bg-slate-100 dark:bg-slate-800 rounded-full h-2.5 overflow-hidden min-w-[50px]">';
+            html += '<div class="bg-indigo-400 h-2.5 rounded-full transition-all" style="width:' + pct.toFixed(0) + '%"></div>';
+            html += '</div>';
+            if (t.en_stock > 0) {
+                html += '<span class="text-[10px] text-emerald-600 font-medium tabular-nums whitespace-nowrap">' + t.en_stock + ' en stock</span>';
+            } else {
+                html += '<span class="text-[10px] text-slate-400 dark:text-slate-500 tabular-nums whitespace-nowrap">sin stock</span>';
+            }
+            html += '</div>';
+        }
+        html += '</div>';
+        container.innerHTML = html;
+    }
+
+    function escHtml(str) {
+        var div = document.createElement('div');
+        div.appendChild(document.createTextNode(String(str)));
+        return div.innerHTML;
+    }
+})();
+</script>
+{% endblock %}

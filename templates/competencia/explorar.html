@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Explorar Competencia — {{ app_name }}{% endblock %}
+{% block page_title %}Explorador Competencia ({{ total }} resultados){% endblock %}
+{% block content %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+    <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <form hx-get="/ui/competencia/explorar" hx-target="body" class="flex flex-wrap items-center gap-2 text-xs">
+            <input name="segmento" value="{{ segmento }}" placeholder="Segmento (PISO..LUJO)"
+                   class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-1.5">
+            <input name="competidor" value="{{ competidor }}" placeholder="Competidor"
+                   class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-1.5">
+            <input name="q" value="{{ q }}" placeholder="Buscar título..."
+                   class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-1.5">
+            <label class="flex items-center gap-1">
+                <input type="checkbox" name="alto_volumen" value="1" {% if alto_volumen %}checked{% endif %}> +100 ventas
+            </label>
+            <label class="flex items-center gap-1">
+                <input type="checkbox" name="cuotas" value="1" {% if cuotas %}checked{% endif %}> Cuotas s/i
+            </label>
+            <button type="submit" class="px-4 py-1.5 rounded-xl bg-indigo-600 text-white font-semibold cursor-pointer">Filtrar</button>
+        </form>
+        <div class="flex gap-2 text-xs">
+            <a href="/ui/competencia" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Resumen</a>
+            <a href="/ui/competencia/cambios" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Cambios Precios</a>
+            <a href="/ui/competencia/simular" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Simulador</a>
+            <a href="/api/competencia/exportar-csv" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Exportar CSV</a>
+        </div>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
+                <tr><th class="px-4 py-3">Competidor</th><th class="px-4 py-3">Segmento</th><th class="px-4 py-3">Precio</th><th class="px-4 py-3">Ventas est.</th><th class="px-4 py-3">Título</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                {% for p in pubs %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td class="px-4 py-3 font-semibold">{{ p.competidor }}</td>
+                    <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-full text-xs bg-slate-100 dark:bg-slate-800">{{ p.segmento }}</span></td>
+                    <td class="px-4 py-3 font-mono">${{ p.precio_actual }}</td>
+                    <td class="px-4 py-3">{{ p.ventas_min_est }}</td>
+                    <td class="px-4 py-3">{{ p.titulo }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

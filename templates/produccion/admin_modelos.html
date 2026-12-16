@@ -1,0 +1,422 @@
+{% extends "base.html" %}
+{% block title %}Modelos — {{ app_name }}{% endblock %}
+{% block page_title %}<i class="fas fa-tshirt text-emerald-500 mr-1.5"></i> <span class="font-normal text-slate-500">Producción /</span> Modelos{% endblock %}
+
+{% block header_filters %}
+<div class="flex items-center gap-1.5 flex-wrap">
+    <a href="?{% if q %}q={{ q }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold {% if not estado_filter and not genero_filter %}bg-slate-700 text-white border-slate-700 dark:bg-slate-600 dark:border-slate-600{% else %}bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700{% endif %}">{{ total_unidades }} total</a>
+    <a href="?estado=stock{% if q %}&q={{ q }}{% endif %}{% if genero_filter %}&genero={{ genero_filter }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold {% if estado_filter == 'stock' %}bg-emerald-600 text-white border-emerald-600 dark:bg-emerald-500 dark:border-emerald-500{% else %}bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 dark:hover:bg-emerald-900/50{% endif %}">{{ total_stock }} stock</a>
+    <a href="?genero=A{% if q %}&q={{ q }}{% endif %}{% if estado_filter %}&estado={{ estado_filter }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold {% if genero_filter == 'A' %}bg-purple-600 text-white border-purple-600 dark:bg-purple-500 dark:border-purple-500{% else %}bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800 dark:hover:bg-purple-900/50{% endif %}"><i class="fas fa-handbag mr-0.5"></i>{{ total_accesorios }} acc.</a>
+    <a href="?estado=corte{% if q %}&q={{ q }}{% endif %}{% if genero_filter %}&genero={{ genero_filter }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold {% if estado_filter == 'corte' %}bg-amber-600 text-white border-amber-600 dark:bg-amber-500 dark:border-amber-500{% else %}bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 dark:hover:bg-amber-900/50{% endif %}">{{ total_corte }} corte</a>
+    <a href="?estado=confeccion{% if q %}&q={{ q }}{% endif %}{% if genero_filter %}&genero={{ genero_filter }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold {% if estado_filter == 'confeccion' %}bg-blue-600 text-white border-blue-600 dark:bg-blue-500 dark:border-blue-500{% else %}bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800 dark:hover:bg-blue-900/50{% endif %}">{{ total_confeccion }} conf.</a>
+    <span class="text-slate-300 dark:text-slate-600 mx-0.5 select-none shrink-0">|</span>
+    <a href="?genero=M{% if q %}&q={{ q }}{% endif %}{% if estado_filter %}&estado={{ estado_filter }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold {% if genero_filter == 'M' %}bg-blue-600 text-white border-blue-600 dark:bg-blue-500 dark:border-blue-500{% else %}bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800 dark:hover:bg-blue-900/50{% endif %}"><i class="fas fa-mars mr-0.5"></i>{{ total_masculino }} masc.</a>
+    <a href="?genero=F{% if q %}&q={{ q }}{% endif %}{% if estado_filter %}&estado={{ estado_filter }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold {% if genero_filter == 'F' %}bg-pink-600 text-white border-pink-600 dark:bg-pink-500 dark:border-pink-500{% else %}bg-pink-50 text-pink-700 border-pink-200 hover:bg-pink-100 dark:bg-pink-950/40 dark:text-pink-300 dark:border-pink-800 dark:hover:bg-pink-900/50{% endif %}"><i class="fas fa-venus mr-0.5"></i>{{ total_femenino }} fem.</a>
+    <a href="?genero=U{% if q %}&q={{ q }}{% endif %}{% if estado_filter %}&estado={{ estado_filter }}{% endif %}" class="px-2.5 py-1.5 rounded-lg border transition hover:opacity-80 shrink-0 text-xs font-semibold {% if genero_filter == 'U' %}bg-slate-600 text-white border-slate-600 dark:bg-slate-500 dark:border-slate-500{% else %}bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700{% endif %}"><i class="fas fa-genderless mr-0.5"></i>{{ total_singenero }} s/g</a>
+</div>
+{% endblock %}
+
+{% block content %}
+
+<!-- Buscador en vivo de modelos (HTMX debounce) -->
+<div class="mb-4 flex items-center justify-between gap-3 flex-wrap">
+    <div class="relative flex-1 max-w-md min-w-[240px]">
+        <i class="fas fa-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-xs"></i>
+        <input type="text" name="q" value="{{ q }}" placeholder="Filtrar modelos, colores, talles…"
+               hx-get="/ui/admin/modelos"
+               hx-trigger="keyup changed delay:250ms, search"
+               hx-target="#main-content"
+               hx-select="#main-content"
+               hx-push-url="true"
+               {% if estado_filter %}hx-vals='{"estado": "{{ estado_filter }}"{% if genero_filter %}, "genero": "{{ genero_filter }}"{% endif %}}'{% elif genero_filter %}hx-vals='{"genero": "{{ genero_filter }}"}'{% endif %}
+               class="w-full pl-9 pr-4 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:ring-2 focus:ring-indigo-500 outline-none transition shadow-sm">
+    </div>
+    {% if q %}
+    <a href="/ui/admin/modelos{% if estado_filter %}?estado={{ estado_filter }}{% if genero_filter %}&genero={{ genero_filter }}{% endif %}{% elif genero_filter %}?genero={{ genero_filter }}{% endif %}"
+       hx-get="/ui/admin/modelos{% if estado_filter %}?estado={{ estado_filter }}{% if genero_filter %}&genero={{ genero_filter }}{% endif %}{% elif genero_filter %}?genero={{ genero_filter }}{% endif %}"
+       hx-target="#main-content"
+       hx-select="#main-content"
+       hx-push-url="true"
+       class="text-xs font-semibold text-rose-500 hover:text-rose-700 dark:text-rose-400 flex items-center gap-1">
+        <i class="fas fa-times-circle"></i> Limpiar filtro
+    </a>
+    {% endif %}
+</div>
+
+{% if grupos %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    {% for grupo in grupos %}
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <!-- Header del grupo -->
+        <div class="px-4 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between flex-wrap gap-3">
+            <div class="flex items-center gap-3">
+                {% if grupo.imagen %}
+                <img src="{{ grupo.imagen.url }}" alt="{{ grupo.nombre }}"
+                     class="h-16 w-16 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shadow-sm"
+                     width="64" height="64"
+                     loading="lazy" decoding="async" fetchpriority="low">
+                {% else %}
+                <div class="h-16 w-16 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center border border-slate-200 dark:border-slate-700 shrink-0" aria-hidden="true">
+                    <i class="fas fa-tshirt text-slate-400 dark:text-slate-500 text-xl"></i>
+                </div>
+                {% endif %}
+                <div>
+                    <a href="/ui/admin/modelos/{{ grupo.nombre }}/unidades"
+                       class="text-base font-bold text-slate-800 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline transition"
+                       title="Ver todas las unidades de {{ grupo.nombre }}">
+                        {{ grupo.nombre }}
+                        <i class="fas fa-external-link-alt text-[10px] ml-1 text-slate-400 dark:text-slate-500 group-hover:text-indigo-500"></i>
+                    </a>
+                    <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                        <span class="text-xs text-slate-500 dark:text-slate-400"><i class="fas fa-palette mr-1"></i>{{ grupo.colores_count }} color{% if grupo.colores_count != 1 %}es{% endif %}</span>
+                        <span class="text-xs text-slate-400 dark:text-slate-500">·</span>
+                        <span class="text-xs font-bold text-green-700 dark:text-green-400">${{ grupo.precio_lista|pesos }}</span>
+                        <span class="text-xs text-slate-400 dark:text-slate-500">·</span>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold {% if grupo.genero_code == 'M' %}bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300{% elif grupo.genero_code == 'F' %}bg-pink-100 text-pink-700 dark:bg-pink-950/60 dark:text-pink-300{% elif grupo.genero_code == 'A' %}bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300{% else %}bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300{% endif %}">
+                            {% if grupo.genero_code == 'M' %}<i class="fas fa-mars mr-0.5"></i>{% elif grupo.genero_code == 'F' %}<i class="fas fa-venus mr-0.5"></i>{% elif grupo.genero_code == 'A' %}<i class="fas fa-handbag mr-0.5"></i>{% else %}<i class="fas fa-genderless mr-0.5"></i>{% endif %}{{ grupo.genero }}
+                        </span>
+                        <span class="text-xs text-slate-400 dark:text-slate-500">·</span>
+                        <span class="text-xs font-semibold text-emerald-600 dark:text-emerald-400">{{ grupo.total_stock }} en stock</span>
+                        {% if grupo.total_corte > 0 %}
+                        <span class="text-xs text-slate-400 dark:text-slate-500">·</span>
+                        <span class="text-xs font-semibold text-amber-600 dark:text-amber-400">{{ grupo.total_corte }} en corte</span>
+                        {% endif %}
+                        {% if grupo.total_confeccion > 0 %}
+                        <span class="text-xs text-slate-400 dark:text-slate-500">·</span>
+                        <span class="text-xs font-semibold text-blue-600 dark:text-blue-400">{{ grupo.total_confeccion }} en conf.</span>
+                        {% endif %}
+                        {% if grupo.costo_insumos or grupo.costo_talleres %}
+                        <span class="text-xs text-slate-400 dark:text-slate-500">·</span>
+                        <span class="text-xs font-semibold text-amber-700 dark:text-amber-400">
+                            <i class="fas fa-cubes mr-0.5"></i>
+                            {% if grupo.costo_talleres %}
+                                Costo: ${{ grupo.costo_total|pesos }}
+                            {% else %}
+                                Costo: ${{ grupo.costo_insumos|pesos }}
+                            {% endif %}
+                        </span>
+                        <span class="text-xs text-slate-400 dark:text-slate-500">·</span>
+                        <span class="text-xs font-semibold {% if grupo.margen_pct >= 50 %}text-emerald-600 dark:text-emerald-400{% elif grupo.margen_pct >= 20 %}text-lime-600 dark:text-lime-400{% else %}text-red-500 dark:text-red-400{% endif %}">
+                            <i class="fas fa-chart-line mr-0.5"></i>+${{ grupo.margen_pesos|pesos }} ({{ grupo.margen_pct }}%)
+                        </span>
+                        {% if grupo.precio_desactualizado %}
+                        <span class="text-xs text-slate-400 dark:text-slate-500">·</span>
+                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-300"
+                              title="Costo subió{% if grupo.aumento_costo_pct %} {{ grupo.aumento_costo_pct }}%{% endif %} desde el último ajuste de precio. Sugerimos actualizar precio_lista.">
+                            <i class="fas fa-exclamation-triangle mr-0.5"></i>Precio desactualizado
+                        </span>
+                        {% endif %}
+                        {% endif %}
+                    </div>
+
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <a href="/ui/admin/modelos/{{ grupo.first_pk }}" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold text-xs"><i class="fas fa-pen mr-1"></i>Editar</a>
+            </div>
+        </div>
+
+        <!-- Versión Desktop: Tabla horizontal espaciosa -->
+        <div class="hidden md:block overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 dark:bg-slate-850 text-xs text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                        <th class="px-3 py-2.5 text-left min-w-[140px]">Color</th>
+                        {% if grupo.es_accesorio %}
+                        <th class="px-3 py-2.5 text-center min-w-[90px]">Único</th>
+                        {% else %}
+                        {% for t in talles %}
+                        <th class="px-3 py-2.5 text-center min-w-[70px]">{{ t }}</th>
+                        {% endfor %}
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in grupo.colores_rows %}
+                    <tr class="border-b border-slate-100 dark:border-slate-800">
+                        <td class="px-3 py-3 text-left">
+                            <div class="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                <i class="fas fa-palette mr-1 text-slate-300 dark:text-slate-600"></i>
+                                <a href="/ui/admin/modelos/{{ row.first_pk }}" class="hover:text-indigo-700 dark:hover:text-indigo-400">{{ row.color }}</a>
+                            </div>
+                        </td>
+                        {% for td in row.talles_data %}
+                        <td class="px-3 py-3 text-center">
+                            {% if td.existe %}
+                            <div class="inline-flex flex-col items-center">
+                                {% if td.en_stock > 0 %}
+                                <a href="/ui/ventas/nuevo-pedido?modelo={{ td.pk }}" class="inline-flex flex-col items-center group" title="Venta rápida">
+                                    <span class="text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400 group-hover:text-amber-500 transition"
+                                          data-count="stock" data-modelo-pk="{{ td.pk }}">{{ td.en_stock }}</span>
+                                </a>
+                                {% else %}
+                                <span class="text-lg font-bold tabular-nums text-slate-300 dark:text-slate-600"
+                                      data-count="stock" data-modelo-pk="{{ td.pk }}">{{ td.en_stock }}</span>
+                                {% endif %}
+                                <span class="text-[10px] font-semibold text-amber-600 dark:text-amber-400 mt-0.5 {% if not td.en_corte %}hidden{% endif %}"
+                                      data-count="corte" data-modelo-pk="{{ td.pk }}">{{ td.en_corte }} corte</span>
+                                <span class="text-[10px] font-semibold text-blue-600 dark:text-blue-400 mt-0.5 {% if not td.en_confeccion %}hidden{% endif %}"
+                                      data-count="confeccion" data-modelo-pk="{{ td.pk }}">{{ td.en_confeccion }} conf.</span>
+                                <form method="post" action="/ui/admin/modelos/{{ td.pk }}/quick-add"
+                                      class="mt-1" data-preserve-scroll="1" data-quick-add="1" data-modelo-pk="{{ td.pk }}">
+                                    
+                                    <button type="submit" title="Agregar unidad a corte" class="h-6 w-6 sm:h-5 sm:w-5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 hover:bg-amber-600 hover:text-white dark:hover:bg-amber-600 dark:hover:text-white text-xs font-bold leading-none transition flex items-center justify-center cursor-pointer active:scale-90">
+                                        <i class="fas fa-plus text-[10px]"></i>
+                                    </button>
+                                </form>
+                            </div>
+                            {% else %}
+                            <div class="inline-flex flex-col items-center">
+                                <span class="text-slate-300 dark:text-slate-600 text-lg">—</span>
+                                {% if not grupo.es_accesorio %}
+                                <form method="post" action="/ui/admin/modelos/quick-add-talle" class="mt-1" data-preserve-scroll="1">
+                                    
+                                    <input type="hidden" name="nombre" value="{{ grupo.nombre }}">
+                                    <input type="hidden" name="color" value="{{ row.color }}">
+                                    <input type="hidden" name="talle" value="{{ td.talle }}">
+                                    <button type="submit" title="Crear talle y agregar unidad" class="h-5 w-5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 hover:bg-amber-600 hover:text-white dark:hover:bg-amber-600 dark:hover:text-white text-xs font-bold leading-none transition flex items-center justify-center">
+                                        <i class="fas fa-plus text-[9px]"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Versión Móvil: Tabla horizontal compacta (100% ancho, sin scroll horizontal) -->
+        <div class="block md:hidden w-full overflow-hidden">
+            <table class="w-full table-fixed border-collapse">
+                <thead class="bg-slate-50 dark:bg-slate-850 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                        <th class="{% if grupo.es_accesorio %}w-1/2{% else %}w-[23%]{% endif %} px-1.5 py-1.5 text-left text-[9px] font-bold uppercase truncate">Color</th>
+                        {% if grupo.es_accesorio %}
+                        <th class="w-1/2 px-1 py-1.5 text-center text-[9px] font-bold uppercase">Único</th>
+                        {% else %}
+                        {% for t in talles %}
+                        <th class="px-0 py-1.5 text-center text-[8.5px] font-black uppercase tracking-tighter">{{ t }}</th>
+                        {% endfor %}
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    {% for row in grupo.colores_rows %}
+                    <tr class="hover:bg-slate-50/50 dark:hover:bg-slate-850/50">
+                        <!-- Columna Color -->
+                        <td class="{% if grupo.es_accesorio %}w-1/2{% else %}w-[23%]{% endif %} px-1.5 py-1.5 text-left align-middle min-w-0">
+                            <a href="/ui/admin/modelos/{{ row.first_pk }}" class="text-[10px] font-bold text-slate-800 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 truncate block leading-tight" title="{{ row.color }}">
+                                {{ row.color }}
+                            </a>
+                            {% if row.total_stock > 0 %}
+                            <span class="text-[8px] font-semibold text-emerald-600 dark:text-emerald-400 block leading-tight truncate">({{ row.total_stock }} st)</span>
+                            {% endif %}
+                        </td>
+
+                        <!-- Columnas de Talles (Horizontales, bastante pequeño) -->
+                        {% for td in row.talles_data %}
+                        <td class="px-0 py-1 text-center align-middle">
+                            {% if td.existe %}
+                            <div class="flex flex-col items-center justify-center leading-none">
+                                <!-- Stock -->
+                                {% if td.en_stock > 0 %}
+                                <a href="/ui/ventas/nuevo-pedido?modelo={{ td.pk }}" class="font-extrabold text-[11px] tabular-nums text-emerald-600 dark:text-emerald-400 leading-none group" title="Venta rápida: {{ td.en_stock }} stock">
+                                    <span data-count="stock" data-modelo-pk="{{ td.pk }}">{{ td.en_stock }}</span>
+                                </a>
+                                {% else %}
+                                <span class="font-bold text-[11px] tabular-nums text-slate-300 dark:text-slate-600 leading-none" data-count="stock" data-modelo-pk="{{ td.pk }}">{{ td.en_stock }}</span>
+                                {% endif %}
+
+                                <!-- Badges de corte y confeccion (si existen) -->
+                                {% if td.en_corte or td.en_confeccion %}
+                                <div class="flex items-center justify-center gap-0.5 mt-0.5 leading-none">
+                                    <span class="text-[7px] font-bold text-amber-600 dark:text-amber-400 leading-none {% if not td.en_corte %}hidden{% endif %}"
+                                          data-count="corte" data-compact="1" data-modelo-pk="{{ td.pk }}" title="{{ td.en_corte }} en corte">{{ td.en_corte }}c</span>
+                                    <span class="text-[7px] font-bold text-blue-600 dark:text-blue-400 leading-none {% if not td.en_confeccion %}hidden{% endif %}"
+                                          data-count="confeccion" data-compact="1" data-modelo-pk="{{ td.pk }}" title="{{ td.en_confeccion }} en confección">{{ td.en_confeccion }}cf</span>
+                                </div>
+                                {% endif %}
+
+                                <!-- Botón Quick Add '+' -->
+                                <form method="post" action="/ui/admin/modelos/{{ td.pk }}/quick-add"
+                                      class="mt-0.5" data-preserve-scroll="1" data-quick-add="1" data-modelo-pk="{{ td.pk }}">
+                                    
+                                    <button type="submit" title="Agregar unidad a corte" class="w-4 h-4 rounded text-[8px] bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 hover:bg-amber-600 hover:text-white transition flex items-center justify-center mx-auto active:scale-90">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </form>
+                            </div>
+                            {% else %}
+                            <div class="flex flex-col items-center justify-center leading-none">
+                                <span class="text-slate-300 dark:text-slate-600 text-[10px] leading-none">—</span>
+                                {% if not grupo.es_accesorio %}
+                                <form method="post" action="/ui/admin/modelos/quick-add-talle" class="mt-0.5" data-preserve-scroll="1">
+                                    
+                                    <input type="hidden" name="nombre" value="{{ grupo.nombre }}">
+                                    <input type="hidden" name="color" value="{{ row.color }}">
+                                    <input type="hidden" name="talle" value="{{ td.talle }}">
+                                    <button type="submit" title="Crear talle" class="w-3.5 h-3.5 rounded text-[7px] bg-slate-100 dark:bg-slate-800 text-slate-500 hover:bg-amber-600 hover:text-white transition flex items-center justify-center mx-auto">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 sm:p-12 text-center">
+    <div class="h-14 w-14 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-4">
+        <i class="fas fa-tshirt text-slate-400 dark:text-slate-500 text-2xl"></i>
+    </div>
+    <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">Sin modelos</h3>
+    <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{% if q %}No se encontraron modelos para "{{ q }}".{% else %}Empezá agregando tu primer modelo de campera.{% endif %}</p>
+    {% if not q %}
+    <a href="/ui/admin/modelos/crear" class="mt-4 inline-flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
+        <i class="fas fa-plus"></i> Nuevo Modelo
+    </a>
+    {% endif %}
+</div>
+{% endif %}
+
+<div class="flex items-center gap-3 mt-8 justify-end">
+    <a href="/ui/admin/modelos" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-850 transition text-sm">
+        <i class="fas fa-file-csv"></i> CSV
+    </a>
+    <a href="/ui/admin/modelos/crear" class="flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
+        <i class="fas fa-plus"></i> Nuevo Modelo
+    </a>
+</div>
+
+{# Personalizadas: siempre visible al pie; lista compacta (máx. 10 + “y N más”) #}
+<div class="mt-8 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-pink-100 dark:border-slate-800 overflow-hidden">
+    <div class="px-4 sm:px-6 py-3 border-b border-pink-50 dark:border-slate-800 bg-pink-50/40 dark:bg-pink-950/20 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 min-w-0">
+            <i class="fas fa-wand-magic-sparkles text-pink-600 shrink-0"></i>
+            <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Personalizadas</h3>
+            <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">({{ personalizadas.total }} u.)</span>
+        </div>
+        <a href="/ui/stock?personalizada=1" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 shrink-0">
+            Ver todas <i class="fas fa-arrow-right text-[9px] ml-0.5"></i>
+        </a>
+    </div>
+    <div class="px-4 sm:px-6 py-3">
+        <ul class="space-y-1 text-[10px] leading-snug text-slate-600 dark:text-slate-400 font-medium">
+            {% for it in personalizadas_items %}
+            <li class="truncate">
+                <a href="/ui/unidades/{{ it.pk }}" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold tabular-nums">#{{ it.pk }}</a>
+                <span class="text-slate-300 dark:text-slate-600 mx-1">·</span>
+                <span class="text-slate-500 dark:text-slate-400">{{ it.estado }}</span>
+                <span class="text-slate-300 dark:text-slate-600 mx-1">·</span>
+                <span class="text-slate-600 dark:text-slate-300">{{ it.label }}</span>
+            </li>
+            {% else %}
+            <li class="text-slate-400 dark:text-slate-500 font-normal">Ninguna unidad personalizada por ahora.</li>
+            {% endfor %}
+        </ul>
+        {% if personalizadas_list_more > 0 %}
+        <p class="mt-2 text-[10px] text-slate-400 dark:text-slate-500">… y {{ personalizadas_list_more }} más</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const SCROLL_KEY = 'modelo_list_scroll';
+
+    // ─── Imagen: reveal instantáneo para imágenes ya en caché del browser ───
+    // Las imágenes con loading="lazy" pueden tardar un frame extra incluso cuando
+    // ya están en el caché del disco. Si complete=true ya estaban cacheadas → las
+    // marcamos con eager para que aparezcan sin destello.
+    function optimizeModelImages() {
+        document.querySelectorAll('img[loading="lazy"][fetchpriority="low"]').forEach(function (img) {
+            if (img.complete && img.naturalWidth > 0) {
+                // Ya estaba en caché: quitar lazy para que no haya re-decode
+                img.removeAttribute('loading');
+            }
+        });
+    }
+    // Ejecutar en carga de página y en cada navegación SPA
+    optimizeModelImages();
+    window.addEventListener('app:page-loaded', optimizeModelImages);
+
+    // ─── Restaurar scroll después de un quick-add submit ───
+    const saved = sessionStorage.getItem(SCROLL_KEY);
+    if (saved !== null) {
+        window.scrollTo(0, parseInt(saved, 10));
+        sessionStorage.removeItem(SCROLL_KEY);
+    }
+
+    // Guardar scroll antes de cada quick-add submit
+    document.querySelectorAll('form[data-preserve-scroll="1"]').forEach(function (form) {
+        form.addEventListener('submit', function () {
+            sessionStorage.setItem(SCROLL_KEY, window.scrollY || 0);
+        });
+    });
+
+    // ─── AJAX quick-add (más fluido: sin refresh de página) ───
+    document.querySelectorAll('form[data-quick-add="1"]').forEach(function (form) {
+        form.addEventListener('submit', async function (ev) {
+            ev.preventDefault();
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add('opacity-60', 'cursor-not-allowed');
+            }
+            try {
+                const fd = new FormData(form);
+                const res = await fetch(form.action, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: fd,
+                });
+                const data = await res.json();
+                if (!data || !data.ok) throw new Error('bad response');
+                if (typeof showGlobalToast === 'function') showGlobalToast(data.msg || 'Unidad agregada.');
+
+                const pk = String(data.modelo_pk);
+                document.querySelectorAll('[data-count="stock"][data-modelo-pk="' + pk + '"]').forEach(function(el) {
+                    el.textContent = String(data.en_stock ?? 0);
+                });
+                document.querySelectorAll('[data-count="corte"][data-modelo-pk="' + pk + '"]').forEach(function(el) {
+                    const v = Number(data.en_corte ?? 0);
+                    el.textContent = el.getAttribute('data-compact') === '1' ? (v + 'ct') : (v + ' corte');
+                    el.classList.toggle('hidden', v <= 0);
+                });
+                document.querySelectorAll('[data-count="confeccion"][data-modelo-pk="' + pk + '"]').forEach(function(el) {
+                    const v = Number(data.en_confeccion ?? 0);
+                    el.textContent = el.getAttribute('data-compact') === '1' ? (v + 'cf') : (v + ' conf.');
+                    el.classList.toggle('hidden', v <= 0);
+                });
+            } catch (e) {
+                // Fallback: si algo falla, submit normal con scroll preservado
+                form.removeAttribute('data-quick-add');
+                form.submit();
+                return;
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-60', 'cursor-not-allowed');
+                }
+            }
+        });
+    });
+})();
+</script>
+{% endblock %}

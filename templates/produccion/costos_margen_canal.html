@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Márgenes por Canal — {{ app_name }}{% endblock %}
+{% block page_title %}Márgenes por Canal: {{ modelo_nombre }} ({{ talle }} {{ color }}){% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
+        <form hx-get="/ui/costos/margen-canal" hx-target="body" hx-swap="outerHTML" class="flex flex-wrap items-end gap-3">
+            <div>
+                <label class="block text-xs uppercase text-slate-500 font-semibold mb-1">Modelo / ID</label>
+                <input type="text" name="modelo" value="{{ modelo_query }}"
+                       class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2 text-sm">
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold cursor-pointer">Consultar</button>
+        </form>
+        <div class="text-sm text-slate-600 dark:text-slate-300">
+            Lista: <strong class="font-mono">${{ precio_lista_ars }}</strong> |
+            Costo Fab.: <strong class="font-mono">${{ costo_fabricacion_ars }}</strong>
+        </div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
+                <tr><th class="px-4 py-3">Canal</th><th class="px-4 py-3">Método de Pago</th><th class="px-4 py-3">PVP</th><th class="px-4 py-3">Ganancia Neta</th><th class="px-4 py-3">Margen %</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                {% for e in esquemas %}
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                    <td class="px-4 py-3 font-semibold">{{ e.canal }}</td>
+                    <td class="px-4 py-3">{{ e.metodo_pago }}</td>
+                    <td class="px-4 py-3 font-mono">${{ e.pvp_ars }}</td>
+                    <td class="px-4 py-3 font-mono">${{ e.ganancia_neta_ars }}</td>
+                    <td class="px-4 py-3 font-mono">{{ e.margen_neto_pct }}%</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

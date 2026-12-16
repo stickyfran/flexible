@@ -1,0 +1,241 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   PronteraTheme — Static Pages Scroll-Snap Styles
+   Solo se carga en is_page() — NO en el catálogo.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ─── Main container (reusa #cb-catalog como ID para consistencia) ─── */
+.cb-static-page {
+    flex: 1;
+    overflow-y: scroll;
+    overflow-x: hidden;
+    scroll-snap-type: y mandatory;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    scrollbar-width: none;
+    background: var(--cb-bg, #0a0a0a);
+}
+.cb-static-page::-webkit-scrollbar { display: none; }
+
+@media (min-width: 641px) {
+    .cb-static-page {
+        height: 100vh;
+        height: 100dvh;
+        padding-top: var(--cb-header-h-dt, 140px);
+        scroll-padding-top: var(--cb-header-h-dt, 140px);
+    }
+}
+
+/* ─── Page Sections (snap targets, equivalente a .cb-row) ────────── */
+.cb-page-section {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    min-height: calc(100vh - var(--cb-header-h, 52px));
+    min-height: calc(100dvh - var(--cb-header-h, 52px));
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 3rem 1.5rem;
+    position: relative;
+    box-sizing: border-box;
+}
+
+@media (min-width: 641px) {
+    .cb-page-section {
+        min-height: calc(100vh - var(--cb-header-h-dt, 140px));
+        min-height: calc(100dvh - var(--cb-header-h-dt, 140px));
+        padding: 4rem 3rem;
+    }
+}
+
+/* ─── Page Content Container ────────────────────────────────────────── */
+.cb-page-content {
+    max-width: 900px;
+    width: 100%;
+    margin: 0 auto;
+    color: var(--cb-text, #fff);
+    font-family: var(--cb-font);
+    line-height: 1.7;
+}
+
+/* ─── Typography dentro de páginas ──────────────────────────────────── */
+.cb-page-content h1 {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 1.5rem;
+    color: var(--cb-text);
+    line-height: 1.15;
+}
+
+.cb-page-content h2 {
+    font-size: clamp(1.5rem, 3.5vw, 2.5rem);
+    font-weight: 700;
+    margin-bottom: 1.25rem;
+    color: var(--cb-text);
+    line-height: 1.2;
+}
+
+.cb-page-content h3 {
+    font-size: clamp(1.2rem, 2.5vw, 1.8rem);
+    font-weight: 600;
+    margin-bottom: 1rem;
+    color: var(--cb-accent, #c9a84c);
+}
+
+.cb-page-content p {
+    font-size: clamp(0.95rem, 1.8vw, 1.1rem);
+    color: rgba(255, 255, 255, 0.78);
+    margin-bottom: 1.25rem;
+}
+
+.cb-page-content a {
+    color: var(--cb-accent, #c9a84c);
+    text-decoration: underline;
+    text-decoration-color: rgba(201, 168, 76, 0.3);
+    text-underline-offset: 3px;
+    transition: color 0.2s, text-decoration-color 0.2s;
+}
+.cb-page-content a:hover {
+    color: #dfbd5a;
+    text-decoration-color: #dfbd5a;
+}
+
+.cb-page-content ul, .cb-page-content ol {
+    padding-left: 1.5rem;
+    margin-bottom: 1.25rem;
+    color: rgba(255, 255, 255, 0.7);
+}
+
+.cb-page-content li {
+    margin-bottom: 0.5rem;
+}
+
+.cb-page-content blockquote {
+    border-left: 3px solid var(--cb-accent, #c9a84c);
+    padding: 1rem 1.5rem;
+    margin: 1.5rem 0;
+    background: rgba(255, 255, 255, 0.03);
+    border-radius: 0 var(--cb-radius, 10px) var(--cb-radius, 10px) 0;
+    font-style: italic;
+    color: rgba(255, 255, 255, 0.65);
+}
+
+/* ─── Gutenberg Block Overrides ─────────────────────────────────────── */
+.cb-page-content .wp-block-group {
+    max-width: 100%;
+}
+
+.cb-page-content .wp-block-image img {
+    border-radius: var(--cb-radius, 10px);
+    object-fit: cover;
+}
+
+.cb-page-content .wp-block-columns {
+    gap: 2rem;
+}
+
+.cb-page-content .wp-block-cover {
+    border-radius: var(--cb-radius, 10px);
+    overflow: hidden;
+    min-height: 300px;
+}
+
+.cb-page-content .wp-block-separator {
+    border-color: rgba(255, 255, 255, 0.1);
+    margin: 2rem 0;
+}
+
+.cb-page-content .wp-block-button .wp-block-button__link {
+    background: var(--cb-accent, #c9a84c);
+    color: #000;
+    border-radius: 8px;
+    padding: 12px 24px;
+    font-weight: 700;
+    font-family: var(--cb-font);
+    transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
+    box-shadow: 0 4px 16px rgba(201, 168, 76, 0.3);
+}
+.cb-page-content .wp-block-button .wp-block-button__link:hover {
+    background: #dfbd5a;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(201, 168, 76, 0.45);
+}
+
+/* ─── Contact Form Overrides (si se usa WPForms, CF7, etc.) ─────── */
+.cb-page-content input[type="text"],
+.cb-page-content input[type="email"],
+.cb-page-content input[type="tel"],
+.cb-page-content input[type="url"],
+.cb-page-content textarea,
+.cb-page-content select {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    color: var(--cb-text, #fff);
+    padding: 12px 16px;
+    border-radius: var(--cb-radius, 10px);
+    font-family: var(--cb-font);
+    font-size: 14px;
+    width: 100%;
+    transition: border-color 0.25s ease, background 0.25s ease;
+}
+.cb-page-content input:focus,
+.cb-page-content textarea:focus,
+.cb-page-content select:focus {
+    outline: none;
+    border-color: var(--cb-accent, #c9a84c);
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.cb-page-content input[type="submit"],
+.cb-page-content button[type="submit"] {
+    background: var(--cb-accent, #c9a84c);
+    color: #000;
+    border: none;
+    padding: 12px 32px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
+    box-shadow: 0 4px 16px rgba(201, 168, 76, 0.3);
+}
+.cb-page-content input[type="submit"]:hover,
+.cb-page-content button[type="submit"]:hover {
+    background: #dfbd5a;
+    transform: translateY(-1px);
+}
+
+/* ─── Section Visual Variants ───────────────────────────────────── */
+.cb-page-section[data-bg="accent"] {
+    background: var(--cb-accent, #c9a84c);
+    color: #000;
+}
+.cb-page-section[data-bg="accent"] .cb-page-content h1,
+.cb-page-section[data-bg="accent"] .cb-page-content h2,
+.cb-page-section[data-bg="accent"] .cb-page-content h3 {
+    color: #000;
+}
+.cb-page-section[data-bg="accent"] .cb-page-content p {
+    color: rgba(0, 0, 0, 0.75);
+}
+
+.cb-page-section[data-bg="dark"] {
+    background: #050505;
+}
+
+.cb-page-section[data-bg="gradient"] {
+    background: linear-gradient(135deg, var(--cb-bg) 0%, rgba(201, 168, 76, 0.1) 100%);
+}
+
+/* ─── Fade-in animation on sections ─────────────────────────────── */
+.cb-page-section {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.cb-page-section.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}

@@ -1,0 +1,10 @@
+[Unit]
+Description=Koux Flexible DB Backup (Rust koux-cli)
+After=mariadb.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/kouxinator
+EnvironmentFile=/home/ubuntu/kouxinator/rust/.env.prod
+ExecStart=/home/ubuntu/kouxinator/rust/target/release/koux-cli backup --out-dir /home/ubuntu/kouxinator/backups --keep 14

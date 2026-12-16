@@ -1,0 +1,805 @@
+{% extends "base.html" %}
+
+{% block title %}Chat Multicanal — {{ app_name }}{% endblock %}
+
+{% block breadcrumb %}
+<i class="fas fa-comments mr-2 text-indigo-500"></i>
+<a href="/ui/ventas" class="hover:text-slate-700 dark:hover:text-slate-200">Inicio</a> /
+<span class="text-slate-800 dark:text-slate-100 font-semibold">Chat Multicanal</span>
+{% endblock %}
+
+{% block content %}
+<div class="h-[calc(100vh-130px)] min-h-[580px] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden font-sans">
+
+    <!-- BARRA SUPERIOR DE CONTROL Y FILTROS -->
+    <div class="px-4 py-3 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <!-- Filtros Principales (Default: No Leídos + En Curso) -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mr-1 hidden sm:inline">Bandeja:</span>
+            
+            <!-- Botón Default Activo -->
+            <button type="button" onclick="setFiltro('default')" id="btn-filtro-default"
+                    class="px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-500/20">
+                <i class="fas fa-fire text-amber-300"></i>
+                <span>No Leídos + En Curso</span>
+                <span id="badge-count-default" class="ml-1 px-1.5 py-0.2 bg-white dark:bg-slate-900/20 text-white rounded-full text-[10px]">0</span>
+            </button>
+
+            <!-- Filtros Secundarios -->
+            <button type="button" onclick="setFiltro('todos')" id="btn-filtro-todos"
+                    class="px-3 py-1.5 text-xs font-semibold rounded-xl transition text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <i class="fas fa-inbox text-slate-400 dark:text-slate-500"></i> Todos
+                <span id="badge-count-todos" class="ml-1 text-[10px] text-slate-400 dark:text-slate-500">(0)</span>
+            </button>
+
+            <button type="button" onclick="setFiltro('no_leidos')" id="btn-filtro-no_leidos"
+                    class="px-3 py-1.5 text-xs font-semibold rounded-xl transition text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <i class="fas fa-envelope text-blue-500"></i> Solo No Leídos
+                <span id="badge-count-no_leidos" class="ml-1 text-[10px] text-blue-600 font-bold">(0)</span>
+            </button>
+
+            <button type="button" onclick="setFiltro('en_curso')" id="btn-filtro-en_curso"
+                    class="px-3 py-1.5 text-xs font-semibold rounded-xl transition text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <i class="fas fa-star text-amber-500"></i> Solo En Curso
+                <span id="badge-count-en_curso" class="ml-1 text-[10px] text-amber-600 font-bold">(0)</span>
+            </button>
+
+            <button type="button" onclick="setFiltro('cerrados')" id="btn-filtro-cerrados"
+                    class="px-3 py-1.5 text-xs font-semibold rounded-xl transition text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <i class="fas fa-check-circle text-emerald-500"></i> Cerrados
+            </button>
+        </div>
+
+        <!-- Acciones: Sincronizar ML & Ajustes Meta -->
+        <div class="flex items-center gap-2">
+            <button type="button" onclick="sincronizarML()" id="btn-sync-ml" title="Sincronizar Preguntas y Mensajes de Mercado Libre"
+                    class="px-3 py-1.5 bg-yellow-50 dark:bg-yellow-950/40 hover:bg-yellow-100 text-yellow-800 dark:text-yellow-300 border border-yellow-200 dark:border-yellow-800 rounded-xl text-xs font-bold transition flex items-center gap-1.5">
+                <i class="fas fa-sync-alt" id="icon-sync-ml"></i> Sincro ML
+            </button>
+
+            <a href="/ui/chat/meta" title="Ajustes de Meta (WhatsApp, IG, FB)"
+               class="px-3 py-1.5 bg-white dark:bg-slate-900 hover:bg-slate-100 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+                <i class="fab fa-facebook-messenger text-indigo-500"></i> Ajustes Meta
+            </a>
+        </div>
+    </div>
+
+    <!-- CUERPO PRINCIPAL DEL CHAT (3 COLUMNAS) -->
+    <div class="flex-1 flex overflow-hidden">
+
+        <!-- ═════════ COLUMNA 1: LISTA DE CONVERSACIONES ═════════ -->
+        <div class="w-full md:w-80 lg:w-96 flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0" id="pane-conversaciones">
+            
+            <!-- Barra de búsqueda y selector de canal -->
+            <div class="p-3 border-b border-slate-100 dark:border-slate-800 space-y-2 bg-slate-50/40">
+                <div class="relative">
+                    <i class="fas fa-search absolute left-3 top-2.5 text-xs text-slate-400 dark:text-slate-500"></i>
+                    <input type="text" id="input-buscar" oninput="debounceBuscar()" placeholder="Buscar contacto, teléfono o mensaje..."
+                           class="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                </div>
+
+                <!-- Chips de canales -->
+                <div class="flex items-center gap-1 overflow-x-auto pb-1 text-[11px] no-scrollbar">
+                    <button type="button" onclick="setCanal('')" id="chip-canal-todos"
+                            class="px-2.5 py-1 rounded-lg font-bold border transition shrink-0 bg-slate-900 text-white border-slate-900">
+                        Todos
+                    </button>
+                    <button type="button" onclick="setCanal('whatsapp')" id="chip-canal-whatsapp"
+                            class="px-2.5 py-1 rounded-lg font-semibold border transition shrink-0 bg-white dark:bg-slate-900 text-emerald-700 border-slate-200 dark:border-slate-800 hover:border-emerald-500 flex items-center gap-1">
+                        <i class="fab fa-whatsapp text-emerald-500"></i> WA
+                    </button>
+                    <button type="button" onclick="setCanal('instagram')" id="chip-canal-instagram"
+                            class="px-2.5 py-1 rounded-lg font-semibold border transition shrink-0 bg-white dark:bg-slate-900 text-pink-700 border-slate-200 dark:border-slate-800 hover:border-pink-500 flex items-center gap-1">
+                        <i class="fab fa-instagram text-pink-500"></i> IG
+                    </button>
+                    <button type="button" onclick="setCanal('facebook')" id="chip-canal-facebook"
+                            class="px-2.5 py-1 rounded-lg font-semibold border transition shrink-0 bg-white dark:bg-slate-900 text-blue-700 border-slate-200 dark:border-slate-800 hover:border-blue-500 flex items-center gap-1">
+                        <i class="fab fa-facebook-messenger text-blue-500"></i> FB
+                    </button>
+                    <button type="button" onclick="setCanal('ml_pregunta')" id="chip-canal-ml_pregunta"
+                            class="px-2.5 py-1 rounded-lg font-semibold border transition shrink-0 bg-white dark:bg-slate-900 text-yellow-800 border-slate-200 dark:border-slate-800 hover:border-yellow-500 flex items-center gap-1">
+                        <i class="fas fa-question-circle text-yellow-500"></i> ML Preg
+                    </button>
+                    <button type="button" onclick="setCanal('ml_orden')" id="chip-canal-ml_orden"
+                            class="px-2.5 py-1 rounded-lg font-semibold border transition shrink-0 bg-white dark:bg-slate-900 text-amber-800 border-slate-200 dark:border-slate-800 hover:border-amber-500 flex items-center gap-1">
+                        <i class="fas fa-box text-amber-500"></i> ML Venta
+                    </button>
+                </div>
+            </div>
+
+            <!-- Listado Scrollable -->
+            <div class="flex-1 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800" id="lista-conversaciones">
+                <!-- Se llena dinámicamente vía JavaScript -->
+                <div class="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
+                    <i class="fas fa-spinner fa-spin text-xl text-indigo-500 mb-2"></i>
+                    <p>Cargando conversaciones...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═════════ COLUMNA 2: ÁREA DE CHAT ACTIVA ═════════ -->
+        <div class="flex-1 flex flex-col bg-slate-50/40 relative min-w-0" id="pane-chat">
+            
+            <!-- Estado Vacío (Ninguna conversación seleccionada) -->
+            <div id="chat-empty-state" class="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400 dark:text-slate-500">
+                <div class="w-16 h-16 rounded-3xl bg-indigo-50 dark:bg-indigo-950/40 flex items-center justify-center text-indigo-500 text-2xl mb-3 shadow-inner">
+                    <i class="fas fa-comments"></i>
+                </div>
+                <h3 class="text-base font-bold text-slate-700 dark:text-slate-200 mb-1">Bandeja Unificada de Mensajes</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm">Seleccioná una conversación a la izquierda para responder por WhatsApp, Instagram, Facebook o Mercado Libre.</p>
+            </div>
+
+            <!-- Vista del Chat Seleccionado (Oculto inicialmente) -->
+            <div id="chat-active-container" class="flex-1 flex flex-col h-full hidden">
+                
+                <!-- Header de la Conversación -->
+                <div class="px-5 py-3 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shadow-sm shrink-0">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <!-- Botón Volver (solo mobile) -->
+                        <button type="button" onclick="volverAListaMobile()" class="md:hidden text-slate-500 dark:text-slate-400 p-1 mr-1">
+                            <i class="fas fa-arrow-left"></i>
+                        </button>
+                        
+                        <!-- Canal Badge + Nombre -->
+                        <div class="relative">
+                            <div id="chat-header-avatar" class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-white text-sm bg-indigo-600 shadow-sm">
+                                C
+                            </div>
+                            <span id="chat-header-channel-badge" class="absolute -bottom-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-[10px] text-white bg-emerald-500 border-2 border-white shadow-xs">
+                                <i class="fab fa-whatsapp"></i>
+                            </span>
+                        </div>
+
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <h2 id="chat-header-title" class="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">Contacto</h2>
+                                <span id="chat-header-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600">
+                                    Abierto
+                                </span>
+                            </div>
+                            <p id="chat-header-subtitle" class="text-[11px] text-slate-400 dark:text-slate-500 truncate">Identificador</p>
+                        </div>
+                    </div>
+
+                    <!-- Botones de Acción de Estado (Toggle En Curso, Resolver, etc.) -->
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <!-- Botón Toggle 'En Curso' (Requisito Clave) -->
+                        <button type="button" onclick="toggleEnCursoActivo()" id="btn-toggle-en-curso"
+                                class="px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 bg-white dark:bg-slate-900 border-slate-200 text-slate-700 dark:text-slate-200 hover:border-amber-400 hover:text-amber-600">
+                            <i class="far fa-star" id="icon-star-en-curso"></i>
+                            <span id="label-star-en-curso">Marcar En Curso</span>
+                        </button>
+
+                        <!-- Marcar como Leído / No Leído -->
+                        <button type="button" onclick="toggleNoLeidoActivo()" id="btn-toggle-no-leido" title="Marcar como No Leído"
+                                class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 text-slate-500 dark:text-slate-400 transition text-xs">
+                            <i class="far fa-envelope"></i>
+                        </button>
+
+                        <!-- Cambiar Estado (Resolver / Cerrar) -->
+                        <button type="button" onclick="cambiarEstadoActivo('cerrado')" id="btn-cerrar-chat" title="Marcar como Resuelto / Cerrado"
+                                class="px-3 py-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 font-bold transition text-xs flex items-center gap-1">
+                            <i class="fas fa-check"></i>
+                            <span class="hidden sm:inline">Cerrar</span>
+                        </button>
+
+                        <!-- Toggle Panel Contexto ERP -->
+                        <button type="button" onclick="togglePanelContexto()" id="btn-toggle-contexto" title="Ficha del Cliente y Pedidos"
+                                class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-100 text-indigo-600 transition text-xs">
+                            <i class="fas fa-id-card"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Banner contextual (Si es pregunta o venta de ML) -->
+                <div id="chat-ml-banner" class="hidden px-4 py-2 bg-amber-50/80 border-b border-amber-200 dark:border-amber-800/80 flex items-center justify-between gap-3 text-xs text-amber-900 shrink-0">
+                    <div class="flex items-center gap-2 truncate">
+                        <i class="fas fa-info-circle text-amber-600"></i>
+                        <span id="chat-ml-banner-text" class="font-medium truncate">Publicación de Mercado Libre</span>
+                    </div>
+                    <a href="#" target="_blank" id="chat-ml-banner-link" class="font-bold text-indigo-700 dark:text-indigo-300 hover:underline shrink-0 flex items-center gap-1">
+                        Ver <i class="fas fa-external-link-alt text-[10px]"></i>
+                    </a>
+                </div>
+
+                <!-- Lista de Mensajes (Scrollable) -->
+                <div class="flex-1 overflow-y-auto p-4 space-y-3" id="chat-messages-container">
+                    <!-- Mensajes dinámicos -->
+                </div>
+
+                <!-- Caja de Redacción / Envío -->
+                <div class="p-3 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shrink-0">
+                    <form onsubmit="enviarMensaje(event)" class="flex flex-col gap-2">
+                        <div class="relative flex items-end gap-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 rounded-2xl p-2 focus-within:ring-2 focus-within:ring-indigo-500 focus-within:border-transparent">
+                            <textarea id="chat-input-texto" rows="2" placeholder="Escribe un mensaje... (Enter para enviar, Shift+Enter para salto de línea)"
+                                      onkeydown="manejarTeclaTexto(event)"
+                                      class="flex-1 bg-transparent text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 resize-none focus:outline-none p-1.5"></textarea>
+                            
+                            <button type="submit" id="btn-enviar-msg"
+                                    class="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold transition shadow-sm shrink-0 flex items-center justify-center">
+                                <i class="fas fa-paper-plane text-xs"></i>
+                            </button>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-slate-400 dark:text-slate-500 px-1">
+                            <span id="chat-canal-helper"><i class="fas fa-info-circle"></i> Se responderá mediante el canal activo.</span>
+                            <span>Atajo: <b>Enter</b> para enviar</span>
+                        </div>
+                    </form>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- ═════════ COLUMNA 3: FICHA DE CONTEXTO ERP (PLEGABLE) ═════════ -->
+        <div id="pane-contexto" class="w-72 lg:w-80 border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col shrink-0 hidden">
+            <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50">
+                <h3 class="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <i class="fas fa-user-circle text-indigo-500"></i> Ficha de Cliente
+                </h3>
+                <button type="button" onclick="togglePanelContexto()" class="text-slate-400 dark:text-slate-500 hover:text-slate-600 text-xs">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+                <!-- Cliente Info -->
+                <div id="contexto-cliente-card" class="space-y-3">
+                    <div class="p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5">
+                        <div class="font-bold text-slate-800 dark:text-slate-100 text-sm" id="ctx-cliente-nombre">Cliente No Asociado</div>
+                        <div class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5" id="ctx-cliente-tel">
+                            <i class="fas fa-phone text-[10px]"></i> Sin teléfono
+                        </div>
+                        <div class="text-slate-500 dark:text-slate-400 flex items-center gap-1.5" id="ctx-cliente-email">
+                            <i class="fas fa-envelope text-[10px]"></i> Sin email
+                        </div>
+                    </div>
+
+                    <!-- Acciones directas de Venta -->
+                    <div class="space-y-2">
+                        <a href="/ui/ventas/nuevo-pedido" id="ctx-btn-nueva-venta"
+                           class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-center block transition shadow-sm">
+                            <i class="fas fa-cash-register mr-1"></i> Nueva Venta para este Cliente
+                        </a>
+                        <a href="/ui/clientes" id="ctx-btn-ver-cliente"
+                           class="w-full py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-semibold rounded-xl text-center block transition">
+                            <i class="fas fa-user-edit mr-1"></i> Abrir en Clientes
+                        </a>
+                    </div>
+
+                    <!-- Historial de Pedidos -->
+                    <div class="pt-2">
+                        <h4 class="font-bold text-slate-700 dark:text-slate-200 text-xs uppercase tracking-wider mb-2 flex items-center justify-between">
+                            <span>Pedidos Recientes</span>
+                        </h4>
+                        <div id="ctx-pedidos-list" class="space-y-2">
+                            <p class="text-slate-400 dark:text-slate-500 text-[11px] italic">No hay pedidos registrados.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Notas Internas del Chat -->
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+                    <label class="block font-bold text-slate-700 dark:text-slate-200 text-xs mb-1">Notas Internas:</label>
+                    <textarea id="ctx-notas-internas" rows="3" placeholder="Anotaciones privadas sobre este cliente..."
+                              class="w-full text-xs p-2 rounded-xl border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500 resize-none"></textarea>
+                    <button type="button" onclick="guardarNotasInternas()" class="mt-1.5 px-3 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 text-[11px] font-bold rounded-lg transition float-right">
+                        Guardar Nota
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- CSRF Token invisible para peticiones AJAX -->
+<div class="hidden">
+    
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Variables de Estado de la Aplicación
+    let filtroActual = 'default'; // OBLIGATORIO: 'default' filtra No Leídos + En Curso
+    let canalActual = '';
+    let busquedaActual = '';
+    let conversacionActivaId = null;
+    let conversacionActivaData = null;
+    let pollingInterval = null;
+    let debounceTimer = null;
+
+    const csrfToken = document.querySelector('input[name=csrfmiddlewaretoken]')?.value || '';
+
+    kouxReady(() => {
+        cargarConversaciones();
+        // Iniciar polling silencioso cada 7 segundos para traer mensajes nuevos
+        pollingInterval = setInterval(() => {
+            cargarConversaciones(true);
+            if (conversacionActivaId) {
+                cargarMensajes(conversacionActivaId, false);
+            }
+        }, 7000);
+        window._chatPollingInterval = pollingInterval;
+    });
+
+    // ── GESTIÓN DE FILTROS ──
+    function setFiltro(nuevoFiltro) {
+        filtroActual = nuevoFiltro;
+        actualizarBotonesFiltro();
+        cargarConversaciones();
+    }
+
+    function setCanal(nuevoCanal) {
+        canalActual = nuevoCanal;
+        actualizarChipsCanal();
+        cargarConversaciones();
+    }
+
+    function actualizarBotonesFiltro() {
+        ['default', 'todos', 'no_leidos', 'en_curso', 'cerrados'].forEach(f => {
+            const btn = document.getElementById(`btn-filtro-${f}`);
+            if (!btn) return;
+            if (f === filtroActual) {
+                btn.className = "px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm ring-2 ring-indigo-500/20";
+            } else {
+                btn.className = "px-3 py-1.5 text-xs font-semibold rounded-xl transition text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900";
+            }
+        });
+    }
+
+    function actualizarChipsCanal() {
+        ['', 'whatsapp', 'instagram', 'facebook', 'ml_pregunta', 'ml_orden'].forEach(c => {
+            const id = c ? `chip-canal-${c}` : 'chip-canal-todos';
+            const btn = document.getElementById(id);
+            if (!btn) return;
+            if (c === canalActual) {
+                btn.classList.add('bg-slate-900', 'text-white', 'border-slate-900');
+                btn.classList.remove('bg-white dark:bg-slate-900');
+            } else {
+                btn.classList.remove('bg-slate-900', 'text-white', 'border-slate-900');
+                btn.classList.add('bg-white dark:bg-slate-900');
+            }
+        });
+    }
+
+    function debounceBuscar() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+            busquedaActual = document.getElementById('input-buscar').value.trim();
+            cargarConversaciones();
+        }, 300);
+    }
+
+    // ── CARGAR CONVERSACIONES (API) ──
+    async function cargarConversaciones(silencioso = false) {
+        const container = document.getElementById('lista-conversaciones');
+        if (!silencioso && !container.children.length) {
+            container.innerHTML = `
+                <div class="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
+                    <i class="fas fa-spinner fa-spin text-xl text-indigo-500 mb-2"></i>
+                    <p>Cargando conversaciones...</p>
+                </div>`;
+        }
+
+        try {
+            const params = new URLSearchParams({
+                filtro: filtroActual,
+                canal: canalActual,
+                q: busquedaActual,
+            });
+
+            const resp = await fetch(`/chat/api/conversaciones/?${params.toString()}`);
+            const data = await resp.json();
+            if (!data.ok) return;
+
+            // Actualizar contadores
+            if (data.counts) {
+                document.getElementById('badge-count-default').textContent = data.counts.default || 0;
+                document.getElementById('badge-count-todos').textContent = `(${data.counts.todos || 0})`;
+                document.getElementById('badge-count-no_leidos').textContent = `(${data.counts.no_leidos || 0})`;
+                document.getElementById('badge-count-en_curso').textContent = `(${data.counts.en_curso || 0})`;
+            }
+
+            renderConversaciones(data.conversaciones);
+        } catch (e) {
+            console.error("Error cargando conversaciones:", e);
+        }
+    }
+
+    function renderConversaciones(conversaciones) {
+        const container = document.getElementById('lista-conversaciones');
+        if (!conversaciones || conversaciones.length === 0) {
+            let mensajeVacio = "No hay conversaciones que coincidan con los filtros.";
+            if (filtroActual === 'default') {
+                mensajeVacio = "¡Todo al día! No tienes mensajes sin leer ni marcados como en curso.";
+            }
+            container.innerHTML = `
+                <div class="p-8 text-center text-slate-400 dark:text-slate-500 text-xs flex flex-col items-center">
+                    <i class="fas fa-check-circle text-3xl text-emerald-400 mb-2"></i>
+                    <p class="font-medium text-slate-600 dark:text-slate-300">${mensajeVacio}</p>
+                    ${filtroActual === 'default' ? '<button onclick="setFiltro(\'todos\')" class="mt-3 px-3 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-bold rounded-lg">Ver todas las conversaciones</button>' : ''}
+                </div>`;
+            return;
+        }
+
+        container.innerHTML = conversaciones.map(c => {
+            const esActiva = (c.id === conversacionActivaId);
+            const canalColor = getCanalColor(c.canal);
+            const canalIcon = getCanalIcon(c.canal);
+
+            return `
+                <div onclick="seleccionarConversacion(${c.id})"
+                     class="p-3.5 flex items-start gap-3 cursor-pointer transition relative hover:bg-slate-50 dark:hover:bg-slate-800/50/80 ${esActiva ? 'bg-indigo-50/60 border-l-4 border-indigo-600' : ''} ${c.no_leido ? 'bg-blue-50/20' : ''}">
+                    
+                    <!-- Avatar con badge de canal -->
+                    <div class="relative shrink-0 mt-0.5">
+                        <div class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-white text-xs ${canalColor.bg}">
+                            ${(c.nombre_contacto || 'U')[0].toUpperCase()}
+                        </div>
+                        <span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-[9px] text-white ${canalColor.badge} border border-white">
+                            <i class="${canalIcon}"></i>
+                        </span>
+                    </div>
+
+                    <!-- Datos del chat -->
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-1 mb-0.5">
+                            <h4 class="text-xs font-bold truncate ${c.no_leido ? 'text-slate-900 dark:text-slate-100 font-black' : 'text-slate-700'}">
+                                ${escapeHtml(c.nombre_contacto)}
+                            </h4>
+                            <span class="text-[10px] text-slate-400 dark:text-slate-500 shrink-0">${c.fecha_ultimo_mensaje}</span>
+                        </div>
+
+                        <p class="text-[11px] truncate mb-1.5 ${c.no_leido ? 'text-slate-800 dark:text-slate-100 font-semibold' : 'text-slate-500'}">
+                            ${escapeHtml(c.ultimo_mensaje_texto || 'Sin mensajes')}
+                        </p>
+
+                        <!-- Badges inferiores y Toggle rápido 'En Curso' -->
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-1.5">
+                                ${c.marcado_en_curso ? '<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300 flex items-center gap-1"><i class="fas fa-star text-[8px]"></i> En curso</span>' : ''}
+                                ${c.no_leido ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-blue-600 text-white">${c.cantidad_no_leidos || 1} nuevo</span>` : ''}
+                                ${c.cliente_nombre ? `<span class="text-[10px] text-slate-400 dark:text-slate-500 truncate max-w-[100px]"><i class="fas fa-user text-[8px]"></i> ${escapeHtml(c.cliente_nombre)}</span>` : ''}
+                            </div>
+
+                            <!-- Botón estrella 'En curso' para alternar con 1 click -->
+                            <button type="button" onclick="event.stopPropagation(); toggleEnCursoItem(${c.id})"
+                                    title="${c.marcado_en_curso ? 'Quitar marca En Curso' : 'Marcar En Curso'}"
+                                    class="text-xs p-1 transition ${c.marcado_en_curso ? 'text-amber-500 hover:text-amber-600' : 'text-slate-300 dark:text-slate-600 hover:text-amber-400'}">
+                                <i class="${c.marcado_en_curso ? 'fas fa-star' : 'far fa-star'}"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>`;
+        }).join('');
+    }
+
+    // ── SELECCIONAR Y CARGAR MENSAJES DE UNA CONVERSACIÓN ──
+    async function seleccionarConversacion(id) {
+        conversacionActivaId = id;
+        document.getElementById('chat-empty-state').classList.add('hidden');
+        document.getElementById('chat-active-container').classList.remove('hidden');
+
+        // Refrescar visualmente la lista para destacar el item activo
+        cargarConversaciones(true);
+        await cargarMensajes(id, true);
+    }
+
+    async function cargarMensajes(id, marcarLeido = true) {
+        try {
+            const resp = await fetch(`/chat/api/conversaciones/${id}/mensajes/?marcar_leido=${marcarLeido ? '1' : '0'}`);
+            const data = await resp.json();
+            if (!data.ok) return;
+
+            conversacionActivaData = data;
+            actualizarHeaderChat(data.conversacion, data.ml_info);
+            renderMensajes(data.mensajes);
+            actualizarPanelContexto(data.cliente, data.conversacion);
+        } catch (e) {
+            console.error("Error cargando mensajes:", e);
+        }
+    }
+
+    function actualizarHeaderChat(c, mlInfo) {
+        document.getElementById('chat-header-title').textContent = c.nombre_contacto;
+        document.getElementById('chat-header-subtitle').textContent = `${c.canal_display} • ${c.contacto_identificador || c.identificador_externo}`;
+        document.getElementById('chat-header-avatar').textContent = (c.nombre_contacto || 'U')[0].toUpperCase();
+
+        const canalColor = getCanalColor(c.canal);
+        document.getElementById('chat-header-channel-badge').className = `absolute -bottom-1 -right-1 w-5 h-5 rounded-full flex items-center justify-center text-[10px] text-white ${canalColor.badge} border-2 border-white shadow-xs`;
+        document.getElementById('chat-header-channel-badge').innerHTML = `<i class="${getCanalIcon(c.canal)}"></i>`;
+
+        // Estado badge
+        const badge = document.getElementById('chat-header-status-badge');
+        if (c.estado === 'en_curso' || c.marcado_en_curso) {
+            badge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-300";
+            badge.textContent = "En curso";
+        } else if (c.estado === 'cerrado') {
+            badge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-900/30 text-emerald-800 dark:text-emerald-300";
+            badge.textContent = "Cerrado / Resuelto";
+        } else {
+            badge.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700";
+            badge.textContent = "Abierto";
+        }
+
+        // Botón Estrella En Curso Header
+        const starIcon = document.getElementById('icon-star-en-curso');
+        const starLabel = document.getElementById('label-star-en-curso');
+        const starBtn = document.getElementById('btn-toggle-en-curso');
+        if (c.marcado_en_curso) {
+            starIcon.className = "fas fa-star text-amber-500";
+            starLabel.textContent = "En Curso";
+            starBtn.className = "px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 bg-amber-50 dark:bg-amber-950/40 border-amber-300 text-amber-800 dark:text-amber-300";
+        } else {
+            starIcon.className = "far fa-star text-slate-400 dark:text-slate-500";
+            starLabel.textContent = "Marcar En Curso";
+            starBtn.className = "px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 bg-white dark:bg-slate-900 border-slate-200 text-slate-700 dark:text-slate-200 hover:border-amber-400";
+        }
+
+        // Helper inferior de canal
+        document.getElementById('chat-canal-helper').innerHTML = `<i class="${getCanalIcon(c.canal)} mr-1"></i> Respondiendo por <b>${c.canal_display}</b>`;
+
+        // Banner contextual de Mercado Libre si corresponde
+        const banner = document.getElementById('chat-ml-banner');
+        if (mlInfo) {
+            banner.classList.remove('hidden');
+            if (mlInfo.tipo === 'pregunta') {
+                document.getElementById('chat-ml-banner-text').textContent = `Pregunta sobre: ${mlInfo.ml_item_title || mlInfo.ml_item_id}`;
+                document.getElementById('chat-ml-banner-link').href = mlInfo.url || '#';
+            } else if (mlInfo.tipo === 'orden') {
+                document.getElementById('chat-ml-banner-text').textContent = `Mensajería de Venta: Pedido ML #${mlInfo.ml_order_id}`;
+                document.getElementById('chat-ml-banner-link').href = `/ui/ventas/ml?q=${mlInfo.ml_order_id}`;
+            }
+        } else {
+            banner.classList.add('hidden');
+        }
+    }
+
+    function renderMensajes(mensajes) {
+        const container = document.getElementById('chat-messages-container');
+        if (!mensajes || mensajes.length === 0) {
+            container.innerHTML = `<div class="text-center text-xs text-slate-400 dark:text-slate-500 py-10">No hay mensajes anteriores en esta conversación.</div>`;
+            return;
+        }
+
+        const wasScrolledBottom = container.scrollHeight - container.scrollTop <= container.clientHeight + 100;
+
+        container.innerHTML = mensajes.map(m => {
+            const esSaliente = (m.direccion === 'saliente');
+            return `
+                <div class="flex flex-col ${esSaliente ? 'items-end' : 'items-start'}">
+                    <div class="max-w-[85%] md:max-w-[70%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${esSaliente ? 'bg-indigo-600 text-white rounded-br-xs' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-xs'}">
+                        ${!esSaliente && m.remitente_nombre ? `<div class="font-bold text-[10px] text-indigo-500 mb-0.5">${escapeHtml(m.remitente_nombre)}</div>` : ''}
+                        
+                        <div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(m.texto)}</div>
+                        
+                        <div class="flex items-center justify-end gap-1 mt-1 text-[9px] ${esSaliente ? 'text-indigo-200' : 'text-slate-400 dark:text-slate-500'}">
+                            <span>${m.fecha}</span>
+                            ${esSaliente ? (m.estado_envio === 'fallido' ? '<i class="fas fa-exclamation-triangle text-amber-300" title="' + escapeHtml(m.error_detalle || 'Error') + '"></i>' : '<i class="fas fa-check-double text-[8px]"></i>') : ''}
+                        </div>
+                    </div>
+                </div>`;
+        }).join('');
+
+        if (wasScrolledBottom) {
+            container.scrollTop = container.scrollHeight;
+        }
+    }
+
+    // ── ENVIAR MENSAJE ──
+    async function enviarMensaje(e) {
+        if (e) e.preventDefault();
+        if (!conversacionActivaId) return;
+
+        const input = document.getElementById('chat-input-texto');
+        const texto = input.value.trim();
+        if (!texto) return;
+
+        const btn = document.getElementById('btn-enviar-msg');
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fas fa-spinner fa-spin text-xs"></i>`;
+
+        try {
+            const formData = new FormData();
+            formData.append('texto', texto);
+            formData.append('csrfmiddlewaretoken', csrfToken);
+
+            const resp = await fetch(`/chat/api/conversaciones/${conversacionActivaId}/enviar/`, {
+                method: 'POST',
+                body: formData,
+            });
+            const data = await resp.json();
+
+            if (data.ok) {
+                input.value = '';
+                await cargarMensajes(conversacionActivaId, false);
+                cargarConversaciones(true);
+            } else {
+                alert(`Error al enviar: ${data.error || 'Ocurrió un error inesperado'}`);
+            }
+        } catch (err) {
+            console.error("Error al enviar mensaje:", err);
+            alert("Error de conexión al enviar el mensaje.");
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = `<i class="fas fa-paper-plane text-xs"></i>`;
+        }
+    }
+
+    function manejarTeclaTexto(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            enviarMensaje();
+        }
+    }
+
+    // ── ACCIONES RÁPIDAS DE ESTADO (TOGGLE EN CURSO Y RESOLVER) ──
+    async function toggleEnCursoActivo() {
+        if (!conversacionActivaId) return;
+        await toggleEnCursoItem(conversacionActivaId);
+        await cargarMensajes(conversacionActivaId, false);
+    }
+
+    async function toggleEnCursoItem(id) {
+        try {
+            const formData = new FormData();
+            formData.append('csrfmiddlewaretoken', csrfToken);
+
+            const resp = await fetch(`/chat/api/conversaciones/${id}/toggle-en-curso/`, {
+                method: 'POST',
+                body: formData,
+            });
+            const data = await resp.json();
+            if (data.ok) {
+                cargarConversaciones(true);
+            }
+        } catch (e) {
+            console.error("Error toggling en curso:", e);
+        }
+    }
+
+    async function toggleNoLeidoActivo() {
+        if (!conversacionActivaId) return;
+        try {
+            const formData = new FormData();
+            formData.append('toggle_no_leido', '1');
+            formData.append('csrfmiddlewaretoken', csrfToken);
+
+            await fetch(`/chat/api/conversaciones/${conversacionActivaId}/cambiar-estado/`, {
+                method: 'POST',
+                body: formData,
+            });
+            cargarConversaciones(true);
+        } catch (e) {
+            console.error("Error marcando no leído:", e);
+        }
+    }
+
+    async function cambiarEstadoActivo(nuevoEstado) {
+        if (!conversacionActivaId) return;
+        try {
+            const formData = new FormData();
+            formData.append('estado', nuevoEstado);
+            formData.append('csrfmiddlewaretoken', csrfToken);
+
+            await fetch(`/chat/api/conversaciones/${conversacionActivaId}/cambiar-estado/`, {
+                method: 'POST',
+                body: formData,
+            });
+            await cargarMensajes(conversacionActivaId, false);
+            cargarConversaciones(true);
+        } catch (e) {
+            console.error("Error cambiando estado:", e);
+        }
+    }
+
+    // ── PANEL DE CONTEXTO ERP ──
+    function togglePanelContexto() {
+        const pane = document.getElementById('pane-contexto');
+        pane.classList.toggle('hidden');
+    }
+
+    function actualizarPanelContexto(cliente, conversacion) {
+        if (cliente) {
+            document.getElementById('ctx-cliente-nombre').textContent = cliente.nombre;
+            document.getElementById('ctx-cliente-tel').innerHTML = `<i class="fas fa-phone text-[10px]"></i> ${cliente.telefono || 'Sin teléfono'}`;
+            document.getElementById('ctx-cliente-email').innerHTML = `<i class="fas fa-envelope text-[10px]"></i> ${cliente.email || 'Sin email'}`;
+            document.getElementById('ctx-btn-ver-cliente').href = `/ui/clientes?q=${encodeURIComponent(cliente.nombre)}`;
+            document.getElementById('ctx-btn-nueva-venta').href = `/ui/ventas/nuevo-pedido?cliente_id=${cliente.id}`;
+
+            const pedidosContainer = document.getElementById('ctx-pedidos-list');
+            if (cliente.pedidos && cliente.pedidos.length > 0) {
+                pedidosContainer.innerHTML = cliente.pedidos.map(p => `
+                    <div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 text-[11px] flex items-center justify-between">
+                        <div>
+                            <span class="font-bold text-slate-700 dark:text-slate-200">#${p.id}</span> • $${p.monto_total}
+                            <div class="text-[9px] text-slate-400 dark:text-slate-500">${p.fecha_creacion} • ${p.estado_envio}</div>
+                        </div>
+                        <a href="/ventas/pedidos-produccion/?q=${p.id}" class="text-indigo-600 hover:underline text-[10px] font-bold">Ver</a>
+                    </div>
+                `).join('');
+            } else {
+                pedidosContainer.innerHTML = `<p class="text-slate-400 dark:text-slate-500 text-[11px] italic">Sin pedidos registrados.</p>`;
+            }
+        } else {
+            document.getElementById('ctx-cliente-nombre').textContent = conversacion.nombre_contacto || "No registrado";
+            document.getElementById('ctx-cliente-tel').innerHTML = `<i class="fas fa-phone text-[10px]"></i> ${conversacion.contacto_identificador || '-'}`;
+            document.getElementById('ctx-cliente-email').innerHTML = `<i class="fas fa-envelope text-[10px]"></i> Sin email`;
+            document.getElementById('ctx-pedidos-list').innerHTML = `<p class="text-slate-400 dark:text-slate-500 text-[11px] italic">Cliente no vinculado aún a la base de Flexible.</p>`;
+        }
+
+        document.getElementById('ctx-notas-internas').value = conversacion.notas_internas || '';
+    }
+
+    async function guardarNotasInternas() {
+        if (!conversacionActivaId) return;
+        const notas = document.getElementById('ctx-notas-internas').value;
+        const formData = new FormData();
+        formData.append('notas', notas);
+        formData.append('csrfmiddlewaretoken', csrfToken);
+
+        await fetch(`/chat/api/conversaciones/${conversacionActivaId}/guardar-notas/`, {
+            method: 'POST',
+            body: formData,
+        });
+        alert('Nota guardada.');
+    }
+
+    // ── SINCRONIZAR MERCADO LIBRE ──
+    async function sincronizarML() {
+        const icon = document.getElementById('icon-sync-ml');
+        icon.classList.add('fa-spin');
+        try {
+            const formData = new FormData();
+            formData.append('csrfmiddlewaretoken', csrfToken);
+
+            const resp = await fetch(`/chat/api/sincronizar-ml/`, {
+                method: 'POST',
+                body: formData,
+            });
+            const data = await resp.json();
+            cargarConversaciones(true);
+            alert(`Sincronización completada.`);
+        } catch (e) {
+            console.error("Error en sincro ML:", e);
+        } finally {
+            icon.classList.remove('fa-spin');
+        }
+    }
+
+    function volverAListaMobile() {
+        document.getElementById('chat-active-container').classList.add('hidden');
+        document.getElementById('chat-empty-state').classList.remove('hidden');
+    }
+
+    // ── HELPERS VISUALES ──
+    function getCanalColor(canal) {
+        switch (canal) {
+            case 'whatsapp': return { bg: 'bg-emerald-600', badge: 'bg-emerald-500' };
+            case 'instagram': return { bg: 'bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600', badge: 'bg-pink-600' };
+            case 'facebook': return { bg: 'bg-blue-600', badge: 'bg-blue-600' };
+            case 'ml_pregunta': return { bg: 'bg-yellow-500', badge: 'bg-yellow-500' };
+            case 'ml_orden': return { bg: 'bg-amber-600', badge: 'bg-amber-600' };
+            default: return { bg: 'bg-slate-600', badge: 'bg-slate-500' };
+        }
+    }
+
+    function getCanalIcon(canal) {
+        switch (canal) {
+            case 'whatsapp': return 'fab fa-whatsapp';
+            case 'instagram': return 'fab fa-instagram';
+            case 'facebook': return 'fab fa-facebook-messenger';
+            case 'ml_pregunta': return 'fas fa-question';
+            case 'ml_orden': return 'fas fa-box';
+            default: return 'fas fa-comment';
+        }
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+        return text.replace(/[&<>"']/g, m => map[m]);
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}ML Ítems Pendientes — {{ app_name }}{% endblock %}
+{% block page_title %}ML Ítems Pendientes de Vínculo ({{ total_pendientes }}){% endblock %}
+{% block content %}
+<div class="space-y-4">
+    <div class="flex justify-end gap-2">
+        <a href="/ui/ml" class="btn btn-xs btn-outline">Volver a ML</a>
+    </div>
+    <div id="res-ml-pend" class="text-xs"></div>
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-x-auto shadow-sm">
+        <table class="table table-xs w-full">
+            <thead>
+                <tr class="text-xs uppercase text-slate-500">
+                    <th>Orden ML</th>
+                    <th>Item ML</th>
+                    <th>Título</th>
+                    <th>Cant / Precio</th>
+                    <th>Vincular a Modelo</th>
+                    <th class="text-right">Descartar</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for it in items %}
+                <tr class="hover">
+                    <td class="font-mono">{{ it.ml_order_id }}</td>
+                    <td class="font-mono">{{ it.ml_item_id }}</td>
+                    <td class="font-medium">{{ it.ml_item_title }}</td>
+                    <td class="font-mono">{{ it.quantity }} × ${{ it.unit_price }}</td>
+                    <td>
+                        <form hx-post="/ui/ml/pendientes/vincular" hx-target="#res-ml-pend" hx-swap="innerHTML" class="flex items-center gap-1">
+                            <input type="hidden" name="pending_id" value="{{ it.id }}" />
+                            <select name="modelo_id" required class="select select-bordered select-xs w-48">
+                                <option value="">Seleccionar modelo...</option>
+                                {% for m in modelos %}
+                                <option value="{{ m.id }}">{{ m.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                            <select name="listing_type_id" class="select select-bordered select-xs">
+                                <option value="gold_special">Clásica</option>
+                                <option value="gold_pro">Premium</option>
+                            </select>
+                            <button type="submit" class="btn btn-xs btn-primary">Vincular</button>
+                        </form>
+                    </td>
+                    <td class="text-right">
+                        <button hx-post="/ui/ml/pendientes/descartar?id={{ it.id }}"
+                                hx-target="closest tr"
+                                hx-swap="outerHTML"
+                                class="btn btn-xs btn-ghost text-rose-600">Descartar</button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="text-center py-6 text-slate-400">No hay ítems pendientes de vínculo.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

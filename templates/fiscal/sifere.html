@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}SIFERE / Convenio Multilateral — {{ app_name }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-map mr-2"></i> <a href="/ui/fiscal" class="hover:text-slate-700 dark:hover:text-slate-200">Fiscal</a> / SIFERE{% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto space-y-6">
+
+    <!-- Header + Selector -->
+    <div class="flex items-center justify-between flex-wrap gap-4">
+        <div>
+            <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100">
+                <i class="fas fa-map text-orange-500 mr-2"></i> SIFERE / Convenio Multilateral
+            </h2>
+            {% if prorrateo.nro_inscripcion_cm %}
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">CM Nro: <span class="font-mono font-bold">{{ prorrateo.nro_inscripcion_cm }}</span></p>
+            {% endif %}
+        </div>
+        <form method="get" class="flex items-center gap-2">
+            <input type="month" name="periodo" value="{{ periodo }}"
+                   class="border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-orange-500 outline-none transition">
+            <button type="submit" class="btn-action-orange px-4 py-2 text-sm">
+                <i class="fas fa-search mr-1"></i> Ver
+            </button>
+        </form>
+    </div>
+
+    <!-- Totales -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5">
+            <div class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase mb-1">Ingresos Totales</div>
+            <div class="text-xl font-black text-slate-800 dark:text-slate-100">${{ prorrateo.ingresos_total|round(2) }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5">
+            <div class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase mb-1">Impuesto Total</div>
+            <div class="text-xl font-black text-orange-600">${{ prorrateo.total_impuesto|round(2) }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5">
+            <div class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase mb-1">Pagos a Cuenta</div>
+            <div class="text-xl font-black text-green-600">${{ prorrateo.total_pagos_cuenta|round(2) }}</div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-5">
+            <div class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase mb-1">Saldo a Pagar</div>
+            <div class="text-xl font-black {% if prorrateo.total_saldo > 0 %}text-red-600{% else %}text-green-600{% endif %}">
+                ${{ prorrateo.total_saldo|round(2) }}
+            </div>
+        </div>
+    </div>
+
+    {% if prorrateo.sin_jurisdiccion > 0 %}
+    <div class="bg-yellow-50 dark:bg-yellow-950/40 border border-yellow-200 dark:border-yellow-800 rounded-xl p-3 text-sm text-yellow-800 dark:text-yellow-300 flex items-center gap-2">
+        <i class="fas fa-exclamation-triangle"></i>
+        <span><strong>${{ prorrateo.sin_jurisdiccion|round(2) }}</strong> en ventas sin jurisdicción asignada. Asigná jurisdicción a esos comprobantes para un prorrateo correcto.</span>
+    </div>
+    {% endif %}
+
+    <!-- Tabla de prorrateo por jurisdicción -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Jurisdicción</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Ingresos</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Coef.</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Base Imponible</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Alícuota</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Impuesto</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Pagos a Cta.</th>
+                        <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase">Saldo</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    {% for j in prorrateo.jurisdicciones %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+                        <td class="px-4 py-3">
+                            <span class="font-mono text-slate-500 dark:text-slate-400 text-xs mr-1">{{ j.jurisdiccion.codigo }}</span>
+                            <span class="font-medium text-slate-800 dark:text-slate-100">{{ j.jurisdiccion.nombre }}</span>
+                        </td>
+                        <td class="px-4 py-3 text-right font-mono text-slate-700 dark:text-slate-200">${{ j.ingresos|round(2) }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-slate-500 dark:text-slate-400">{{ j.coeficiente|round(4) }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-slate-700 dark:text-slate-200">${{ j.base_imponible|round(2) }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-orange-600">{{ j.alicuota|round(4) }}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold text-orange-700 dark:text-orange-300">${{ j.impuesto|round(2) }}</td>
+                        <td class="px-4 py-3 text-right font-mono text-green-600">${{ j.pagos_cuenta|round(2) }}</td>
+                        <td class="px-4 py-3 text-right font-mono font-bold {% if j.saldo > 0 %}text-red-600{% else %}text-green-600{% endif %}">
+                            ${{ j.saldo|round(2) }}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="8" class="px-4 py-12 text-center">
+                            <i class="fas fa-map text-slate-300 dark:text-slate-600 text-3xl mb-3"></i>
+                            <p class="text-sm text-slate-500 dark:text-slate-400">No hay jurisdicciones activas. Activá las jurisdicciones en <a href="/ui/fiscal/jurisdicciones" class="text-orange-600 font-bold hover:underline">Ajustes</a>.</p>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Descargas -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
+        <h3 class="text-sm font-bold text-slate-700 dark:text-slate-200 mb-4">
+            <i class="fas fa-download text-orange-500 mr-1"></i> Exportar
+        </h3>
+        <div class="flex flex-wrap gap-3">
+            <a href="/ui/fiscal/sifere?periodo={{ periodo }}&download=sifere"
+               class="btn-action-orange inline-flex items-center gap-2 px-5 py-2.5 text-sm shadow-sm">
+                <i class="fas fa-file-export"></i> Descargar SIFERE (TXT)
+            </a>
+            <a href="/ui/fiscal/libro-iva?periodo={{ periodo }}"
+               class="btn-action-slate inline-flex items-center gap-2 px-5 py-2.5 text-sm shadow-sm">
+                <i class="fas fa-book"></i> Ver Libro IVA
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
