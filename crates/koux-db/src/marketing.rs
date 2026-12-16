@@ -599,23 +599,23 @@ pub async fn creative_redactar_copys_instagram(
 
     let copy_artesanal = format!(
         "El cuero de verdad no se desgasta con los meses: envejece con vos y se pone mejor cada año. ✨\n\n\
-         Diseñamos cada par de {nombre} en nuestro taller de Buenos Aires, seleccionando cuero vacuno legítimo \
-         y cuidando cada costura para lograr ese balance justo entre carácter, nobleza y comodidad urbana.\n\
+         Confeccionamos cada campera {nombre} en nuestro taller de Buenos Aires, seleccionando cuero legítimo \
+         y cuidando cada costura y herraje para lograr ese balance justo entre carácter, abrigo y diseño urbano.\n\
          {texto_fin}\n\n\
          Descubrí tu talle en el link de nuestra bio o en koux.com.ar 🖤"
     );
 
     let copy_directo = format!(
-        "¿Calzado de cuero que podés usar todo el día sin acordarte de que lo tenés puesto? 👞\n\n\
-         Los {nombre} combinan la presencia del cuero auténtico con una horma anatómica blanda que se adapta a tu pie desde la primera puesta.\n\n\
-         ¿Dudas con tu talle? Medís tu pie en 10 segundos con nuestra guía. Y si no te calza perfecto, el primer cambio te lo hacemos gratis a domicilio. 😉\n\
+        "¿Una campera de cuero que te calce impecable desde el primer día? 🧥\n\n\
+         La {nombre} combina la presencia del cuero auténtico con un calce pensado para usar todos los días sin rigidez.\n\n\
+         ¿Dudas con tu talle? Te ayudamos en 10 segundos con nuestra tabla de medidas. Y si no te calza perfecto, el primer cambio es gratis. 😉\n\
          {texto_fin}\n\n\
-         Tocá 'Comprar ahora' y asegurá tu par antes de que se agote la tanda."
+         Tocá 'Comprar ahora' y asegurá tu talle antes de que se agote la tanda."
     );
 
     let copy_reels = format!(
-        "Nobleza, diseño argentino y cuero vacuno genuino. 🖤\n\n\
-         Los nuevos {nombre} están listos para acompañarte en todos tus looks de la semana.\n\
+        "Nobleza, diseño argentino y cuero genuino. 🖤\n\n\
+         La {nombre} está lista para acompañarte en todos tus looks de la semana.\n\
          {texto_fin}\n\n\
          Elegí tu talle hoy en koux.com.ar"
     );
@@ -651,7 +651,7 @@ pub async fn creative_redactar_copys_instagram(
                 ],
             },
         ],
-        hashtags_recomendados: "#Koux #CalzadoDeCuero #CueroArgentino #ZapatosDeCuero #ModaArgentina #IndustriaNacional".to_string(),
+        hashtags_recomendados: "#Koux #CamperasDeCuero #CueroArgentino #IndumentariaDeCuero #ModaArgentina #IndustriaNacional".to_string(),
     })
 }
 

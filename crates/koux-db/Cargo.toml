@@ -9,5 +9,6 @@ chrono.workspace = true
 koux-core = { path = "../koux-core" }
 rust_decimal.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 sqlx.workspace = true
 tokio.workspace = true

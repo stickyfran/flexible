@@ -5,6 +5,7 @@ pub mod competencia;
 pub mod costos;
 pub mod fiscal;
 pub mod marketing;
+pub mod meta;
 pub mod ml;
 pub mod notificaciones;
 pub mod produccion;
@@ -71,6 +72,12 @@ pub use marketing::{
     ClienteInactivoRow, ClienteLtvRow, ClienteReactivacionInfo, ClientesInactivosReport,
     CopyVariante, CopysInstagramReport, MensajeReactivacionReport, PropuestaReactivacionRow,
     SimuladorDescuentosReport,
+};
+pub use meta::{
+    create_meta_publicacion, ensure_meta_schema, get_meta_ads_dashboard, get_meta_config,
+    list_meta_publicaciones, mark_meta_publicacion_result, upsert_meta_campaign, upsert_meta_config,
+    upsert_meta_insight_diario, vincular_campana_modelo, MetaAdsDashboardReport,
+    MetaAdsInsightSerieRow, MetaCampanaDashboardRow, MetaConfigRow, MetaPublicacionRow,
 };
 pub use ml::{
     ml_aplicar_status_updates, ml_auto_archivar, ml_descartar_pending_item,
@@ -230,6 +237,25 @@ pub async fn get_ml_pull_credentials(pool: &MySqlPool) -> Result<(String, String
             r.get::<Option<String>, _>("ml_pull_url").unwrap_or_default(),
             r.get::<Option<String>, _>("ml_pull_api_key").unwrap_or_default(),
             r.get::<Option<String>, _>("ml_pull_api_secret").unwrap_or_default(),
+        ),
+        None => (String::new(), String::new(), String::new()),
+    })
+}
+
+pub async fn get_woo_credentials(pool: &MySqlPool) -> Result<(String, String, String)> {
+    use sqlx::Row;
+    let row = sqlx::query(
+        "SELECT woo_base_url, woo_consumer_key, woo_consumer_secret \
+         FROM produccion_configuracionintegraciones LIMIT 1",
+    )
+    .fetch_optional(pool)
+    .await?;
+
+    Ok(match row {
+        Some(r) => (
+            r.get::<Option<String>, _>("woo_base_url").unwrap_or_default(),
+            r.get::<Option<String>, _>("woo_consumer_key").unwrap_or_default(),
+            r.get::<Option<String>, _>("woo_consumer_secret").unwrap_or_default(),
         ),
         None => (String::new(), String::new(), String::new()),
     })

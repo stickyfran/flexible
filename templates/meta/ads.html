@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Meta Ads &amp; Rentabilidad Real — {{ app_name }}{% endblock %}
+{% block header_title %}<i class="fas fa-bullhorn text-indigo-500 mr-2"></i>Meta Ads — Rentabilidad Real Koux{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-2">
+            <a href="/ui/meta" class="px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">← Resumen Meta</a>
+            <a href="/ui/costos/be-roas" class="px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">Calculadora BE-ROAS</a>
+        </div>
+        <div class="flex items-center gap-2">
+            <form method="post" action="/ui/meta/ads/sync">
+                <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700">↻ Sincronizar Meta Ads</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Gráfico Chart.js Gasto vs Ingresos -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+        <h2 class="text-sm font-bold mb-3">Evolución Diaria: Gasto Ads vs Ventas Atribuidas (Últimos {{ dias }}d)</h2>
+        <div class="h-64"><canvas id="chartMetaAds"></canvas></div>
+    </div>
+
+    <!-- Tabla de Campañas cruzadas con BE-ROAS y Stock Koux -->
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-x-auto">
+        <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase">
+                <tr>
+                    <th class="px-3 py-3">Campaña</th>
+                    <th class="px-3 py-3">Estado</th>
+                    <th class="px-3 py-3">Modelo Koux (Stock)</th>
+                    <th class="px-3 py-3 text-right">Gasto ARS</th>
+                    <th class="px-3 py-3 text-right">Compras / CPA</th>
+                    <th class="px-3 py-3 text-right">ROAS vs BE-ROAS</th>
+                    <th class="px-3 py-3 text-right">Ganancia Neta Est.</th>
+                    <th class="px-3 py-3 text-right">Control</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                {% for c in ads.campanas %}
+                <tr>
+                    <td class="px-3 py-3">
+                        <div class="font-bold text-slate-800 dark:text-slate-100">{{ c.nombre }}</div>
+                        <div class="text-[10px] text-slate-400">{{ c.meta_campaign_id }} · {{ c.objetivo }}</div>
+                    </td>
+                    <td class="px-3 py-3">
+                        <span class="px-2 py-0.5 rounded-full font-bold {% if c.estado == 'ACTIVE' %}bg-emerald-100 text-emerald-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ c.estado }}</span>
+                    </td>
+                    <td class="px-3 py-3">
+                        <form method="post" action="/ui/meta/ads/vincular-modelo" class="flex items-center gap-1">
+                            <input type="hidden" name="campana_id" value="{{ c.id }}">
+                            <select name="modelo_id" onchange="this.form.submit()" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-[11px] max-w-[180px]">
+                                <option value="">— Vincular modelo —</option>
+                                {% for m in modelos %}
+                                <option value="{{ m.id }}" {% if c.modelo_id == m.id %}selected{% endif %}>{{ m.label }}</option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                        {% if c.modelo_id %}
+                        <div class="text-[10px] mt-0.5 {% if c.stock_disponible == 0 %}text-rose-600 font-bold{% else %}text-slate-400{% endif %}">Stock local: {{ c.stock_disponible }} u.</div>
+                        {% endif %}
+                    </td>
+                    <td class="px-3 py-3 text-right font-semibold">${{ c.gasto_ars|pesos }}</td>
+                    <td class="px-3 py-3 text-right">{{ c.compras_meta }} <div class="text-[10px] text-slate-400">CPA ${{ c.cpa_meta_ars|pesos }}</div></td>
+                    <td class="px-3 py-3 text-right">
+                        <span class="font-bold {% if c.estado_rentabilidad == 'BAJO_BE' %}text-rose-600{% elif c.estado_rentabilidad == 'RENTABLE' %}text-emerald-600{% else %}text-slate-700{% endif %}">{{ c.roas_meta }}x</span>
+                        {% if c.be_roas > 0 %}<div class="text-[10px] text-slate-400">BE: {{ c.be_roas }}x · MaxCPA: ${{ c.max_cpa_ars|pesos }}</div>{% endif %}
+                    </td>
+                    <td class="px-3 py-3 text-right font-bold {% if c.ganancia_neta_estimada_ars < 0 %}text-rose-600{% else %}text-emerald-600{% endif %}">
+                        ${{ c.ganancia_neta_estimada_ars|pesos }}
+                    </td>
+                    <td class="px-3 py-3 text-right whitespace-nowrap">
+                        <form method="post" action="/ui/meta/ads/campanas/{{ c.id }}/estado" class="inline">
+                            {% if c.estado == 'ACTIVE' %}
+                            <input type="hidden" name="estado" value="PAUSED">
+                            <button type="submit" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-bold">Pausar</button>
+                            {% else %}
+                            <input type="hidden" name="estado" value="ACTIVE">
+                            <button type="submit" class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold">Activar</button>
+                            {% endif %}
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="px-4 py-8 text-center text-slate-400">Sin campañas sincronizadas aún. Configurá Meta Ads y tocá "Sincronizar Meta Ads".</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+<script src="/static/js/chart.min.js"></script>
+<script>
+kouxReady(async function() {
+    var ctx = document.getElementById('chartMetaAds');
+    if (!ctx || typeof Chart === 'undefined') return;
+    try {
+        var r = await fetch('/api/meta/insights?dias={{ dias }}');
+        var data = await r.json();
+        var serie = (data && data.serie_diaria) ? data.serie_diaria : [];
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: serie.map(function(s){ return s.fecha; }),
+                datasets: [
+                    { label: 'Gasto ARS', data: serie.map(function(s){ return Number(s.gasto_ars); }), backgroundColor: 'rgba(244,63,94,0.75)' },
+                    { label: 'Ingresos Meta ARS', data: serie.map(function(s){ return Number(s.valor_compras_ars); }), backgroundColor: 'rgba(16,185,129,0.75)' }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+    } catch (e) {}
+});
+</script>
+{% endblock %}

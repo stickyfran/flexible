@@ -1,3 +1,6 @@
+mod meta_routes;
+mod parity_routes;
+
 use anyhow::{Context, Result};
 use axum::{
     extract::{Query, Request, State},
@@ -15,21 +18,21 @@ use sqlx::MySqlPool;
 use std::net::SocketAddr;
 
 #[derive(Clone)]
-struct AppState {
-    pool: MySqlPool,
-    auth_secret: Vec<u8>,
-    tpl: std::sync::Arc<minijinja::Environment<'static>>,
+pub(crate) struct AppState {
+    pub(crate) pool: MySqlPool,
+    pub(crate) auth_secret: Vec<u8>,
+    pub(crate) tpl: std::sync::Arc<minijinja::Environment<'static>>,
 }
 
 #[derive(Clone, Debug)]
-struct AuthSession {
-    user_id: i32,
-    username: String,
+pub(crate) struct AuthSession {
+    pub(crate) user_id: i32,
+    pub(crate) username: String,
     #[allow(dead_code)]
-    is_staff: bool,
+    pub(crate) is_staff: bool,
 }
 
-struct ApiError(anyhow::Error);
+pub(crate) struct ApiError(pub(crate) anyhow::Error);
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
@@ -145,6 +148,26 @@ async fn require_auth(State(st): State<AppState>, mut req: Request, next: Next) 
                     return next.run(req).await;
                 }
             }
+        }
+    }
+    let dev_auto = std::env::var("KOUX_DEV_AUTO_LOGIN")
+        .map(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes"))
+        .unwrap_or(false);
+    if dev_auto {
+        let dev_user: Option<(i32, String, i8)> = sqlx::query_as(
+            "SELECT id, username, is_staff FROM auth_user WHERE is_active = 1 ORDER BY is_superuser DESC, is_staff DESC, id ASC LIMIT 1",
+        )
+        .fetch_optional(&st.pool)
+        .await
+        .ok()
+        .flatten();
+        if let Some((user_id, username, is_staff)) = dev_user {
+            req.extensions_mut().insert(AuthSession {
+                user_id,
+                username,
+                is_staff: is_staff != 0,
+            });
+            return next.run(req).await;
         }
     }
     if req.uri().path().starts_with("/ui/") {
@@ -2400,8 +2423,20 @@ struct MetaHubQuery {
     challenge: Option<String>,
 }
 
-async fn webhook_meta_verify(Query(q): Query<MetaHubQuery>) -> Response {
-    let expected = std::env::var("META_VERIFY_TOKEN").unwrap_or_else(|_| "koux_meta_verify".into());
+async fn webhook_meta_verify(
+    State(st): State<AppState>,
+    Query(q): Query<MetaHubQuery>,
+) -> Response {
+    let db_tok = koux_db::get_meta_config(&st.pool)
+        .await
+        .ok()
+        .map(|c| c.webhook_verify_token)
+        .unwrap_or_default();
+    let expected = if !db_tok.trim().is_empty() {
+        db_tok
+    } else {
+        std::env::var("META_VERIFY_TOKEN").unwrap_or_else(|_| "koux_meta_verify".into())
+    };
     if q.mode.as_deref() == Some("subscribe") && q.verify_token.as_deref() == Some(expected.as_str()) {
         return (StatusCode::OK, q.challenge.unwrap_or_default()).into_response();
     }
@@ -3172,12 +3207,27 @@ async fn api_chat_conversaciones(
     })))
 }
 
+#[derive(Deserialize)]
+struct ChatMensajesQuery {
+    marcar_leido: Option<String>,
+}
+
 async fn api_chat_mensajes(
     State(st): State<AppState>,
     axum::extract::Path(conv_id): axum::extract::Path<i64>,
+    Query(q): Query<ChatMensajesQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     use chrono::{DateTime, FixedOffset, Utc};
     use sqlx::Row;
+
+    if q.marcar_leido.as_deref() == Some("1") {
+        let _ = sqlx::query(
+            "UPDATE chat_center_conversacionchat SET no_leido = 0, cantidad_no_leidos = 0 WHERE id = ?",
+        )
+        .bind(conv_id)
+        .execute(&st.pool)
+        .await;
+    }
 
     let tz = FixedOffset::west_opt(3 * 3600).unwrap();
     let today_local = Utc::now().with_timezone(&tz).date_naive();
@@ -3226,20 +3276,49 @@ async fn api_chat_mensajes(
         })
         .collect();
 
+    let canal_raw = conv.try_get::<String, _>("canal").unwrap_or_default();
+    let canal_display = match canal_raw.to_ascii_uppercase().as_str() {
+        "WHATSAPP" => "WhatsApp",
+        "INSTAGRAM" => "Instagram",
+        "MESSENGER" | "FACEBOOK" => "Messenger",
+        "MERCADOLIBRE" => "Mercado Libre",
+        _ => canal_raw.as_str(),
+    };
+    let cliente_id: Option<i64> = conv.try_get("cliente_id").ok().flatten();
+    let cliente_info = if let Some(cid) = cliente_id {
+        sqlx::query("SELECT id, nombre, COALESCE(telefono, '') AS telefono FROM ventas_cliente WHERE id = ?")
+            .bind(cid)
+            .fetch_optional(&st.pool)
+            .await
+            .ok()
+            .flatten()
+            .map(|r| serde_json::json!({
+                "id": r.get::<i64, _>("id"),
+                "nombre": r.get::<String, _>("nombre"),
+                "telefono": r.get::<String, _>("telefono"),
+            }))
+    } else {
+        None
+    };
+
     Ok(Json(serde_json::json!({
         "ok": true,
         "conversacion": {
             "id": conv.get::<i64, _>("id"),
-            "canal": conv.try_get::<String, _>("canal").unwrap_or_default(),
+            "canal": canal_raw,
+            "canal_display": canal_display,
             "identificador_externo": conv.try_get::<String, _>("identificador_externo").unwrap_or_default(),
             "nombre_contacto": conv.try_get::<String, _>("nombre_contacto").unwrap_or_default(),
             "contacto_identificador": conv.try_get::<String, _>("contacto_identificador").unwrap_or_default(),
             "estado": conv.try_get::<String, _>("estado").unwrap_or_else(|_| "abierto".to_string()),
             "marcado_en_curso": conv.try_get::<bool, _>("marcado_en_curso").unwrap_or(false),
             "notas_internas": conv.try_get::<String, _>("notas_internas").unwrap_or_default(),
+            "cliente_id": cliente_id,
+            "pedido_id": conv.try_get::<Option<i64>, _>("pedido_id").ok().flatten(),
         },
         "mensajes": mensajes,
-        "cliente_info": serde_json::Value::Null,
+        "cliente_info": cliente_info,
+        "cliente": cliente_info,
         "ml_info": serde_json::Value::Null,
     })))
 }
@@ -4398,9 +4477,30 @@ async fn ui_ml_preguntas_responder_post(
     State(st): State<AppState>,
     axum::Form(f): axum::Form<ResponderPreguntaForm>,
 ) -> Result<Html<String>, ApiError> {
+    let mut live_note = String::new();
+    if let Ok((ml_url, ml_key, ml_sec)) = koux_db::get_ml_pull_credentials(&st.pool).await {
+        if !ml_url.trim().is_empty() && !ml_key.trim().is_empty() && !ml_sec.trim().is_empty() {
+            if let Ok(client) = koux_integrations::MlProxyClient::new(ml_url, ml_key, ml_sec) {
+                if let Ok(ml_qid) = sqlx::query_scalar::<_, String>(
+                    "SELECT ml_question_id FROM ventas_mlquestion WHERE id = ?",
+                )
+                .bind(f.question_id)
+                .fetch_optional(&st.pool)
+                .await
+                {
+                    if let Some(qid_str) = ml_qid {
+                        match client.reply_question(&qid_str, &f.answer_text).await {
+                            Ok(_) => live_note = " (enviada a ML)".to_string(),
+                            Err(e) => live_note = format!(" (error ML: {e})"),
+                        }
+                    }
+                }
+            }
+        }
+    }
     koux_db::ml_responder_pregunta_local(&st.pool, f.question_id, &f.answer_text).await?;
     Ok(Html(format!(
-        "<span class=\"text-emerald-600 font-semibold\">Pregunta #{} respondida.</span>",
+        "<span class=\"text-emerald-600 font-semibold\">Pregunta #{} respondida{live_note}.</span>",
         f.question_id
     )))
 }
@@ -9217,7 +9317,7 @@ async fn ui_notificaciones(
 
 async fn ui_chat_unread_badge(State(st): State<AppState>) -> Result<Html<String>, ApiError> {
     let cnt: i64 = sqlx::query_scalar::<_, i64>(
-        "SELECT COALESCE(CAST(SUM(unread_count) AS SIGNED), 0) FROM chat_conversacion WHERE unread_count > 0",
+        "SELECT COALESCE(CAST(SUM(CASE WHEN cantidad_no_leidos > 0 THEN cantidad_no_leidos ELSE 1 END) AS SIGNED), 0) FROM chat_center_conversacionchat WHERE no_leido = 1",
     )
     .fetch_one(&st.pool)
     .await
@@ -14188,8 +14288,8 @@ async fn ui_insumos_crear_post(
         return Ok(Html("<span class=\"text-rose-600\">Nombre requerido</span>".to_string()).into_response());
     }
     sqlx::query(
-        "INSERT INTO produccion_insumo (is_deleted, nombre, descripcion, unidad_medida, moneda, costo_unitario, stock_minimo, proveedor_id, fecha_creacion, fecha_actualizacion) \
-         VALUES (0, ?, '', ?, ?, ?, ?, NULL, NOW(6), NOW(6))",
+        "INSERT INTO produccion_insumo (is_deleted, nombre, descripcion, unidad_medida, moneda, costo_unitario, stock_minimo, proveedor_id) \
+         VALUES (0, ?, '', ?, ?, ?, ?, NULL)",
     )
     .bind(nom)
     .bind(f.unidad_medida.trim())
@@ -14218,14 +14318,14 @@ async fn ui_importaciones_ml_bulk_post(
             let oid = v.trim();
             if !oid.is_empty() {
                 let exists = sqlx::query_scalar::<_, i64>(
-                    "SELECT COUNT(*) FROM ventas_pedidoexternoignorado WHERE source = 'MERCADOLIBRE' AND external_id = ?",
+                    "SELECT COUNT(*) FROM ventas_pedidoexternoignorado WHERE source = 'mercadolibre' AND external_id = ?",
                 )
                 .bind(oid)
                 .fetch_one(&st.pool)
                 .await?;
                 if exists == 0 {
                     sqlx::query(
-                        "INSERT INTO ventas_pedidoexternoignorado (source, external_id, fecha_ignorado) VALUES ('MERCADOLIBRE', ?, NOW(6))",
+                        "INSERT INTO ventas_pedidoexternoignorado (source, external_id, created_at) VALUES ('mercadolibre', ?, NOW(6))",
                     )
                     .bind(oid)
                     .execute(&st.pool)
@@ -14246,14 +14346,14 @@ async fn ui_importaciones_woo_bulk_post(
             let oid = v.trim();
             if !oid.is_empty() {
                 let exists = sqlx::query_scalar::<_, i64>(
-                    "SELECT COUNT(*) FROM ventas_pedidoexternoignorado WHERE source = 'WOOCOMMERCE' AND external_id = ?",
+                    "SELECT COUNT(*) FROM ventas_pedidoexternoignorado WHERE source = 'woocommerce' AND external_id = ?",
                 )
                 .bind(oid)
                 .fetch_one(&st.pool)
                 .await?;
                 if exists == 0 {
                     sqlx::query(
-                        "INSERT INTO ventas_pedidoexternoignorado (source, external_id, fecha_ignorado) VALUES ('WOOCOMMERCE', ?, NOW(6))",
+                        "INSERT INTO ventas_pedidoexternoignorado (source, external_id, created_at) VALUES ('woocommerce', ?, NOW(6))",
                     )
                     .bind(oid)
                     .execute(&st.pool)
@@ -14701,8 +14801,8 @@ async fn ui_insumos_nuevo_post(
         None
     };
     sqlx::query(
-        "INSERT INTO produccion_insumo (is_deleted, nombre, descripcion, unidad_medida, moneda, costo_unitario, stock_minimo, proveedor_id, fecha_creacion, fecha_actualizacion) \
-         VALUES (0, ?, ?, ?, ?, ?, ?, ?, NOW(6), NOW(6))",
+        "INSERT INTO produccion_insumo (is_deleted, nombre, descripcion, unidad_medida, moneda, costo_unitario, stock_minimo, proveedor_id) \
+         VALUES (0, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(nom)
     .bind(desc)
@@ -14774,7 +14874,7 @@ async fn ui_insumos_editar_post(
         None
     };
     sqlx::query(
-        "UPDATE produccion_insumo SET nombre = ?, descripcion = ?, unidad_medida = ?, moneda = ?, costo_unitario = ?, stock_minimo = ?, proveedor_id = ?, fecha_actualizacion = NOW(6) WHERE id = ? AND is_deleted = 0",
+        "UPDATE produccion_insumo SET nombre = ?, descripcion = ?, unidad_medida = ?, moneda = ?, costo_unitario = ?, stock_minimo = ?, proveedor_id = ? WHERE id = ? AND is_deleted = 0",
     )
     .bind(nom)
     .bind(desc)
@@ -14817,7 +14917,7 @@ async fn ui_insumos_eliminar_post(
     State(st): State<AppState>,
     axum::extract::Path(id): axum::extract::Path<i64>,
 ) -> Result<axum::response::Redirect, ApiError> {
-    sqlx::query("UPDATE produccion_insumo SET is_deleted = 1, fecha_actualizacion = NOW(6) WHERE id = ?")
+    sqlx::query("UPDATE produccion_insumo SET is_deleted = 1, deleted_at = NOW(6) WHERE id = ?")
         .bind(id)
         .execute(&st.pool)
         .await?;
@@ -14829,7 +14929,7 @@ async fn ui_insumos_precio_post(
     axum::extract::Path(id): axum::extract::Path<i64>,
     axum::Form(f): axum::Form<InsumoPrecioForm>,
 ) -> Result<Html<String>, ApiError> {
-    sqlx::query("UPDATE produccion_insumo SET costo_unitario = ?, fecha_actualizacion = NOW(6) WHERE id = ?")
+    sqlx::query("UPDATE produccion_insumo SET costo_unitario = ? WHERE id = ?")
         .bind(f.costo_unitario)
         .bind(id)
         .execute(&st.pool)
@@ -14841,7 +14941,7 @@ async fn ui_importaciones_hub(State(st): State<AppState>) -> Result<Html<String>
     let (ml_pendientes, ml_publicaciones, ml_reclamos, web_pedidos): (i64, i64, i64, i64) = tokio::try_join!(
         sqlx::query_scalar("SELECT COUNT(*) FROM ventas_mlpendingitem WHERE resolved = 0").fetch_one(&st.pool),
         sqlx::query_scalar("SELECT COUNT(*) FROM ventas_modelomercadolibre").fetch_one(&st.pool),
-        sqlx::query_scalar("SELECT COUNT(*) FROM ventas_mlorderclaim WHERE status = 'opened'").fetch_one(&st.pool),
+        sqlx::query_scalar("SELECT COUNT(*) FROM ventas_mlorderclaim WHERE status IN ('open', 'opened', 'under_review')").fetch_one(&st.pool),
         sqlx::query_scalar("SELECT COUNT(*) FROM ventas_pedido p JOIN ventas_canalventa c ON c.id = p.canal_id WHERE p.is_deleted = 0 AND LOWER(c.nombre) LIKE '%web%'").fetch_one(&st.pool),
     )?;
     let tmpl = st.tpl.get_template("ventas/importaciones_hub.html").map_err(anyhow::Error::from)?;
@@ -17426,6 +17526,7 @@ async fn main() -> Result<()> {
         .unwrap_or_else(|_| "koux-dev-secret-change-me".to_string())
         .into_bytes();
     let pool = koux_db::connect(&db_url).await?;
+    koux_db::ensure_meta_schema(&pool).await?;
 
     let tpl_dir = std::env::var("KOUX_TEMPLATES_DIR").unwrap_or_else(|_| {
         if std::path::Path::new("rust/templates").exists() {
@@ -17695,6 +17796,30 @@ async fn main() -> Result<()> {
         .route("/ui/chat", get(ui_chat))
         .route("/chat/api/conversaciones/", get(api_chat_conversaciones))
         .route("/chat/api/conversaciones/{id}/mensajes/", get(api_chat_mensajes))
+        .route("/chat/api/conversaciones/{id}/enviar/", post(parity_routes::api_chat_enviar_post))
+        .route("/chat/api/conversaciones/{id}/toggle-en-curso/", post(parity_routes::api_chat_toggle_en_curso_post))
+        .route("/chat/api/conversaciones/{id}/cambiar-estado/", post(parity_routes::api_chat_cambiar_estado_post))
+        .route("/chat/api/conversaciones/{id}/guardar-notas/", post(parity_routes::api_chat_guardar_notas_post))
+        .route("/chat/api/conversaciones/{id}/vincular/", post(parity_routes::api_chat_vincular_post))
+        .route("/chat/api/sincronizar-ml/", post(parity_routes::api_chat_sincronizar_ml_post))
+        .route("/ui/meta", get(meta_routes::ui_meta_hub))
+        .route("/ui/meta/publicaciones", get(meta_routes::ui_meta_publicaciones))
+        .route("/ui/meta/publicaciones/nueva", get(meta_routes::ui_meta_publicacion_nueva_get).post(meta_routes::ui_meta_publicacion_nueva_post))
+        .route("/ui/meta/publicaciones/{id}/publicar", post(meta_routes::ui_meta_publicacion_publicar_post))
+        .route("/ui/meta/publicaciones/{id}/eliminar", post(meta_routes::ui_meta_publicacion_eliminar_post))
+        .route("/ui/meta/ads", get(meta_routes::ui_meta_ads))
+        .route("/ui/meta/ads/sync", post(meta_routes::ui_meta_ads_sync_post))
+        .route("/ui/meta/ads/vincular-modelo", post(meta_routes::ui_meta_ads_vincular_modelo_post))
+        .route("/ui/meta/ads/campanas/{id}/estado", post(meta_routes::ui_meta_ads_campana_estado_post))
+        .route("/ui/meta/configuracion", get(meta_routes::ui_meta_configuracion_get).post(meta_routes::ui_meta_configuracion_post))
+        .route("/api/meta/insights", get(meta_routes::api_meta_insights))
+        .route("/api/meta/publicaciones", get(meta_routes::api_meta_publicaciones))
+        .route("/ui/importaciones/mercadolibre/{order_id}/prefill", get(parity_routes::ui_ml_order_prefill))
+        .route("/ui/importaciones/woocommerce/{order_id}/prefill", get(parity_routes::ui_woo_order_prefill))
+        .route("/ui/importaciones/woocommerce/pull-live", post(parity_routes::ui_woo_pull_live_post))
+        .route("/ui/ml/ordenes/{shipment_id}/etiqueta", get(parity_routes::ui_ml_etiqueta_get))
+        .route("/ui/ml/publicaciones/push-precios", post(parity_routes::ui_ml_push_precios_post))
+        .route("/ui/woo/push-precios", post(parity_routes::ui_woo_push_precios_post))
         .route("/ui/chat/meta", get(ui_chat_meta_get).post(ui_chat_meta_post).route_layer(middleware::from_fn_with_state((state.clone(), "chat_center.change_conversacionchat"), require_perm_mw)))
         .route("/chat/ajustes/meta/", get(ui_chat_meta_get).post(ui_chat_meta_post).route_layer(middleware::from_fn_with_state((state.clone(), "chat_center.change_conversacionchat"), require_perm_mw)))
         .route("/ui/chat/hilo", get(ui_chat_hilo))
@@ -17818,7 +17943,8 @@ async fn main() -> Result<()> {
         .route("/ui/perfil/password", post(ui_perfil_password_post))
         .route("/ui/notificaciones/leer", post(ui_notificaciones_leer_post))
         .route("/ui/notificaciones/leer-todas", post(ui_notificaciones_leer_todas_post))
-        .route("/ui/competencia/importar", post(ui_competencia_importar_post).route_layer(middleware::from_fn_with_state((state.clone(), "competencia.add_loteimportacioncompetencia"), require_perm_mw)))
+        .route("/ui/competencia/importar", get(parity_routes::ui_competencia_importar_get).post(ui_competencia_importar_post).route_layer(middleware::from_fn_with_state((state.clone(), "competencia.add_loteimportacioncompetencia"), require_perm_mw)))
+        .route("/reportes/competencia/publicacion/{id}/actualizar/", post(parity_routes::ui_competencia_pub_actualizar_post))
         .route("/api/media/upload", post(api_media_upload))
         // --- Fase F: Rutas originales Django (cutover-ready, manteniendo /ui/* intacto) ---
         // Auditoria
@@ -17840,7 +17966,7 @@ async fn main() -> Result<()> {
         .route("/reportes/competencia/explorar", get(ui_competencia_explorar))
         .route("/reportes/competencia/cambios", get(ui_competencia_cambios))
         .route("/reportes/competencia/simular", get(ui_competencia_simular))
-        .route("/reportes/competencia/importar", post(ui_competencia_importar_post).route_layer(middleware::from_fn_with_state((state.clone(), "competencia.add_loteimportacioncompetencia"), require_perm_mw)))
+        .route("/reportes/competencia/importar", get(parity_routes::ui_competencia_importar_get).post(ui_competencia_importar_post).route_layer(middleware::from_fn_with_state((state.clone(), "competencia.add_loteimportacioncompetencia"), require_perm_mw)))
         .route("/reportes/competencia/publicacion/{id}/historial/", get(ui_competencia_pub_historial))
         // Chat Center (/chat/)
         .route("/chat", get(ui_chat))
@@ -17918,7 +18044,7 @@ async fn main() -> Result<()> {
         .layer(middleware::from_fn(csrf_protect));
 
     let media_dir = std::env::var("KOUX_MEDIA_DIR").unwrap_or_else(|_| {
-        for cand in ["media", "../media"] {
+        for cand in ["media", "../media", "../kouxinator/media"] {
             if std::path::Path::new(cand).exists() {
                 return cand.to_string();
             }

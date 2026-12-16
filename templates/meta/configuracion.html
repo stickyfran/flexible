@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Configuración Meta — {{ app_name }}{% endblock %}
+{% block header_title %}<i class="fab fa-meta text-indigo-500 mr-2"></i>Configuración Unificada Meta (Chat + IG/FB + Ads){% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-5">
+    <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">Credenciales Meta Graph API (v22.0)</h2>
+        <a href="/ui/meta" class="text-xs text-indigo-600 hover:underline">← Volver a Meta Suite</a>
+    </div>
+    <form method="post" action="/ui/meta/configuracion" class="space-y-4 text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-xs font-semibold mb-1">App ID</label>
+                <input type="text" name="app_id" value="{{ cfg.app_id }}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1">App Secret (dejar vacío para conservar)</label>
+                <input type="password" name="app_secret" placeholder="{% if cfg.app_secret %}••••••••{% else %}Ingresar App Secret{% endif %}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1">Webhook Verify Token</label>
+                <input type="text" name="webhook_verify_token" value="{{ cfg.webhook_verify_token }}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1">Moneda Cuenta Ads</label>
+                <select name="moneda_cuenta" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent">
+                    <option value="ARS" {% if cfg.moneda_cuenta == 'ARS' %}selected{% endif %}>ARS</option>
+                    <option value="USD" {% if cfg.moneda_cuenta == 'USD' %}selected{% endif %}>USD (convierte a ARS con TipoCambio)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1">Instagram Account ID</label>
+                <input type="text" name="instagram_account_id" value="{{ cfg.instagram_account_id }}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1">Facebook Page ID</label>
+                <input type="text" name="facebook_page_id" value="{{ cfg.facebook_page_id }}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1">Meta Ad Account ID (act_...)</label>
+                <input type="text" name="ad_account_id" value="{{ cfg.ad_account_id }}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1">Meta Pixel ID</label>
+                <input type="text" name="pixel_id" value="{{ cfg.pixel_id }}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1">WhatsApp Phone Number ID</label>
+                <input type="text" name="whatsapp_phone_number_id" value="{{ cfg.whatsapp_phone_number_id }}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1">WhatsApp WABA ID</label>
+                <input type="text" name="whatsapp_waba_id" value="{{ cfg.whatsapp_waba_id }}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent">
+            </div>
+        </div>
+        <div>
+            <label class="block text-xs font-semibold mb-1">System User Access Token (dejar vacío para conservar)</label>
+            <textarea name="access_token" rows="2" placeholder="{% if cfg.access_token %}Token guardado (pegá uno nuevo para reemplazar){% else %}EAAG...{% endif %}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent font-mono text-xs"></textarea>
+        </div>
+        <label class="inline-flex items-center gap-2 text-xs font-semibold">
+            <input type="checkbox" name="activo" value="1" {% if cfg.activo %}checked{% endif %}> Integración Meta Activa
+        </label>
+        <div>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700">Guardar Configuración Meta</button>
+        </div>
+    </form>
+</div>
+{% endblock %}

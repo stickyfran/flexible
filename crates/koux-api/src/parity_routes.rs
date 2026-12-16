@@ -1,0 +1,532 @@
+use axum::{
+    extract::{Path, Query, State},
+    http::{header, StatusCode},
+    response::{Html, IntoResponse, Redirect, Response},
+    Form, Json,
+};
+use rust_decimal::Decimal;
+use serde::Deserialize;
+use sqlx::Row;
+
+use crate::{ApiError, AppState};
+
+// ═════════════════════════════════════════════════════════════════════════════
+// 1. CHAT CENTER — Endpoints faltantes de bandeja.html + Envío Saliente Real
+// ═════════════════════════════════════════════════════════════════════════════
+
+#[derive(Deserialize)]
+pub struct ChatEnviarPayload {
+    pub texto: String,
+    pub media_url: Option<String>,
+}
+
+pub async fn api_chat_enviar_post(
+    State(st): State<AppState>,
+    Path(conv_id): Path<i64>,
+    Json(body): Json<ChatEnviarPayload>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let texto = body.texto.trim();
+    if texto.is_empty() {
+        return Ok(Json(serde_json::json!({ "ok": false, "error": "El mensaje no puede estar vacío." })));
+    }
+    let conv = sqlx::query(
+        "SELECT canal, identificador_externo, COALESCE(contacto_identificador, '') AS contacto_identificador \
+         FROM chat_center_conversacionchat WHERE id = ?",
+    )
+    .bind(conv_id)
+    .fetch_optional(&st.pool)
+    .await?
+    .ok_or_else(|| ApiError(anyhow::anyhow!("Conversación #{conv_id} no encontrada")))?;
+
+    let canal: String = conv.get("canal");
+    let ext_id: String = conv.get("identificador_externo");
+    let contacto: String = conv.get("contacto_identificador");
+    let target = if !contacto.is_empty() { &contacto } else { &ext_id };
+
+    let meta_cfg = koux_db::get_meta_config(&st.pool).await.unwrap_or_default();
+    let token = if !meta_cfg.access_token.is_empty() {
+        meta_cfg.access_token.clone()
+    } else {
+        std::env::var("META_ACCESS_TOKEN").unwrap_or_default()
+    };
+
+    let mut estado_envio = "enviado".to_string();
+    let mut error_detalle = String::new();
+    let mut id_msg_ext = String::new();
+
+    match canal.to_ascii_uppercase().as_str() {
+        "WHATSAPP" => {
+            if !token.is_empty() && !meta_cfg.whatsapp_phone_number_id.is_empty() {
+                if let Ok(client) = koux_integrations::MetaGraphClient::from_creds(
+                    &token,
+                    &meta_cfg.ad_account_id,
+                    &meta_cfg.pixel_id,
+                    &meta_cfg.facebook_page_id,
+                    &meta_cfg.instagram_account_id,
+                    &meta_cfg.app_secret,
+                ) {
+                    match client.send_whatsapp_text(&meta_cfg.whatsapp_phone_number_id, target, texto).await {
+                        Ok(res) => {
+                            if let Some(mid) = res.pointer("/messages/0/id").and_then(|v| v.as_str()) {
+                                id_msg_ext = mid.to_string();
+                            } else if let Some(err) = res.get("error") {
+                                estado_envio = "error".to_string();
+                                error_detalle = err.to_string();
+                            }
+                        }
+                        Err(e) => {
+                            estado_envio = "error".to_string();
+                            error_detalle = e.to_string();
+                        }
+                    }
+                }
+            } else {
+                estado_envio = "local_sin_token".to_string();
+                error_detalle = "Guardado local: falta configurar access_token / whatsapp_phone_number_id en /ui/meta/configuracion".to_string();
+            }
+        }
+        "INSTAGRAM" | "MESSENGER" | "FACEBOOK" => {
+            if !token.is_empty() {
+                let page_or_ig = if canal.eq_ignore_ascii_case("INSTAGRAM") && !meta_cfg.instagram_account_id.is_empty() {
+                    &meta_cfg.instagram_account_id
+                } else {
+                    &meta_cfg.facebook_page_id
+                };
+                if let Ok(client) = koux_integrations::MetaGraphClient::from_creds(
+                    &token,
+                    &meta_cfg.ad_account_id,
+                    &meta_cfg.pixel_id,
+                    &meta_cfg.facebook_page_id,
+                    &meta_cfg.instagram_account_id,
+                    &meta_cfg.app_secret,
+                ) {
+                    match client.send_page_message(page_or_ig, target, texto).await {
+                        Ok(res) => {
+                            if let Some(mid) = res.get("message_id").and_then(|v| v.as_str()) {
+                                id_msg_ext = mid.to_string();
+                            } else if let Some(err) = res.get("error") {
+                                estado_envio = "error".to_string();
+                                error_detalle = err.to_string();
+                            }
+                        }
+                        Err(e) => {
+                            estado_envio = "error".to_string();
+                            error_detalle = e.to_string();
+                        }
+                    }
+                }
+            } else {
+                estado_envio = "local_sin_token".to_string();
+                error_detalle = "Guardado local: falta access_token en /ui/meta/configuracion".to_string();
+            }
+        }
+        "MERCADOLIBRE" => {
+            let (ml_url, ml_key, ml_sec) = koux_db::get_ml_pull_credentials(&st.pool).await.unwrap_or_default();
+            if !ml_url.is_empty() && !ml_key.is_empty() && !ml_sec.is_empty() {
+                if let Ok(client) = koux_integrations::MlProxyClient::new(ml_url, ml_key, ml_sec) {
+                    if let Err(e) = client.reply_message(target, texto).await {
+                        estado_envio = "error".to_string();
+                        error_detalle = e.to_string();
+                    }
+                }
+            } else {
+                estado_envio = "local_sin_token".to_string();
+                error_detalle = "Guardado local: falta configurar ML Pull en Ajustes".to_string();
+            }
+        }
+        _ => {}
+    }
+
+    let media_url = body.media_url.as_deref().unwrap_or("").trim();
+    let res = sqlx::query(
+        "INSERT INTO chat_center_mensajechat \
+         (conversacion_id, direccion, tipo, texto, media_url, media_caption, id_mensaje_externo, \
+          estado_envio, error_detalle, remitente_nombre, fecha, raw_payload) \
+         VALUES (?, 'saliente', ?, ?, ?, '', ?, ?, ?, 'Operador', NOW(6), '{}')",
+    )
+    .bind(conv_id)
+    .bind(if media_url.is_empty() { "text" } else { "image" })
+    .bind(texto)
+    .bind(media_url)
+    .bind(&id_msg_ext)
+    .bind(&estado_envio)
+    .bind(&error_detalle)
+    .execute(&st.pool)
+    .await?;
+
+    sqlx::query(
+        "UPDATE chat_center_conversacionchat \
+         SET ultimo_mensaje_texto = ?, fecha_ultimo_mensaje = NOW(6), no_leido = 0, cantidad_no_leidos = 0, actualizado_en = NOW(6) \
+         WHERE id = ?",
+    )
+    .bind(texto)
+    .bind(conv_id)
+    .execute(&st.pool)
+    .await?;
+
+    Ok(Json(serde_json::json!({
+        "ok": estado_envio != "error",
+        "mensaje_id": res.last_insert_id(),
+        "estado_envio": estado_envio,
+        "error": error_detalle,
+    })))
+}
+
+pub async fn api_chat_toggle_en_curso_post(
+    State(st): State<AppState>,
+    Path(conv_id): Path<i64>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let cur: i8 = sqlx::query_scalar("SELECT marcado_en_curso FROM chat_center_conversacionchat WHERE id = ?")
+        .bind(conv_id)
+        .fetch_optional(&st.pool)
+        .await?
+        .ok_or_else(|| ApiError(anyhow::anyhow!("Conversación no encontrada")))?;
+    let next = if cur != 0 { 0i8 } else { 1i8 };
+    sqlx::query("UPDATE chat_center_conversacionchat SET marcado_en_curso = ?, actualizado_en = NOW(6) WHERE id = ?")
+        .bind(next)
+        .bind(conv_id)
+        .execute(&st.pool)
+        .await?;
+    Ok(Json(serde_json::json!({ "ok": true, "marcado_en_curso": next != 0 })))
+}
+
+#[derive(Deserialize)]
+pub struct ChatEstadoPayload {
+    pub estado: String,
+}
+
+pub async fn api_chat_cambiar_estado_post(
+    State(st): State<AppState>,
+    Path(conv_id): Path<i64>,
+    Json(body): Json<ChatEstadoPayload>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let est = match body.estado.trim().to_ascii_lowercase().as_str() {
+        "cerrada" | "cerrado" | "resuelta" => "cerrada",
+        "en_curso" => "en_curso",
+        _ => "abierta",
+    };
+    sqlx::query("UPDATE chat_center_conversacionchat SET estado = ?, actualizado_en = NOW(6) WHERE id = ?")
+        .bind(est)
+        .bind(conv_id)
+        .execute(&st.pool)
+        .await?;
+    Ok(Json(serde_json::json!({ "ok": true, "estado": est })))
+}
+
+#[derive(Deserialize)]
+pub struct ChatNotasPayload {
+    pub notas: Option<String>,
+    pub notas_internas: Option<String>,
+}
+
+pub async fn api_chat_guardar_notas_post(
+    State(st): State<AppState>,
+    Path(conv_id): Path<i64>,
+    Json(body): Json<ChatNotasPayload>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let notas = body.notas.or(body.notas_internas).unwrap_or_default();
+    sqlx::query("UPDATE chat_center_conversacionchat SET notas_internas = ?, actualizado_en = NOW(6) WHERE id = ?")
+        .bind(notas.trim())
+        .bind(conv_id)
+        .execute(&st.pool)
+        .await?;
+    Ok(Json(serde_json::json!({ "ok": true })))
+}
+
+#[derive(Deserialize)]
+pub struct ChatVincularPayload {
+    pub cliente_id: Option<i64>,
+    pub pedido_id: Option<i64>,
+}
+
+pub async fn api_chat_vincular_post(
+    State(st): State<AppState>,
+    Path(conv_id): Path<i64>,
+    Json(body): Json<ChatVincularPayload>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    sqlx::query("UPDATE chat_center_conversacionchat SET cliente_id = ?, pedido_id = ?, actualizado_en = NOW(6) WHERE id = ?")
+        .bind(body.cliente_id)
+        .bind(body.pedido_id)
+        .bind(conv_id)
+        .execute(&st.pool)
+        .await?;
+    Ok(Json(serde_json::json!({ "ok": true, "cliente_id": body.cliente_id, "pedido_id": body.pedido_id })))
+}
+
+pub async fn api_chat_sincronizar_ml_post(
+    State(st): State<AppState>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let (ml_url, ml_key, ml_sec) = koux_db::get_ml_pull_credentials(&st.pool).await?;
+    if ml_url.trim().is_empty() || ml_key.trim().is_empty() || ml_sec.trim().is_empty() {
+        return Ok(Json(serde_json::json!({
+            "ok": false,
+            "error": "Credenciales ML Pull no configuradas en Ajustes."
+        })));
+    }
+    let client = koux_integrations::MlProxyClient::new(ml_url, ml_key, ml_sec)?;
+    let msgs_res = client.pull_messages(30).await?;
+    let q_res = client.pull_unanswered_questions(30).await?;
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "messages": msgs_res,
+        "questions": q_res
+    })))
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// 2. COMPETENCIA — GET formulario de importación + POST snapshot manual
+// ═════════════════════════════════════════════════════════════════════════════
+
+pub async fn ui_competencia_importar_get(State(_st): State<AppState>) -> Result<Html<String>, ApiError> {
+    let html = r#"<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Importar Competencia — Koux</title>
+<link rel="stylesheet" href="/static/css/output.css?v=6"></head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 p-6">
+<div class="max-w-2xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
+  <div class="flex items-center justify-between mb-4">
+    <h1 class="text-lg font-bold">Importar Lote de Competencia (JSON)</h1>
+    <a href="/ui/competencia" class="text-sm text-indigo-600 hover:underline">← Volver al panel</a>
+  </div>
+  <p class="text-xs text-slate-500 mb-4">Pegá un arreglo JSON de publicaciones o enviá por POST a <code>/ui/competencia/importar</code>.</p>
+  <form method="post" action="/ui/competencia/importar" class="space-y-4">
+    <div>
+      <label class="block text-xs font-semibold mb-1">Nombre del lote</label>
+      <input type="text" name="nombre" value="Lote manual" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm">
+    </div>
+    <div>
+      <label class="block text-xs font-semibold mb-1">Payload JSON (array de publicaciones)</label>
+      <textarea name="records_json" rows="10" required placeholder='[{"titulo":"Campera cuero...","precio":199900,"url":"https://...","vendedor":"Competidor"}]' class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent font-mono text-xs"></textarea>
+    </div>
+    <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm">Importar Lote</button>
+  </form>
+</div></body></html>"#;
+    Ok(Html(html.to_string()))
+}
+
+#[derive(Deserialize)]
+pub struct CompetenciaActualizarForm {
+    pub precio: Option<String>,
+    pub ventas_texto: Option<String>,
+    pub rating: Option<String>,
+    pub opiniones: Option<i32>,
+}
+
+pub async fn ui_competencia_pub_actualizar_post(
+    State(st): State<AppState>,
+    Path(pub_id): Path<i64>,
+    Form(f): Form<CompetenciaActualizarForm>,
+) -> Result<Redirect, ApiError> {
+    let price_num: Option<Decimal> = f
+        .precio
+        .as_deref()
+        .map(|s| s.trim().replace('.', "").replace(',', "."))
+        .and_then(|s| s.parse::<Decimal>().ok());
+
+    if let Some(p) = price_num {
+        let old_price: Option<Decimal> = sqlx::query_scalar(
+            "SELECT precio FROM competencia_publicacioncompetidor WHERE id = ?",
+        )
+        .bind(pub_id)
+        .fetch_optional(&st.pool)
+        .await?;
+
+        sqlx::query(
+            "UPDATE competencia_publicacioncompetidor \
+             SET precio = ?, ultimo_visto = NOW(6) WHERE id = ?",
+        )
+        .bind(p)
+        .bind(pub_id)
+        .execute(&st.pool)
+        .await?;
+
+        sqlx::query(
+            "INSERT INTO competencia_historialpublicacioncompetidor \
+             (publicacion_id, precio, precio_anterior, ventas_texto, rating, opiniones, fecha) \
+             VALUES (?, ?, ?, ?, ?, ?, NOW(6))",
+        )
+        .bind(pub_id)
+        .bind(p)
+        .bind(old_price)
+        .bind(f.ventas_texto.as_deref().unwrap_or(""))
+        .bind(f.rating.as_deref().and_then(|s| s.trim().parse::<Decimal>().ok()))
+        .bind(f.opiniones)
+        .execute(&st.pool)
+        .await
+        .ok();
+    }
+    Ok(Redirect::to("/ui/competencia"))
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// 3. MERCADO LIBRE & WOOCOMMERCE — Prefill, Etiquetas, Pull/Push Live
+// ═════════════════════════════════════════════════════════════════════════════
+
+pub async fn ui_ml_order_prefill(
+    Path(order_id): Path<String>,
+) -> Result<Redirect, ApiError> {
+    Ok(Redirect::to(&format!(
+        "/ui/ventas/nuevo-pedido?prefill_source=ml&prefill_id={}",
+        order_id.trim()
+    )))
+}
+
+pub async fn ui_woo_order_prefill(
+    Path(order_id): Path<String>,
+) -> Result<Redirect, ApiError> {
+    Ok(Redirect::to(&format!(
+        "/ui/ventas/nuevo-pedido?prefill_source=woo&prefill_id={}",
+        order_id.trim()
+    )))
+}
+
+pub async fn ui_ml_etiqueta_get(
+    State(st): State<AppState>,
+    Path(shipment_id): Path<String>,
+) -> Result<Response, ApiError> {
+    let (ml_url, ml_key, ml_sec) = koux_db::get_ml_pull_credentials(&st.pool).await?;
+    if ml_url.trim().is_empty() || ml_key.trim().is_empty() || ml_sec.trim().is_empty() {
+        return Ok((
+            StatusCode::BAD_REQUEST,
+            Html("<h3>Faltan credenciales ML Pull en Ajustes para descargar etiquetas.</h3>".to_string()),
+        )
+            .into_response());
+    }
+    let client = koux_integrations::MlProxyClient::new(ml_url, ml_key, ml_sec)?;
+    let res = client.get_shipment_label(&shipment_id).await?;
+    if let Some(b64) = res.get("pdf_base64").and_then(|v| v.as_str()) {
+        use base64::Engine as _;
+        if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(b64.trim()) {
+            return Ok((
+                [
+                    (header::CONTENT_TYPE, "application/pdf".to_string()),
+                    (
+                        header::CONTENT_DISPOSITION,
+                        format!("inline; filename=\"etiqueta-ml-{}.pdf\"", shipment_id.trim()),
+                    ),
+                ],
+                bytes,
+            )
+                .into_response());
+        }
+    }
+    Ok((StatusCode::OK, Json(res)).into_response())
+}
+
+#[derive(Deserialize)]
+pub struct PushPreciosForm {
+    pub dry_run: Option<String>,
+}
+
+pub async fn ui_ml_push_precios_post(
+    State(st): State<AppState>,
+    Form(f): Form<PushPreciosForm>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let dry_run = f.dry_run.as_deref() == Some("1") || f.dry_run.as_deref() == Some("true");
+    let rep = koux_db::ml_publicaciones_y_precios(&st.pool, 500).await?;
+    let items: Vec<serde_json::Value> = rep
+        .vinculos
+        .iter()
+        .map(|v| {
+            let mut obj = serde_json::json!({
+                "ml_item_id": v.ml_item_id,
+                "price": v.precio_ml_calculado_ars.to_string(),
+            });
+            if !v.ml_variation_id.trim().is_empty() {
+                obj["ml_variation_id"] = serde_json::Value::String(v.ml_variation_id.clone());
+            }
+            obj
+        })
+        .collect();
+
+    if dry_run || items.is_empty() {
+        return Ok(Json(serde_json::json!({
+            "ok": true,
+            "dry_run": true,
+            "total_items": items.len(),
+            "items": items.into_iter().take(25).collect::<Vec<_>>(),
+        })));
+    }
+
+    let (ml_url, ml_key, ml_sec) = koux_db::get_ml_pull_credentials(&st.pool).await?;
+    let client = koux_integrations::MlProxyClient::new(ml_url, ml_key, ml_sec)?;
+    let res = client.bulk_update_prices(&items).await?;
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "dry_run": false,
+        "enviados": items.len(),
+        "respuesta": res,
+    })))
+}
+
+pub async fn ui_woo_push_precios_post(
+    State(st): State<AppState>,
+    Form(f): Form<PushPreciosForm>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let dry_run = f.dry_run.as_deref() == Some("1") || f.dry_run.as_deref() == Some("true");
+    let rows = sqlx::query(
+        "SELECT id, nombre, color, talle, precio_lista, COALESCE(woocommerce_product_id, '') AS woo_id, \
+         COALESCE(woocommerce_sku, '') AS woo_sku \
+         FROM produccion_modelo \
+         WHERE is_deleted = 0 AND (COALESCE(woocommerce_product_id, '') <> '' OR COALESCE(woocommerce_sku, '') <> '')",
+    )
+    .fetch_all(&st.pool)
+    .await?;
+
+    let items: Vec<serde_json::Value> = rows
+        .into_iter()
+        .map(|r| {
+            let pid: String = r.get("woo_id");
+            let sku: String = r.get("woo_sku");
+            let p: Decimal = r.get("precio_lista");
+            serde_json::json!({
+                "product_id": pid,
+                "sku": sku,
+                "regular_price": p.round_dp(2).to_string(),
+            })
+        })
+        .collect();
+
+    if dry_run || items.is_empty() {
+        return Ok(Json(serde_json::json!({
+            "ok": true,
+            "dry_run": true,
+            "total_items": items.len(),
+            "items": items.into_iter().take(25).collect::<Vec<_>>(),
+        })));
+    }
+
+    let (push_url, api_key, api_secret) = koux_db::get_prontera_credentials(&st.pool).await?;
+    let res = koux_integrations::WooClient::push_prices_hmac(&push_url, &api_key, &api_secret, &items).await?;
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "dry_run": false,
+        "enviados": items.len(),
+        "respuesta": res,
+    })))
+}
+
+#[derive(Deserialize)]
+pub struct PullQuery {
+    pub page: Option<usize>,
+}
+
+pub async fn ui_woo_pull_live_post(
+    State(st): State<AppState>,
+    Query(q): Query<PullQuery>,
+) -> Result<Html<String>, ApiError> {
+    let (base_url, ck, cs) = koux_db::get_woo_credentials(&st.pool).await?;
+    if base_url.trim().is_empty() || ck.trim().is_empty() || cs.trim().is_empty() {
+        return Ok(Html("<div class=\"p-3 rounded-lg bg-amber-50 text-amber-800 text-xs font-semibold\">Faltan credenciales WooCommerce (woo_base_url / ck / cs) en Ajustes.</div>".to_string()));
+    }
+    let client = koux_integrations::WooClient::new(base_url, ck, cs)?;
+    match client.list_orders(q.page.unwrap_or(1), 20, None, None).await {
+        Ok((orders, total_pages)) => Ok(Html(format!(
+            "<div class=\"p-3 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-semibold\">WooCommerce conectado OK: {} pedidos en página (de {} páginas totales).</div>",
+            orders.len(),
+            total_pages
+        ))),
+        Err(e) => Ok(Html(format!(
+            "<div class=\"p-3 rounded-lg bg-rose-50 text-rose-800 text-xs font-semibold\">Error WooCommerce: {}</div>",
+            e
+        ))),
+    }
+}

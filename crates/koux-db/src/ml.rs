@@ -23,7 +23,7 @@ pub async fn ml_resumen_operacion(pool: &MySqlPool) -> Result<MlOperacionResumen
     .fetch_one(pool)
     .await?;
     let reclamos_abiertos: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM ventas_mlorderclaim WHERE status = 'opened'")
+        sqlx::query_scalar("SELECT COUNT(*) FROM ventas_mlorderclaim WHERE status IN ('open', 'opened', 'under_review')")
             .fetch_one(pool)
             .await?;
     let items_pendientes_vinculo: i64 =

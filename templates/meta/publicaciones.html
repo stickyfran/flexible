@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Publicaciones IG / FB — {{ app_name }}{% endblock %}
+{% block header_title %}<i class="fab fa-instagram text-pink-500 mr-2"></i>Publicaciones Orgánicas (Instagram &amp; Facebook){% endblock %}
+
+{% block content %}
+<div class="space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap gap-2">
+            <a href="/ui/meta" class="px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">← Resumen Meta</a>
+            <a href="/ui/meta/publicaciones/nueva" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700">+ Nueva Publicación</a>
+        </div>
+        <form method="get" action="/ui/meta/publicaciones" class="flex flex-wrap gap-2 text-xs">
+            <select name="plataforma" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                <option value="todas" {% if filtro_plataforma == 'todas' %}selected{% endif %}>Todas las plataformas</option>
+                <option value="instagram" {% if filtro_plataforma == 'instagram' %}selected{% endif %}>Instagram</option>
+                <option value="facebook" {% if filtro_plataforma == 'facebook' %}selected{% endif %}>Facebook</option>
+                <option value="ambas" {% if filtro_plataforma == 'ambas' %}selected{% endif %}>Ambas</option>
+            </select>
+            <select name="estado" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                <option value="todos" {% if filtro_estado == 'todos' %}selected{% endif %}>Todos los estados</option>
+                <option value="borrador" {% if filtro_estado == 'borrador' %}selected{% endif %}>Borrador</option>
+                <option value="programada" {% if filtro_estado == 'programada' %}selected{% endif %}>Programada</option>
+                <option value="publicada" {% if filtro_estado == 'publicada' %}selected{% endif %}>Publicada</option>
+                <option value="error" {% if filtro_estado == 'error' %}selected{% endif %}>Error</option>
+            </select>
+        </form>
+    </div>
+
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-x-auto">
+        <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 dark:bg-slate-800/60 text-slate-500 uppercase">
+                <tr>
+                    <th class="px-4 py-3">Plataforma</th>
+                    <th class="px-4 py-3">Copy / Modelo</th>
+                    <th class="px-4 py-3">Estado</th>
+                    <th class="px-4 py-3">Fecha</th>
+                    <th class="px-4 py-3 text-right">Métricas</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                {% for p in pubs %}
+                <tr>
+                    <td class="px-4 py-3 font-bold uppercase">{{ p.plataforma }}<div class="text-[10px] text-slate-400">{{ p.tipo_formato }}</div></td>
+                    <td class="px-4 py-3 max-w-md">
+                        <div class="font-medium text-slate-800 dark:text-slate-200 line-clamp-2">{{ p.copy_texto }}</div>
+                        {% if p.modelo_label %}<div class="text-[11px] text-indigo-500 mt-0.5">{{ p.modelo_label }}</div>{% endif %}
+                        {% if p.error_detalle %}<div class="text-[11px] text-rose-500 mt-0.5">{{ p.error_detalle }}</div>{% endif %}
+                    </td>
+                    <td class="px-4 py-3">
+                        <span class="px-2 py-0.5 rounded-full font-semibold {% if p.estado == 'publicada' %}bg-emerald-100 text-emerald-700{% elif p.estado == 'programada' %}bg-blue-100 text-blue-700{% elif p.estado == 'error' %}bg-rose-100 text-rose-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ p.estado }}</span>
+                    </td>
+                    <td class="px-4 py-3 whitespace-nowrap">{% if p.publicada_en %}{{ p.publicada_en }}{% elif p.programada_para %}{{ p.programada_para }}{% else %}-{% endif %}</td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap">{{ p.alcance }} alc · {{ p.likes }} likes · {{ p.guardados }} guard</td>
+                    <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                        {% if p.estado != 'publicada' %}
+                        <form method="post" action="/ui/meta/publicaciones/{{ p.id }}/publicar" class="inline">
+                            <button type="submit" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold hover:bg-indigo-700">Publicar</button>
+                        </form>
+                        {% endif %}
+                        <form method="post" action="/ui/meta/publicaciones/{{ p.id }}/eliminar" class="inline">
+                            <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 font-bold hover:bg-rose-200">Eliminar</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Sin publicaciones registradas.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
