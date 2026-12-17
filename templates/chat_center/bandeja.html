@@ -305,19 +305,19 @@
 {% block extra_js %}
 <script>
     // Variables de Estado de la Aplicación (Chat Center 2.0)
-    let filtroActual = 'default';
-    let canalActual = '';
-    let busquedaActual = '';
-    let conversacionActivaId = null;
-    let conversacionActivaData = null;
-    let lastMessageId = 0;
-    let nextBeforeId = null;
-    let currentOrigenRespuesta = 'human';
-    let autoOpenedOnce = false;
-    let chatEventSource = null;
-    let debounceTimer = null;
+    var filtroActual = 'default';
+    var canalActual = '';
+    var busquedaActual = '';
+    var conversacionActivaId = null;
+    var conversacionActivaData = null;
+    var lastMessageId = 0;
+    var nextBeforeId = null;
+    var currentOrigenRespuesta = 'human';
+    var autoOpenedOnce = false;
+    var chatEventSource = null;
+    var debounceTimer = null;
 
-    const csrfToken = document.querySelector('input[name=csrfmiddlewaretoken]')?.value || '';
+    var csrfToken = document.querySelector('input[name=csrfmiddlewaretoken]')?.value || '';
 
     kouxReady(() => {
         if (window._chatPollingInterval) {
