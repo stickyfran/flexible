@@ -289,7 +289,31 @@ pub async fn ensure_system_prefs_schema(pool: &MySqlPool) -> Result<()> {
     )
     .execute(pool)
     .await?;
+    sqlx::query(
+        "ALTER TABLE produccion_configuracionsistema \
+         ADD COLUMN IF NOT EXISTS chat_prioritize_ml TINYINT(1) NOT NULL DEFAULT 1",
+    )
+    .execute(pool)
+    .await?;
     Ok(())
+}
+
+pub async fn get_chat_prioritize_ml(pool: &MySqlPool) -> Result<bool> {
+    let val: Option<i8> = sqlx::query_scalar(
+        "SELECT COALESCE(chat_prioritize_ml, 1) FROM produccion_configuracionsistema LIMIT 1",
+    )
+    .fetch_optional(pool)
+    .await
+    .unwrap_or(None);
+    Ok(val.unwrap_or(1) != 0)
+}
+
+pub async fn set_chat_prioritize_ml(pool: &MySqlPool, enabled: bool) -> Result<bool> {
+    sqlx::query("UPDATE produccion_configuracionsistema SET chat_prioritize_ml = ?")
+        .bind(if enabled { 1i8 } else { 0i8 })
+        .execute(pool)
+        .await?;
+    Ok(enabled)
 }
 
 #[derive(Debug, Clone, Copy, Serialize)]

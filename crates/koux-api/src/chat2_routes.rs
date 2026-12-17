@@ -71,17 +71,25 @@ pub async fn api_chat_widget_state(
                 .await
                 .unwrap_or(0);
 
-                let rows = sqlx::query(
+                let prioritize_ml = koux_db::get_chat_prioritize_ml(&st.pool)
+                    .await
+                    .unwrap_or(true);
+                let order_sql = if prioritize_ml {
+                    "ORDER BY (CASE WHEN LOWER(canal) IN ('ml_pregunta','ml_orden','ml_reclamo') THEN 0 ELSE 1 END) ASC, no_leido DESC, fecha_ultimo_mensaje DESC LIMIT 6"
+                } else {
+                    "ORDER BY no_leido DESC, fecha_ultimo_mensaje DESC LIMIT 6"
+                };
+                let query_sql = format!(
                     "SELECT id, canal, COALESCE(nombre_contacto, identificador_externo) AS nombre, \
                             no_leido, cantidad_no_leidos, COALESCE(ultimo_mensaje_texto, '') AS ultimo, \
                             auto_reply_enabled \
                      FROM chat_center_conversacionchat \
-                     WHERE estado <> 'cerrado' AND estado <> 'cerrada' \
-                     ORDER BY no_leido DESC, fecha_ultimo_mensaje DESC LIMIT 6",
-                )
-                .fetch_all(&st.pool)
-                .await
-                .unwrap_or_default();
+                     WHERE estado <> 'cerrado' AND estado <> 'cerrada' {order_sql}"
+                );
+                let rows = sqlx::query(&query_sql)
+                    .fetch_all(&st.pool)
+                    .await
+                    .unwrap_or_default();
 
                 let recent: Vec<serde_json::Value> = rows
                     .into_iter()
@@ -217,6 +225,42 @@ pub async fn api_chat_marcar_visto_post(
         "id": conv_id,
         "no_leido": next_unread != 0
     })))
+}
+
+#[derive(Deserialize)]
+pub struct ChatPrioritizeMlJson {
+    pub enabled: bool,
+}
+
+/// Toggle rápido desde /chat para priorizar Mercado Libre arriba siempre.
+pub async fn api_chat_prioritize_ml_post(
+    State(st): State<AppState>,
+    Json(body): Json<ChatPrioritizeMlJson>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let val = koux_db::set_chat_prioritize_ml(&st.pool, body.enabled).await?;
+    st.cache.invalidate(&[CacheTag::Configuracion, CacheTag::ChatUnread]);
+    emit_chat_event(&st, "config_changed", None, None);
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "chat_prioritize_ml": val
+    })))
+}
+
+#[derive(Deserialize)]
+pub struct ChatPrioritizeMlForm {
+    pub chat_prioritize_ml: Option<String>,
+}
+
+/// Guardado desde /admin/ajustes para priorizar Mercado Libre arriba en el Chat Center.
+pub async fn ui_admin_ajustes_chat_prioritize_ml_post(
+    State(st): State<AppState>,
+    Form(f): Form<ChatPrioritizeMlForm>,
+) -> Result<Redirect, ApiError> {
+    let enabled = f.chat_prioritize_ml.is_some();
+    koux_db::set_chat_prioritize_ml(&st.pool, enabled).await?;
+    st.cache.invalidate(&[CacheTag::Configuracion, CacheTag::ChatUnread]);
+    emit_chat_event(&st, "config_changed", None, None);
+    Ok(Redirect::to("/admin/ajustes"))
 }
 
 pub async fn api_chat_sugerir_respuesta_post(

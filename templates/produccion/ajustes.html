@@ -944,6 +944,15 @@
                     <i class="fas fa-save"></i> Guardar preferencias
                 </button>
             </form>
+            <form method="post" action="/admin/ajustes/chat-prioritize-ml" class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <label class="inline-flex items-center gap-2.5 cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    <input type="checkbox" name="chat_prioritize_ml" value="1" {% if chat_prioritize_ml %}checked{% endif %} class="w-4 h-4 accent-yellow-500 rounded">
+                    <span><i class="fas fa-handshake text-yellow-500 mr-1"></i> Priorizar conversaciones de Mercado Libre arriba siempre en el Chat Center</span>
+                </label>
+                <button type="submit" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs cursor-pointer">
+                    <i class="fas fa-save"></i> Guardar orden ML
+                </button>
+            </form>
         </div>
     </div>
 

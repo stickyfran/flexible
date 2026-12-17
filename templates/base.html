@@ -392,6 +392,9 @@
                         <span class="text-[10px] font-bold text-purple-300">Admin</span>
                     </div>
                 </a>
+                <button type="button" id="btn-pin-switch-sidebar" onclick="window.kouxPinSwitch && window.kouxPinSwitch.open()" class="flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0 cursor-pointer" title="Cambiar usuario / Operador (PIN)">
+                    <i class="fas fa-user-lock"></i>
+                </button>
                 <button type="button" id="themeToggleBtn" onclick="toggleTheme()" class="flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0 cursor-pointer" title="Cambiar tema" aria-label="Cambiar tema">
                     <i class="fas fa-moon" id="themeToggleIcon"></i>
                 </button>
@@ -442,6 +445,12 @@
                     <i class="fas fa-bolt text-xs sm:text-sm"></i>
                     <span>Nueva Venta</span>
                 </a>
+                <button type="button" id="btn-pin-switch-header" onclick="window.kouxPinSwitch && window.kouxPinSwitch.open()"
+                        title="Cambiar operador con PIN"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0">
+                    <i class="fas fa-user-lock text-indigo-500"></i>
+                    <span id="koux-active-op-label" class="max-w-[85px] truncate">{{ username }}</span>
+                </button>
                 <a href="/notificaciones" title="Alertas" class="hidden sm:inline-flex relative px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
                     <i class="fas fa-bell"></i>
                     <span id="notif-badge" hx-push-url="false" hx-select="unset" hx-get="/notificaciones/badge" hx-trigger="load, every 60s" hx-target="this" hx-swap="innerHTML"></span>
@@ -1000,6 +1009,153 @@
                 });
             }
         });
+    })();
+    </script>
+    <!-- ═══════════ MODAL GLOBAL DE CAMBIO RÁPIDO DE OPERADOR POR PIN (FUERA DE #app-main) ═══════════ -->
+    <div id="koux-pin-modal" style="display:none;position:fixed;inset:0;z-index:80;background:rgba(15,23,42,0.65);backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:1rem;">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="px-5 py-3.5 bg-indigo-600 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i class="fas fa-user-lock"></i>
+                    <h3 class="text-sm font-bold">Cambiar Operador (PIN)</h3>
+                </div>
+                <button type="button" onclick="window.kouxPinSwitch.close()" class="p-1 hover:bg-white/15 rounded-lg cursor-pointer"><i class="fas fa-times text-xs"></i></button>
+            </div>
+            <form id="koux-pin-form" onsubmit="return window.kouxPinSwitch.submit(event)" class="p-5 space-y-3.5">
+                <div id="koux-pin-expired-banner" style="display:none;" class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200 font-semibold">
+                    <i class="fas fa-clock mr-1"></i> Tu sesión PIN de 8h venció. Ingresá tu PIN para continuar.
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Operador</label>
+                    <select id="koux-pin-user-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-semibold"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">PIN (4-6 dígitos)</label>
+                    <input id="koux-pin-input" type="password" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" autocomplete="one-time-code" placeholder="••••"
+                           class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-center text-lg font-mono tracking-[0.4em] focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div id="koux-pin-error" class="text-xs text-rose-600 font-semibold"></div>
+                <div class="flex items-center gap-2 pt-1">
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow cursor-pointer">
+                        <i class="fas fa-check mr-1"></i> Ingresar con PIN
+                    </button>
+                    <button type="button" onclick="window.kouxPinSwitch.saveDefaultDevice()" title="Guardar usuario predeterminado en este dispositivo"
+                            class="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+                        <i class="fas fa-thumbtack"></i>
+                    </button>
+                </div>
+                <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-400">
+                    <span id="koux-pin-meta-info">Vence en 8h (o sin vencimiento en móvil)</span>
+                    <button type="button" id="koux-pin-clear-btn" onclick="window.kouxPinSwitch.clearPin()" class="text-rose-500 hover:underline font-semibold cursor-pointer">Sesión base</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script>
+    (function() {
+        if (window.kouxPinSwitch) return;
+        var pinState = { users: [], activeUserId: null, usingPin: false };
+        async function loadStatus(autoOpenIfExpired) {
+            try {
+                var r = await fetch('/api/auth/pin-status', { credentials: 'same-origin' });
+                if (!r.ok) return;
+                var d = await r.json();
+                if (!d.ok) return;
+                pinState.users = d.users || [];
+                pinState.activeUserId = d.active_user_id;
+                pinState.usingPin = !!d.using_pin;
+                var lbl = document.getElementById('koux-active-op-label');
+                if (lbl && d.active_username) lbl.textContent = d.active_username;
+                var sel = document.getElementById('koux-pin-user-select');
+                if (sel) {
+                    var defId = parseInt(localStorage.getItem('koux_default_device_user_id') || '0', 10);
+                    sel.innerHTML = pinState.users.map(function(u) {
+                        var tag = u.has_pin ? '' : ' (sin PIN)';
+                        return '<option value="' + u.id + '">' + u.full_name + ' (@' + u.username + ')' + tag + '</option>';
+                    }).join('');
+                    if (defId && pinState.users.some(function(u) { return u.id === defId; })) {
+                        sel.value = String(defId);
+                    } else if (d.active_user_id) {
+                        sel.value = String(d.active_user_id);
+                    }
+                }
+                var expBanner = document.getElementById('koux-pin-expired-banner');
+                if (expBanner) expBanner.style.display = d.expired ? 'block' : 'none';
+                var meta = document.getElementById('koux-pin-meta-info');
+                if (meta) {
+                    if (d.using_pin && d.pin_no_expire) meta.textContent = 'Sesión PIN móvil sin vencimiento';
+                    else if (d.using_pin) meta.textContent = 'Sesión PIN activa (vence en 8h)';
+                    else meta.textContent = 'Sesión base activa · PIN vence en 8h';
+                }
+                if (autoOpenIfExpired && d.expired) {
+                    window.kouxPinSwitch.open();
+                }
+            } catch (e) {}
+        }
+        window.kouxPinSwitch = {
+            open: function() {
+                var m = document.getElementById('koux-pin-modal');
+                if (!m) return;
+                document.getElementById('koux-pin-error').textContent = '';
+                var inp = document.getElementById('koux-pin-input');
+                if (inp) inp.value = '';
+                m.style.display = 'flex';
+                loadStatus(false).then(function() { if (inp) inp.focus(); });
+            },
+            close: function() {
+                var m = document.getElementById('koux-pin-modal');
+                if (m) m.style.display = 'none';
+            },
+            saveDefaultDevice: function() {
+                var sel = document.getElementById('koux-pin-user-select');
+                if (!sel || !sel.value) return;
+                var u = pinState.users.find(function(x) { return String(x.id) === String(sel.value); });
+                try {
+                    localStorage.setItem('koux_default_device_user_id', String(sel.value));
+                    if (u) localStorage.setItem('koux_default_device_username', u.username);
+                    document.cookie = 'koux_default_op=' + encodeURIComponent(String(sel.value)) + '; Path=/; Max-Age=31536000; SameSite=Lax';
+                    document.getElementById('koux-pin-error').textContent = '';
+                    var meta = document.getElementById('koux-pin-meta-info');
+                    if (meta && u) meta.textContent = 'Predeterminado del dispositivo: @' + u.username;
+                } catch (e) {}
+            },
+            submit: async function(evt) {
+                evt.preventDefault();
+                var sel = document.getElementById('koux-pin-user-select');
+                var inp = document.getElementById('koux-pin-input');
+                var err = document.getElementById('koux-pin-error');
+                err.textContent = '';
+                var isMobile = window.innerWidth < 768 || /Mobi|Android|iPhone/i.test(navigator.userAgent || '');
+                try {
+                    var r = await fetch('/api/auth/pin-switch', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            user_id: parseInt(sel.value, 10),
+                            pin: (inp.value || '').trim(),
+                            is_mobile: isMobile
+                        })
+                    });
+                    var d = await r.json();
+                    if (!r.ok || !d.ok) {
+                        err.textContent = d.error || 'Error al validar PIN';
+                        return false;
+                    }
+                    window.kouxPinSwitch.close();
+                    window.location.reload();
+                } catch (e) {
+                    err.textContent = 'Error de conexión';
+                }
+                return false;
+            },
+            clearPin: async function() {
+                await fetch('/api/auth/pin-clear', { method: 'POST' });
+                window.kouxPinSwitch.close();
+                window.location.reload();
+            }
+        };
+        window.kouxReady(function() { loadStatus(true); });
+        document.body.addEventListener('htmx:afterSettle', function() { loadStatus(true); });
     })();
     </script>
 </body>

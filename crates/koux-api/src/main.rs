@@ -3,6 +3,7 @@ mod chat2_routes;
 mod correo_routes;
 mod meta_routes;
 mod parity_routes;
+mod pin_routes;
 
 use anyhow::{Context, Result};
 use axum::{
@@ -167,11 +168,21 @@ async fn require_auth(State(st): State<AppState>, mut req: Request, next: Next) 
                 (parts.next(), parts.next(), parts.next())
             {
                 if let Ok(user_id) = id_s.parse::<i32>() {
-                    req.extensions_mut().insert(AuthSession {
+                    let mut sess = AuthSession {
                         user_id,
                         username: uname.to_string(),
                         is_staff: staff_s == "true",
-                    });
+                    };
+                    if let Some(pin_op) = pin_routes::parse_pin_cookie(req.headers(), &st.auth_secret) {
+                        if !pin_op.is_expired() {
+                            sess = AuthSession {
+                                user_id: pin_op.user_id,
+                                username: pin_op.username,
+                                is_staff: pin_op.is_staff,
+                            };
+                        }
+                    }
+                    req.extensions_mut().insert(sess);
                     return next.run(req).await;
                 }
             }
@@ -189,11 +200,21 @@ async fn require_auth(State(st): State<AppState>, mut req: Request, next: Next) 
         .ok()
         .flatten();
         if let Some((user_id, username, is_staff)) = dev_user {
-            req.extensions_mut().insert(AuthSession {
+            let mut sess = AuthSession {
                 user_id,
                 username,
                 is_staff: is_staff != 0,
-            });
+            };
+            if let Some(pin_op) = pin_routes::parse_pin_cookie(req.headers(), &st.auth_secret) {
+                if !pin_op.is_expired() {
+                    sess = AuthSession {
+                        user_id: pin_op.user_id,
+                        username: pin_op.username,
+                        is_staff: pin_op.is_staff,
+                    };
+                }
+            }
+            req.extensions_mut().insert(sess);
             return next.run(req).await;
         }
     }
@@ -2253,6 +2274,7 @@ async fn ui_admin_ajustes(
 
     let ui_floating = koux_db::get_ui_floating_prefs(&st.pool).await.unwrap_or_default();
     let chat_bubbles_enabled = ui_floating.chat_bubbles_desktop || ui_floating.chat_bubbles_mobile;
+    let chat_prioritize_ml = koux_db::get_chat_prioritize_ml(&st.pool).await.unwrap_or(true);
     let home_default_url = chat2_routes::resolve_home_default_url(&st).await;
     let home_default_choices = vec![
         serde_json::json!({ "value": "/ventas", "label": "Ventas (Dashboard)" }),
@@ -2281,6 +2303,7 @@ async fn ui_admin_ajustes(
             chat_bubbles_desktop => ui_floating.chat_bubbles_desktop,
             chat_bubbles_mobile => ui_floating.chat_bubbles_mobile,
             fab_nueva_venta_mobile => ui_floating.fab_nueva_venta_mobile,
+            chat_prioritize_ml => chat_prioritize_ml,
             home_default_url => home_default_url,
             home_default_choices => home_default_choices,
             cache_stats => cache_stats,
@@ -3242,11 +3265,17 @@ async fn api_chat_conversaciones(
         .and_then(|s| s.parse::<i64>().ok())
         .unwrap_or(0);
     let updated_after = params.get("updated_after").map(|s| s.trim()).unwrap_or("");
-    let cache_key = format!("chat:convs:{filtro}:{canal}:{q}:{limit}:{before_id}:{updated_after}");
+    let prioritize_ml = koux_db::get_chat_prioritize_ml(&st.pool).await.unwrap_or(true);
+    let cache_key = format!("chat:convs:{prioritize_ml}:{filtro}:{canal}:{q}:{limit}:{before_id}:{updated_after}");
     let cached = st
         .cache
-        .get_or_load_json(&cache_key, &[cache::CacheTag::ChatUnread], || async {
-    let rows = sqlx::query(
+        .get_or_load_json(&cache_key, &[cache::CacheTag::ChatUnread, cache::CacheTag::Configuracion], || async {
+    let order_clause = if prioritize_ml {
+        "ORDER BY (CASE WHEN LOWER(c.canal) IN ('ml_pregunta','ml_orden','ml_reclamo') THEN 0 ELSE 1 END) ASC, c.no_leido DESC, c.fecha_ultimo_mensaje DESC, c.id DESC LIMIT ?"
+    } else {
+        "ORDER BY c.no_leido DESC, c.fecha_ultimo_mensaje DESC, c.id DESC LIMIT ?"
+    };
+    let sql_convs = format!(
         "SELECT c.id, c.canal, c.identificador_externo, COALESCE(c.nombre_contacto, '') AS nombre_contacto, \
                 COALESCE(c.contacto_identificador, '') AS contacto_identificador, \
                 COALESCE(c.estado, 'abierto') AS estado, c.marcado_en_curso, c.no_leido, c.cantidad_no_leidos, \
@@ -3266,8 +3295,9 @@ async fn api_chat_conversaciones(
            AND (? = '' OR c.actualizado_en > ?) \
            AND (? = '' OR c.nombre_contacto LIKE ? OR c.contacto_identificador LIKE ? \
                 OR c.identificador_externo LIKE ? OR c.ultimo_mensaje_texto LIKE ? OR COALESCE(cl.nombre, '') LIKE ?) \
-         ORDER BY c.no_leido DESC, c.fecha_ultimo_mensaje DESC, c.id DESC LIMIT ?",
-    )
+         {order_clause}"
+    );
+    let rows = sqlx::query(&sql_convs)
     .bind(filtro).bind(filtro).bind(filtro).bind(filtro).bind(filtro)
     .bind(canal).bind(canal)
     .bind(before_id).bind(before_id)
@@ -3330,6 +3360,7 @@ async fn api_chat_conversaciones(
 
     Ok::<_, anyhow::Error>(serde_json::json!({
         "ok": true,
+        "chat_prioritize_ml": prioritize_ml,
         "conversaciones": conversaciones,
         "next_before_id": next_before_id,
         "counts": {
@@ -7232,10 +7263,12 @@ async fn ui_perfil(
         })
         .collect();
 
+    let (has_pin, pin_no_expire_mobile) = pin_routes::get_user_pin_flags(&st.pool, sess.user_id).await;
     let tmpl = st.tpl.get_template("usuarios/perfil.html").map_err(anyhow::Error::from)?;
     let html = tmpl
         .render(minijinja::context!(
             app_name => "Koux Flexible",
+            user_id => sess.user_id,
             username => uname,
             full_name => nombre_completo,
             user_initial => user_initial,
@@ -7244,6 +7277,8 @@ async fn ui_perfil(
             is_superuser => is_sup,
             grupos => grupos,
             historial => historial,
+            has_pin => has_pin,
+            pin_no_expire_mobile => pin_no_expire_mobile,
         ))
         .map_err(anyhow::Error::from)?;
     Ok(Html(html))
@@ -17767,6 +17802,7 @@ async fn main() -> Result<()> {
     koux_db::ensure_chat2_schema(&pool).await?;
     koux_db::ensure_system_prefs_schema(&pool).await?;
     correo_routes::ensure_correo_auth_schema(&pool).await?;
+    pin_routes::ensure_pin_schema(&pool).await?;
     let _ = koux_db::chat_sync_ml_local(&pool).await;
 
     let tpl_dir = std::env::var("KOUX_TEMPLATES_DIR").unwrap_or_else(|_| {
@@ -18049,6 +18085,15 @@ async fn main() -> Result<()> {
         .route("/chat/api/conversaciones/{id}/vincular/", post(parity_routes::api_chat_vincular_post))
         .route("/chat/api/conversaciones/{id}/toggle-auto-reply/", post(chat2_routes::api_chat_toggle_auto_reply_post))
         .route("/chat/api/conversaciones/{id}/marcar-visto/", post(chat2_routes::api_chat_marcar_visto_post))
+        .route("/chat/api/prioritize-ml/", post(chat2_routes::api_chat_prioritize_ml_post))
+        .route("/admin/ajustes/chat-prioritize-ml", post(chat2_routes::ui_admin_ajustes_chat_prioritize_ml_post))
+        .route("/api/auth/pin-status", get(pin_routes::api_pin_status))
+        .route("/api/auth/pin-switch", post(pin_routes::api_pin_switch_post))
+        .route("/api/auth/pin-clear", post(pin_routes::api_pin_clear_post))
+        .route("/perfil/pin", post(pin_routes::ui_perfil_pin_post))
+        .route("/usuarios/perfil", get(ui_perfil))
+        .route("/usuarios/perfil/pin", post(pin_routes::ui_perfil_pin_post))
+        .route("/usuarios/{id}/pin", post(pin_routes::ui_admin_usuario_pin_post))
         .route("/chat/api/conversaciones/{id}/sugerir-respuesta/", post(chat2_routes::api_chat_sugerir_respuesta_post))
         .route("/chat/api/auto-reply-rules", get(chat2_routes::api_chat_autoreply_rules_get).post(chat2_routes::api_chat_autoreply_rules_post))
         .route("/chat/api/stream", get(chat2_routes::api_chat_stream))
