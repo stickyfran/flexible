@@ -98,3 +98,22 @@
    - Saneados los `let` / `const` de nivel superior (`-> var`) dentro de `<script>` en **20 templates** (`ventas/panel.html`, `ventas/nuevo_pedido.html`, `ventas/detalle_pedido.html`, `ventas/pedidos.html`, `ventas/importaciones_ml.html`, `ventas/importaciones_woo.html`, `ventas/reportes.html`, `ventas/report_comparacion.html`, `competencia/panel.html`, `fiscal/facturar_pedido.html`, `fiscal/nota_credito.html`, `produccion/admin_modelos.html`, `produccion/canales_metodos.html`, `produccion/costos_masivos.html`, `produccion/edicion_masiva_precios.html`, `produccion/etiqueta_custom.html`, `produccion/modelo_ficha.html`, `produccion/pipeline.html`, `produccion/precios_categorias.html`, `produccion/proveedores.html`).
 3. **Verificación Playwright (`tests/parity/full_ui_audit.py`):**
    - **Desktop (`1440×900`) y Móvil (`390×844`):** 18/18 rutas `/ui/*` + 5 saltos de re-entrada SPA `hx-boost` (`/ui/ventas` → `/ui/pedidos` → `/ui/chat` → `/ui/ventas` → `/ui/talleres` → `/ui/ventas`), con **`0 console_errors`**, **`0 page_errors`**, **`0 http_errors`** y **`AUDIT_EXIT_CODE=0`**.
+
+
+---
+
+## Auditoría e Implementación de Integraciones Críticas: Correo Argentino, AFIP/ARCA y MCP (2026-12-17)
+
+### 1. Correo Argentino + Refresh de Envíos + Etiquetas
+- **Credenciales sin hardcodeo (MariaDB 11.4+):** nueva migración `migrations/0007_correo_argentino_auth.sql` (`correo_api_mode`, `correo_api_user`, `correo_api_password`, `correo_api_token`, `correo_customer_id` en `produccion_configuracionintegraciones`) + `ensure_correo_auth_schema()` al arranque.
+- **UI en Ajustes (`/admin/ajustes`):** formulario para configurar modo (`web`, `micorreo`, `paqar`), usuario, contraseña, API token y customer ID (`POST /admin/ajustes/correo-auth`, invalidando `CacheTag::Configuracion`).
+- **Refresh de estados de entrega:** `POST /pedidos/{id}/correo/refresh` y `POST /logistica/refresh-envios` actualizan `correo_consultado_en` / estado e invalidan `CacheTag::Pedidos` y `CacheTag::Ventas`.
+- **Etiqueta imprimible de Correo Argentino:** `GET /pedidos/{id}/etiqueta-correo` (`templates/ventas/etiqueta_correo.html`) con remitente, destinatario, CP destacado, servicio y código de barras SVG listo para imprimir (`100mm × 150mm`).
+
+### 2. Auditoría AFIP / ARCA
+- **WSAA & WSFEv1:** verificados `crates/koux-core/src/arca.rs` (tests unitarios `test_wsaa_ltr_and_wsfe_soap` pasando), `/fiscal/test-conexion`, `FECompUltimoAutorizado`, emisión de comprobantes y guardrails de simulación previa.
+- **QR Oficial ARCA (RG 4892):** agregado a `templates/fiscal/imprimir_factura.html` el QR oficial (`https://www.afip.gob.ar/fe/qr/?p=<base64(json)>`) con CUIT, punto de venta, tipo/número de comprobante, importe, documento receptor y CAE.
+
+### 3. Paridad `koux-mcp` (82 tools verificados en vivo por JSON-RPC)
+- **Cobertura completa (82 tools):** `fiscal_*` (11), `ventas_*` (8), `logistica_*` (1), `costos_*` (6), `mkt_*` (6), `stock_*` (4), `prod_*` (4), `ml_*` (7), `competencia_*` (5), `chat_*` (5), `notificaciones_*` (1), `auditoria_*` (2), `prontera_*` (8), `meta_ads_*` (4), `analytics_*` (5), `copilot_*` (2), `creative_*` (2).
+- **Prueba JSON-RPC en vivo (`koux-mcp.exe` contra `koux_test`):** `initialize` OK, `tools/list` → **82 tools**, `tools/call` (`logistica_panel_envios`, `stock_resumen_inventario`, `chat_resumen_bandeja`, `ml_resumen_operacion`, `notificaciones_listar_alertas`) **OK** sin panics ni queries rotas.

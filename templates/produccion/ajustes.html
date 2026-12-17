@@ -947,6 +947,56 @@
         </div>
     </div>
 
+    <!-- ═══════════════════════════ CORREO ARGENTINO (CREDENCIALES API) ═══════════════════════════ -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-amber-200 dark:border-amber-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/40 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-truck text-amber-600 text-sm"></i>
+                <h2 class="text-xs font-bold text-amber-800 dark:text-amber-300 uppercase tracking-wide">Correo Argentino — Credenciales API (MiCorreo / PAQ.AR)</h2>
+            </div>
+            <button type="button" onclick="fetch('/logistica/refresh-envios',{method:'POST'}).then(r=>r.json()).then(d=>alert(d.message||'Envíos actualizados'))"
+                    class="text-[11px] font-bold px-3 py-1 rounded-lg bg-amber-500 text-white hover:bg-amber-600 cursor-pointer">
+                ↻ Refresh Envíos
+            </button>
+        </div>
+        <div class="p-6">
+            <p class="text-sm text-slate-600 dark:text-slate-300 mb-4">
+                Configurá el modo y credenciales de <strong>Correo Argentino</strong> (MiCorreo / PAQ.AR / Web OER). Los campos de contraseña/token vacíos mantienen el valor ya guardado en la base de datos.
+            </p>
+            <form method="post" action="/admin/ajustes/correo-auth" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 items-end">
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Modo API</label>
+                    <select name="correo_api_mode" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold">
+                        <option value="web">Web OER (sin API Key)</option>
+                        <option value="micorreo">MiCorreo API (Usuario + Contraseña)</option>
+                        <option value="paqar">PAQ.AR API (API Token / Agreement)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Usuario / Email</label>
+                    <input type="text" name="correo_api_user" placeholder="usuario@empresa.com" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Contraseña</label>
+                    <input type="password" name="correo_api_password" placeholder="••••••••" autocomplete="new-password" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">API Key / Token</label>
+                    <input type="password" name="correo_api_token" placeholder="Token PAQ.AR / Bearer" autocomplete="new-password" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Customer ID / Agreement</label>
+                    <input type="text" name="correo_customer_id" placeholder="Ej: 0000123456" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs">
+                </div>
+                <div>
+                    <button type="submit" class="w-full inline-flex items-center justify-center gap-2 btn-action-indigo font-bold text-xs px-4 py-2 rounded-xl transition shadow-sm cursor-pointer">
+                        <i class="fas fa-save"></i> Guardar Correo Argentino
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- ═══════════════════════════ CACHÉ INTELIGENTE REACTIVO (POR TAGS) ═══════════════════════════ -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-emerald-200 dark:border-emerald-800 overflow-hidden">
         <div class="px-6 py-3 border-b border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 flex items-center justify-between">

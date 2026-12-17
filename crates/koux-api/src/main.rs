@@ -1,5 +1,6 @@
 mod cache;
 mod chat2_routes;
+mod correo_routes;
 mod meta_routes;
 mod parity_routes;
 
@@ -17704,6 +17705,7 @@ async fn main() -> Result<()> {
     koux_db::ensure_meta_schema(&pool).await?;
     koux_db::ensure_chat2_schema(&pool).await?;
     koux_db::ensure_system_prefs_schema(&pool).await?;
+    correo_routes::ensure_correo_auth_schema(&pool).await?;
     let _ = koux_db::chat_sync_ml_local(&pool).await;
 
     let tpl_dir = std::env::var("KOUX_TEMPLATES_DIR").unwrap_or_else(|_| {
@@ -17992,6 +17994,10 @@ async fn main() -> Result<()> {
         .route("/chat/api/widget-state", get(chat2_routes::api_chat_widget_state))
         .route("/admin/ajustes/chat-bubbles", post(chat2_routes::ui_admin_ajustes_chat_bubbles_post))
         .route("/admin/ajustes/home-default", post(chat2_routes::ui_admin_ajustes_home_default_post))
+        .route("/admin/ajustes/correo-auth", post(correo_routes::ui_admin_ajustes_correo_auth_post))
+        .route("/pedidos/{id}/correo/refresh", post(correo_routes::api_pedido_correo_refresh_post))
+        .route("/logistica/refresh-envios", post(correo_routes::api_logistica_refresh_all_post))
+        .route("/pedidos/{id}/etiqueta-correo", get(correo_routes::ui_pedido_etiqueta_correo_get))
         .route("/api/header/integrations-pending", get(chat2_routes::api_header_integrations_pending))
         .route("/api/cache/stats", get(chat2_routes::api_cache_stats_get))
         .route("/api/cache/invalidate-all", post(chat2_routes::api_cache_invalidate_all_post))

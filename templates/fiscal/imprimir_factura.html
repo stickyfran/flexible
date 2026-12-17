@@ -146,14 +146,45 @@
         </table>
     </div>
 
-    <div class="footer-section">
-        <div class="cae-box">
+    <div class="footer-section" style="display:flex;align-items:center;justify-content:space-between;gap:16px;">
+        <div id="arca-qr-wrap" style="display:flex;align-items:center;gap:10px;">
+            <img id="arca-qr-img" alt="QR Oficial ARCA" width="110" height="110" style="border:1px solid #cbd5e1;padding:3px;background:#fff;">
+        </div>
+        <div class="cae-box" style="flex:1;">
             <div><b>CAE N°:</b> {% if c.cae %}{{ c.cae }}{% else %}—{% endif %}</div>
             <div><b>Fecha Vto. CAE:</b> {% if c.cae_vto %}{{ c.cae_vto }}{% else %}—{% endif %}</div>
-            <div class="arca-legend">Comprobante Autorizado por la Administración Federal de Ingresos Públicos (ARCA / AFIP)</div>
+            <div class="arca-legend">Comprobante Autorizado por la Administración Federal de Ingresos Públicos (ARCA / AFIP) — RG 4892</div>
         </div>
     </div>
 </div>
+<script>
+(function() {
+    var payload = {
+        ver: 1,
+        fecha: "{{ c.fecha_emision|default('') }}",
+        cuit: Number(String("{{ emisor.cuit|default('0') }}").replace(/\D/g, '')) || 0,
+        ptoVta: Number("{{ c.punto_venta|default(1) }}") || 1,
+        tipoCmp: Number("{{ c.tipo_comprobante_codigo|default(11) }}") || 11,
+        nroCmp: Number("{{ c.numero|default(0) }}") || 0,
+        importe: Number("{{ c.total|default(0) }}") || 0,
+        moneda: "PES",
+        ctz: 1,
+        tipoDocRec: Number("{{ c.receptor_tipo_doc|default(99) }}") || 99,
+        nroDocRec: Number(String("{{ c.receptor_nro_doc|default('0') }}").replace(/\D/g, '')) || 0,
+        tipoCodAut: "E",
+        codAut: Number(String("{{ c.cae|default('0') }}").replace(/\D/g, '')) || 0
+    };
+    try {
+        var b64 = btoa(JSON.stringify(payload));
+        var url = "https://www.afip.gob.ar/fe/qr/?p=" + encodeURIComponent(b64);
+        var img = document.getElementById("arca-qr-img");
+        if (img) {
+            img.src = "https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=" + encodeURIComponent(url);
+            img.title = url;
+        }
+    } catch (e) {}
+})();
+</script>
 
 </body>
 </html>
