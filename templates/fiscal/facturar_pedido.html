@@ -175,10 +175,10 @@
 
 <script>
 (function() {
-    const total = {{ hdr.monto_total_num|default(0) }};
-    const alicSelect = document.getElementById('alicuota_iva');
-    const netoEl = document.getElementById('neto-estimado');
-    const ivaEl = document.getElementById('iva-estimado');
+    var total = {{ hdr.monto_total_num|default(0) }};
+    var alicSelect = document.getElementById('alicuota_iva');
+    var netoEl = document.getElementById('neto-estimado');
+    var ivaEl = document.getElementById('iva-estimado');
     function calcDesglose() {
         if (!alicSelect || !netoEl || !ivaEl) return;
         const pct = parseFloat(alicSelect.value) || 21;

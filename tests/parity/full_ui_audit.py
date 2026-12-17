@@ -125,6 +125,20 @@ def run_viewport(browser, name, viewport):
                     btn.click()
                     page.wait_for_timeout(80)
 
+    # Punto 4b: Prueba de re-entrada SPA con hx-boost (detecta SyntaxError de redeclaración)
+    page.goto(BASE + "/ui/ventas", wait_until="domcontentloaded", timeout=20000)
+    page.wait_for_timeout(300)
+    spa_hops = ["/ui/pedidos", "/ui/chat", "/ui/ventas", "/ui/talleres", "/ui/ventas"]
+    nav_scope = "#sidebar" if name == "desktop" else "#bottom-nav"
+    spa_ok = 0
+    for hop in spa_hops:
+        link = page.locator(f"{nav_scope} a[href='{hop}']").first
+        if link.count() == 1 and link.is_visible():
+            link.click()
+            page.wait_for_timeout(350)
+            spa_ok += 1
+    report["checks"]["hx_boost_reentry_hops"] = spa_ok
+
     report["console_errors"] = console_errors
     report["page_errors"] = page_errors
     report["http_errors"] = http_errors

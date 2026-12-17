@@ -56,7 +56,7 @@
                 </button>
             </div>
             <div class="inline-flex items-center gap-1.5 flex-wrap">
-                <form method="post" action="/ui/ml/push-precios" class="inline">
+                <form method="post" action="/ui/ml/publicaciones/push-precios" class="inline">
                     <button type="submit" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition inline-flex items-center gap-1 cursor-pointer" title="Empujar precios desde Koux a publicaciones de Mercado Libre">
                         <i class="fas fa-tags text-[10px]"></i> Push Precios ML
                     </button>
@@ -327,9 +327,9 @@
 
 <script>
 (function() {
-    const badgeButtons = document.querySelectorAll('.badge-filter');
-    const activeBadges = new Set(['pending', 'completed', 'cancelled']);
-    const badgeColors = {
+    var badgeButtons = document.querySelectorAll('.badge-filter');
+    var activeBadges = new Set(['pending', 'completed', 'cancelled']);
+    var badgeColors = {
         pending: { bg: '#f59e0b', text: '#fff' },
         completed: { bg: '#10b981', text: '#fff' },
         cancelled: { bg: '#ef4444', text: '#fff' },

@@ -241,9 +241,9 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
 <script>
 (function() {
-    const labels = {{ chart_labels_json|safe }};
-    const dataA = {{ chart_year_a_json|safe }};
-    const dataB = {{ chart_year_b_json|safe }};
+    var labels = {{ chart_labels_json|safe }};
+    var dataA = {{ chart_year_a_json|safe }};
+    var dataB = {{ chart_year_b_json|safe }};
 
     new Chart(document.getElementById('yoyChart'), {
         type: 'bar',

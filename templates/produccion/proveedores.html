@@ -338,8 +338,8 @@
 {% block extra_js %}
 <script>
 async function fetchAI(pk) {
-    const btn = event.target.closest('button');
-    const original = btn.innerHTML;
+    var btn = event.target.closest('button');
+    var original = btn.innerHTML;
     btn.disabled = true;
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Procesando...';
     try {

@@ -202,13 +202,13 @@
 
 <script>
 (function() {
-    const selectAll = document.getElementById('selectAll');
-    const checkboxes = document.querySelectorAll('.order-check');
-    const bulkBar = document.getElementById('bulkActionBar');
-    const bulkCount = document.getElementById('bulkCount');
-    const badgeButtons = document.querySelectorAll('.badge-filter');
-    const activeBadges = new Set(['pending', 'processing', 'completed', 'cancelled']);
-    const badgeColors = {
+    var selectAll = document.getElementById('selectAll');
+    var checkboxes = document.querySelectorAll('.order-check');
+    var bulkBar = document.getElementById('bulkActionBar');
+    var bulkCount = document.getElementById('bulkCount');
+    var badgeButtons = document.querySelectorAll('.badge-filter');
+    var activeBadges = new Set(['pending', 'processing', 'completed', 'cancelled']);
+    var badgeColors = {
         pending: { bg: '#f59e0b', text: '#fff' },
         processing: { bg: '#3b82f6', text: '#fff' },
         completed: { bg: '#10b981', text: '#fff' },

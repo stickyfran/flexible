@@ -474,7 +474,7 @@
 <script>
 (() => {
     // ── Toggle Woo ID column visibility ──
-    const toggleWooId = document.getElementById('toggle-woo-id');
+    var toggleWooId = document.getElementById('toggle-woo-id');
     if (toggleWooId) {
         toggleWooId.addEventListener('change', () => {
             const display = toggleWooId.checked ? 'table-cell' : 'none';
@@ -482,8 +482,8 @@
         });
     }
 
-    const csrf = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
-    const catPrices = Object.fromEntries(
+    var csrf = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+    var catPrices = Object.fromEntries(
         Array.from(document.querySelectorAll('form[action$="categorias-precio/"] input[name^="precio_"]'))
             .map(inp => [inp.name.replace('precio_', ''), inp.value])
     );
@@ -799,10 +799,10 @@
 
 // ── Margen objetivo: save ──
 (function() {
-    const input = document.getElementById('margen-input');
-    const saveBtn = document.getElementById('margen-save-btn');
-    const statusEl = document.getElementById('margen-status');
-    const bulkBtn = document.getElementById('bulk-apply-btn');
+    var input = document.getElementById('margen-input');
+    var saveBtn = document.getElementById('margen-save-btn');
+    var statusEl = document.getElementById('margen-status');
+    var bulkBtn = document.getElementById('bulk-apply-btn');
     if (!input || !saveBtn) return;
 
     async function saveMargen() {
@@ -848,7 +848,7 @@
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveMargen(); });
 
     // ── Bulk apply: aplicar precio sugerido a modelos de la categoría seleccionada ──
-    const bulkCatSelect = document.getElementById('bulk-apply-cat');
+    var bulkCatSelect = document.getElementById('bulk-apply-cat');
     if (bulkBtn && bulkCatSelect) {
         function updateBulkBtn() {
             const cat = bulkCatSelect.value;
@@ -905,10 +905,10 @@
 })();
 
 function triggerMLPushMassive(dryRun = false) {
-    const actionName = dryRun ? 'simular' : 'sincronizar';
+    var actionName = dryRun ? 'simular' : 'sincronizar';
     if (!confirm(`¿Deseás ${actionName} los precios en Mercado Libre para todos los modelos vinculados?`)) return;
 
-    const formData = new FormData();
+    var formData = new FormData();
     if (dryRun) formData.append('dry_run', '1');
     formData.append('csrfmiddlewaretoken', '');
 
@@ -932,10 +932,10 @@ function triggerMLPushMassive(dryRun = false) {
 
 // ── Realtime Category Price Channels recalculation ──
 (function() {
-    const webMarkup = {{ web_markup_val|default(0) }};
-    const mlMarkup = {{ ml_markup_val|default(0) }};
-    const comisionClasica = {{ comision_clasica_val|default(16.5) }};
-    const comisionPremium = {{ comision_premium_val|default(33.0) }};
+    var webMarkup = {{ web_markup_val|default(0) }};
+    var mlMarkup = {{ ml_markup_val|default(0) }};
+    var comisionClasica = {{ comision_clasica_val|default(16.5) }};
+    var comisionPremium = {{ comision_premium_val|default(33.0) }};
 
     function recalculateCat(input) {
         const cat = input.dataset.cat;
@@ -970,18 +970,18 @@ function triggerMLPushMassive(dryRun = false) {
 })();
 
 function toggleCollapsibleSection(detailsId, chevronId) {
-    const details = document.getElementById(detailsId);
-    const chevron = document.getElementById(chevronId);
+    var details = document.getElementById(detailsId);
+    var chevron = document.getElementById(chevronId);
     if (!details) return;
-    const isHidden = details.classList.toggle('hidden');
+    var isHidden = details.classList.toggle('hidden');
     if (chevron) {
         chevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(90deg)';
     }
 }
 
 document.getElementById('woo-sync-btn')?.addEventListener('click', () => {
-    const details = document.getElementById('woo-details');
-    const chevron = document.getElementById('woo-chevron');
+    var details = document.getElementById('woo-details');
+    var chevron = document.getElementById('woo-chevron');
     if (details && details.classList.contains('hidden')) {
         details.classList.remove('hidden');
         if (chevron) chevron.style.transform = 'rotate(90deg)';
@@ -989,12 +989,12 @@ document.getElementById('woo-sync-btn')?.addEventListener('click', () => {
 });
 
 async function saveQuickEsquema(canalId, metodoId, inputId, btn) {
-    const input = document.getElementById(inputId);
+    var input = document.getElementById(inputId);
     if (!input || !canalId || !metodoId) return;
-    const rawVal = input.value.trim().replace(',', '.');
-    const origText = btn ? btn.textContent : '';
+    var rawVal = input.value.trim().replace(',', '.');
+    var origText = btn ? btn.textContent : '';
     if (btn) { btn.disabled = true; btn.textContent = '...'; }
-    const form = new FormData();
+    var form = new FormData();
     form.append('canal_id', canalId);
     form.append('metodo_id', metodoId);
     form.append('porcentaje', rawVal);
@@ -1018,14 +1018,14 @@ async function saveQuickEsquema(canalId, metodoId, inputId, btn) {
 }
 
 async function anularQuickEsquema(canalId, metodoId, inputId, btn) {
-    const input = document.getElementById(inputId);
+    var input = document.getElementById(inputId);
     if (input) input.value = '0.00';
     return saveQuickEsquema(canalId, metodoId, inputId, btn);
 }
 
 async function toggleVincularTarjeta(checkbox) {
-    const badge = document.getElementById('local-tarjeta-linked-badge');
-    const manualWrap = document.getElementById('local-tarjeta-manual-wrap');
+    var badge = document.getElementById('local-tarjeta-linked-badge');
+    var manualWrap = document.getElementById('local-tarjeta-manual-wrap');
     try {
         const res = await fetch("/produccion/ajustes/vincular-tarjeta/", {
             method: 'POST',

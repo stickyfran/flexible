@@ -84,3 +84,17 @@
 3. **Pendiente con credenciales productivas:**
    - Cargar tokens reales en `/ui/meta/configuracion` y `/ui/admin/ajustes` para validar tráfico live contra Meta Graph API v22.0, WooCommerce REST y Mercado Libre Proxy.
    - En `ui_ventas_nuevo_pedido_get`, consumir los query params `?prefill_source=ml|woo&prefill_id=...` si se requiere precarga automática del formulario al venir desde Importaciones.
+
+
+---
+
+## Auditoría Exhaustiva UI / SPA (`hx-boost`) y Endpoints (2026-12-17)
+
+### Bugs detectados y corregidos
+1. **Rutas 404 en formularios (`action` desalineado con `koux-api`):**
+   - `templates/ventas/importaciones_ml.html`: `POST /ui/ml/push-precios` → corregido a `POST /ui/ml/publicaciones/push-precios`.
+   - `templates/notificaciones/lista.html`: `POST /ui/notificaciones/marcar-todas-leidas` → corregido a `POST /ui/notificaciones/leer-todas`.
+2. **Riesgo de `SyntaxError: Identifier '...' has already been declared` al re-entrar con `hx-boost`:**
+   - Saneados los `let` / `const` de nivel superior (`-> var`) dentro de `<script>` en **20 templates** (`ventas/panel.html`, `ventas/nuevo_pedido.html`, `ventas/detalle_pedido.html`, `ventas/pedidos.html`, `ventas/importaciones_ml.html`, `ventas/importaciones_woo.html`, `ventas/reportes.html`, `ventas/report_comparacion.html`, `competencia/panel.html`, `fiscal/facturar_pedido.html`, `fiscal/nota_credito.html`, `produccion/admin_modelos.html`, `produccion/canales_metodos.html`, `produccion/costos_masivos.html`, `produccion/edicion_masiva_precios.html`, `produccion/etiqueta_custom.html`, `produccion/modelo_ficha.html`, `produccion/pipeline.html`, `produccion/precios_categorias.html`, `produccion/proveedores.html`).
+3. **Verificación Playwright (`tests/parity/full_ui_audit.py`):**
+   - **Desktop (`1440×900`) y Móvil (`390×844`):** 18/18 rutas `/ui/*` + 5 saltos de re-entrada SPA `hx-boost` (`/ui/ventas` → `/ui/pedidos` → `/ui/chat` → `/ui/ventas` → `/ui/talleres` → `/ui/ventas`), con **`0 console_errors`**, **`0 page_errors`**, **`0 http_errors`** y **`AUDIT_EXIT_CODE=0`**.

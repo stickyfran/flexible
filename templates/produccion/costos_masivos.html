@@ -127,10 +127,10 @@
 {% block extra_js %}
 <script>
 (function () {
-  const catalog = {{ insumos_catalogo_json|safe }};
+  var catalog = {{ insumos_catalogo_json|safe }};
 
   function optionHTML() {
-    let html = '<option value="">—</option>';
+    var html = '<option value="">—</option>';
     catalog.forEach(it => {
       const extra = it.unidad_medida ? (' (' + it.unidad_medida + ')') : '';
       html += '<option value="' + it.id + '">' + escapeHtml(it.nombre + extra) + '</option>';
@@ -152,8 +152,8 @@
   }
 
   function serialize(editor) {
-    const rows = Array.from(editor.querySelectorAll('.insumo-row'));
-    const out = [];
+    var rows = Array.from(editor.querySelectorAll('.insumo-row'));
+    var out = [];
     rows.forEach(r => {
       const sel = r.querySelector('select');
       const qty = r.querySelector('input');
@@ -164,13 +164,13 @@
       cantidad = cantidad.replace(',', '.');
       out.push({insumo_id: insumoId, cantidad: cantidad});
     });
-    const input = editor.parentElement.querySelector('input[type="hidden"][name$="insumos_json"]');
+    var input = editor.parentElement.querySelector('input[type="hidden"][name$="insumos_json"]');
     if (input) input.value = JSON.stringify(out);
   }
 
   function refreshDisabled(editor) {
-    const sels = Array.from(editor.querySelectorAll('select'));
-    const used = new Set(sels.map(s => s.value).filter(Boolean));
+    var sels = Array.from(editor.querySelectorAll('select'));
+    var used = new Set(sels.map(s => s.value).filter(Boolean));
     sels.forEach(sel => {
       const mine = sel.value;
       Array.from(sel.options).forEach(opt => {
@@ -183,7 +183,7 @@
   }
 
   function addRow(editor, init) {
-    const row = document.createElement('div');
+    var row = document.createElement('div');
     row.className = 'insumo-row flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2';
     row.innerHTML =
       '<select class="insumo-sel flex-1 min-w-0 border border-slate-300 dark:border-slate-700 rounded-lg px-2 py-1.5 text-sm">' + optionHTML() + '</select>' +
@@ -192,8 +192,8 @@
         '<i class="fas fa-trash"></i>' +
       '</button>';
     editor.querySelector('.insumos-rows').appendChild(row);
-    const sel = row.querySelector('select');
-    const qty = row.querySelector('input');
+    var sel = row.querySelector('select');
+    var qty = row.querySelector('input');
     if (init && init.insumo_id) sel.value = String(init.insumo_id);
     if (init && init.cantidad != null) qty.value = String(init.cantidad);
     row.querySelector('.btn-del').addEventListener('click', function () {
@@ -209,17 +209,17 @@
   }
 
   document.querySelectorAll('.insumos-editor').forEach(editor => {
-    const hidden = editor.parentElement.querySelector('input[type="hidden"][name$="insumos_json"]');
+    var hidden = editor.parentElement.querySelector('input[type="hidden"][name$="insumos_json"]');
     if (hidden) hidden.classList.add('hidden');
 
-    const init = parseJSONSafe(hidden ? hidden.value : '[]');
+    var init = parseJSONSafe(hidden ? hidden.value : '[]');
     (init || []).forEach(item => addRow(editor, item));
     if (!init || !init.length) addRow(editor, null);
 
     refreshDisabled(editor);
     serialize(editor);
 
-    const btn = editor.querySelector('.btn-add-insumo');
+    var btn = editor.querySelector('.btn-add-insumo');
     if (btn) btn.addEventListener('click', function () {
       addRow(editor, null);
       refreshDisabled(editor);

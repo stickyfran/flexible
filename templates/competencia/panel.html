@@ -415,10 +415,10 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
 <script>
 (function() {
-    const segData = {{ chart_seg_json|safe }};
-    const compData = {{ chart_comp_json|safe }};
+    var segData = {{ chart_seg_json|safe }};
+    var compData = {{ chart_comp_json|safe }};
 
-    const segCtx = document.getElementById('chartSegmentos');
+    var segCtx = document.getElementById('chartSegmentos');
     if (segCtx) {
         new Chart(segCtx, {
             type: 'bar',
@@ -438,7 +438,7 @@
         });
     }
 
-    const compCtx = document.getElementById('chartCompetidores');
+    var compCtx = document.getElementById('chartCompetidores');
     if (compCtx) {
         new Chart(compCtx, {
             type: 'bar',
@@ -462,8 +462,8 @@
     }
 })();
 
-let activePubId = null;
-let hmChartInstance = null;
+var activePubId = null;
+var hmChartInstance = null;
 
 function fmtPesos(n) {
     return '$' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 0 });
@@ -471,23 +471,23 @@ function fmtPesos(n) {
 
 async function openHistorialModal(pk) {
     activePubId = pk;
-    const modal = document.getElementById('historialModal');
+    var modal = document.getElementById('historialModal');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
     document.getElementById('hmStatusMsg').classList.add('hidden');
 
-    const resp = await fetch(`/reportes/competencia/publicacion/${pk}/historial/`);
-    const data = await resp.json();
+    var resp = await fetch(`/reportes/competencia/publicacion/${pk}/historial/`);
+    var data = await resp.json();
     if (!data.ok) return;
 
-    const p = data.publicacion;
+    var p = data.publicacion;
     document.getElementById('hmSub').textContent = `${p.competidor} · ${p.external_id || p.plataforma}`;
     document.getElementById('hmTitle').textContent = p.titulo;
     document.getElementById('hmInPrecio').value = p.precio_actual;
     document.getElementById('hmInVentas').value = p.ventas_texto || '';
     document.getElementById('hmInCalif').value = p.calificacion_texto || '';
 
-    const tbody = document.getElementById('hmTableBody');
+    var tbody = document.getElementById('hmTableBody');
     tbody.innerHTML = data.historial.slice().reverse().map(h => `
         <tr>
             <td class="px-3 py-2">${h.fecha}</td>
@@ -498,7 +498,7 @@ async function openHistorialModal(pk) {
         </tr>
     `).join('');
 
-    const ctx = document.getElementById('hmChart');
+    var ctx = document.getElementById('hmChart');
     if (hmChartInstance) hmChartInstance.destroy();
     hmChartInstance = new Chart(ctx, {
         type: 'line',
@@ -523,7 +523,7 @@ async function openHistorialModal(pk) {
 }
 
 function closeHistorialModal() {
-    const modal = document.getElementById('historialModal');
+    var modal = document.getElementById('historialModal');
     modal.classList.add('hidden');
     modal.classList.remove('flex');
 }
@@ -531,13 +531,13 @@ function closeHistorialModal() {
 document.getElementById('hmUpdateForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     if (!activePubId) return;
-    const formData = new FormData(this);
-    const resp = await fetch(`/reportes/competencia/publicacion/${activePubId}/actualizar/`, {
+    var formData = new FormData(this);
+    var resp = await fetch(`/reportes/competencia/publicacion/${activePubId}/actualizar/`, {
         method: 'POST',
         body: formData,
     });
-    const res = await resp.json();
-    const msgEl = document.getElementById('hmStatusMsg');
+    var res = await resp.json();
+    var msgEl = document.getElementById('hmStatusMsg');
     msgEl.classList.remove('hidden');
     if (res.ok) {
         msgEl.className = 'text-xs mt-1.5 text-emerald-600 font-semibold';

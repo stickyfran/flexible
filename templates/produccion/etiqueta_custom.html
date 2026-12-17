@@ -34,12 +34,12 @@
 </div>
 <script>
 function renderEtiquetas() {
-    const mod = document.getElementById('et-modelo').value;
-    const tal = document.getElementById('et-talle').value;
-    const col = document.getElementById('et-color').value;
-    const sku = document.getElementById('et-sku').value;
-    const n = Math.min(40, Math.max(1, parseInt(document.getElementById('et-copias').value || '1', 10)));
-    let html = '';
+    var mod = document.getElementById('et-modelo').value;
+    var tal = document.getElementById('et-talle').value;
+    var col = document.getElementById('et-color').value;
+    var sku = document.getElementById('et-sku').value;
+    var n = Math.min(40, Math.max(1, parseInt(document.getElementById('et-copias').value || '1', 10)));
+    var html = '';
     for (let i = 0; i < n; i++) {
         html += `<div class="border-2 border-slate-900 rounded-xl p-3 text-center bg-white text-slate-900">
             <div class="font-black text-sm tracking-wide">${mod}</div>

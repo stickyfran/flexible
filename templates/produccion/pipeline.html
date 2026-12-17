@@ -285,14 +285,14 @@
 </div>
 
 <script>
-const estadoLabels = {
+var estadoLabels = {
     'CORTE': 'En Corte', 'CONFECCION': 'Confección',
     'STOCK': 'Stock', 'VENDIDO': 'Vendido', 'PERSONALIZADA': 'Personalizada'
 };
 
 function openAdvanceModal(pk, nuevoEstado, unidadLabel) {
-    const modal = document.getElementById('advance-modal');
-    const form = document.getElementById('advance-form');
+    var modal = document.getElementById('advance-modal');
+    var form = document.getElementById('advance-form');
     form.action = `/produccion/unidades/${pk}/avanzar/`;
     document.getElementById('modal-nuevo-estado').value = nuevoEstado;
     document.getElementById('modal-title').textContent = `Avanzar ${unidadLabel}`;

@@ -998,10 +998,10 @@ kouxReady(function() {
     }
 
     // ─── MODAL AGREGAR ITEM (para cambios personalizados) ─────────────────────────────────
-    const todosModelos = {{ todos_modelos_json|safe }};
-    const GENERO_COLORS = { M: '#4f46e5', F: '#ec4899', U: '#64748b' };
-    const TALLES_PRODUCIR = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
-    let currentPedidoPk = null;
+    var todosModelos = {{ todos_modelos_json|safe }};
+    var GENERO_COLORS = { M: '#4f46e5', F: '#ec4899', U: '#64748b' };
+    var TALLES_PRODUCIR = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'];
+    var currentPedidoPk = null;
 
     window.openAgregarItemModal = function(pedidoPk, event) {
         if (event) event.stopPropagation();

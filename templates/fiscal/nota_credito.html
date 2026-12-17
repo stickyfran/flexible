@@ -92,8 +92,8 @@
 {% block extra_js %}
 <script>
 function toggleMonto(radio) {
-    const panel = document.getElementById('monto_parcial');
-    const input = document.getElementById('monto');
+    var panel = document.getElementById('monto_parcial');
+    var input = document.getElementById('monto');
     if (radio.value === 'parcial') {
         panel.classList.remove('hidden');
         input.required = true;

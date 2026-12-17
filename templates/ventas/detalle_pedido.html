@@ -1803,17 +1803,17 @@ function expandPedidoCambio() {
 }
 
 /* ── Inline Add Item Logic ── */
-const todosModelos = {{ todos_modelos_json|safe }};
-const modelosConStock = {{ modelos_con_stock_json|safe }};
-const metodosPago = {{ metodos_pago_json|safe }};
-const clientesContacto = {{ clientes_contacto_json|safe }};
-const GENERO_COLORS = { M: '#4f46e5', F: '#ec4899', U: '#64748b' };
+var todosModelos = {{ todos_modelos_json|safe }};
+var modelosConStock = {{ modelos_con_stock_json|safe }};
+var metodosPago = {{ metodos_pago_json|safe }};
+var clientesContacto = {{ clientes_contacto_json|safe }};
+var GENERO_COLORS = { M: '#4f46e5', F: '#ec4899', U: '#64748b' };
 
 function initMayoristaAutofill() {
-  const clienteSelect = document.getElementById('id_cliente');
-  const telefonoInput = document.getElementById('id_telefono_cliente');
-  const emailInput = document.getElementById('id_email_cliente');
-  const direccionInput = document.getElementById('id_direccion_cliente');
+  var clienteSelect = document.getElementById('id_cliente');
+  var telefonoInput = document.getElementById('id_telefono_cliente');
+  var emailInput = document.getElementById('id_email_cliente');
+  var direccionInput = document.getElementById('id_direccion_cliente');
   if (clienteSelect && clientesContacto) {
     clienteSelect.addEventListener('change', function() {
       const data = clientesContacto[this.value];
@@ -1826,20 +1826,20 @@ function initMayoristaAutofill() {
   }
 }
 
-let itemIndex = 0;
-let producirIndex = 0;
-let customIndex = 0;
-let arregloIndex = 0;
+var itemIndex = 0;
+var producirIndex = 0;
+var customIndex = 0;
+var arregloIndex = 0;
 
 function isMobile() { return window.innerWidth < 768; }
 
 function getCommittedQtyByModeloPk() {
-  const committed = new Map();
+  var committed = new Map();
   document.querySelectorAll('#itemsContainer > .pd-item-row.type-stock').forEach(function(row) {
-    const pkInput = row.querySelector('.item-modelo-pk-input');
+    var pkInput = row.querySelector('.item-modelo-pk-input');
     if (!pkInput || !String(pkInput.value || '').trim()) return;
-    const pk = String(pkInput.value).trim();
-    const qty = parseInt(row.querySelector('.item-cantidad')?.value || '1', 10);
+    var pk = String(pkInput.value).trim();
+    var qty = parseInt(row.querySelector('.item-cantidad')?.value || '1', 10);
     if (!Number.isFinite(qty) || qty < 1) return;
     committed.set(pk, (committed.get(pk) || 0) + qty);
   });
@@ -1847,12 +1847,12 @@ function getCommittedQtyByModeloPk() {
 }
 
 function getUniqueModelos(data) {
-  const seen = new Set(), result = [];
+  var seen = new Set(), result = [];
   (data || []).forEach(m => {
-    const nom = (m.nombre || '').trim();
+    var nom = (m.nombre || '').trim();
     if (!nom) return;
-    const gen = m.genero || 'U';
-    const key = nom.toLowerCase() + '|' + gen;
+    var gen = m.genero || 'U';
+    var key = nom.toLowerCase() + '|' + gen;
     if (!seen.has(key)) {
       seen.add(key);
       result.push({ nombre: nom, genero: gen });
@@ -1862,15 +1862,15 @@ function getUniqueModelos(data) {
 }
 
 function getColorsForModelo(dataArray, nombre, genero) {
-  const gen = genero || 'U';
-  const normNombre = (nombre || '').trim().toLowerCase();
-  const colors = [...new Set((dataArray || []).filter(m => (m.nombre || '').trim().toLowerCase() === normNombre && (m.genero || 'U') === gen).map(m => m.color).filter(Boolean))];
+  var gen = genero || 'U';
+  var normNombre = (nombre || '').trim().toLowerCase();
+  var colors = [...new Set((dataArray || []).filter(m => (m.nombre || '').trim().toLowerCase() === normNombre && (m.genero || 'U') === gen).map(m => m.color).filter(Boolean))];
   return colors.sort();
 }
 
 function getTallesForModeloColor(dataArray, nombre, genero, color) {
-  const gen = genero || 'U';
-  const normNombre = (nombre || '').trim().toLowerCase();
+  var gen = genero || 'U';
+  var normNombre = (nombre || '').trim().toLowerCase();
   return (dataArray || []).filter(m => 
     (m.nombre || '').trim().toLowerCase() === normNombre && 
     (m.genero || 'U') === gen && 
@@ -1879,27 +1879,27 @@ function getTallesForModeloColor(dataArray, nombre, genero, color) {
 }
 
 function getDefaultMetodo() {
-  const firstMetodo = document.querySelector('select[name$="_metodo_pago"]');
+  var firstMetodo = document.querySelector('select[name$="_metodo_pago"]');
   if (firstMetodo) return firstMetodo.value;
   return metodosPago.length > 0 ? String(metodosPago[0].pk) : '';
 }
 
 function createModeloAutocomplete(input, dataArray, onModeloSelect) {
-  const wrapper = input.parentElement;
+  var wrapper = input.parentElement;
   wrapper.classList.add('vr-autocomplete-wrapper');
-  let dropdown = wrapper.querySelector('.vr-autocomplete-dropdown');
+  var dropdown = wrapper.querySelector('.vr-autocomplete-dropdown');
   if (!dropdown) {
     dropdown = document.createElement('div');
     dropdown.className = 'vr-autocomplete-dropdown';
     wrapper.appendChild(dropdown);
   }
-  let highlightedIdx = -1;
-  let currentResults = [];
+  var highlightedIdx = -1;
+  var currentResults = [];
 
   function getUniqueWithStock() {
-    const seen = new Set();
-    const committed = getCommittedQtyByModeloPk();
-    const isStockData = dataArray.some(x => x.stock_disponible !== undefined && x.stock_disponible !== 9999);
+    var seen = new Set();
+    var committed = getCommittedQtyByModeloPk();
+    var isStockData = dataArray.some(x => x.stock_disponible !== undefined && x.stock_disponible !== 9999);
     return dataArray.filter(m => {
       const nom = (m.nombre || '').trim();
       if (!nom) return false;
@@ -1918,9 +1918,9 @@ function createModeloAutocomplete(input, dataArray, onModeloSelect) {
   }
 
   function filterResults(query) {
-    const all = getUniqueWithStock();
+    var all = getUniqueWithStock();
     if (!query || query.length < 1) return all.slice(0, 30);
-    const q = normalizeSearchStr(query);
+    var q = normalizeSearchStr(query);
     return all.filter(o => normalizeSearchStr(o.nombre).includes(q)).slice(0, 30);
   }
 
@@ -1929,8 +1929,8 @@ function createModeloAutocomplete(input, dataArray, onModeloSelect) {
     highlightedIdx = results.length > 0 ? 0 : -1;
     if (!results.length) { dropdown.classList.remove('open'); dropdown.innerHTML = ''; return; }
     dropdown.classList.add('open');
-    const committed = getCommittedQtyByModeloPk();
-    const isStockData = dataArray.some(x => x.stock_disponible !== undefined && x.stock_disponible !== 9999);
+    var committed = getCommittedQtyByModeloPk();
+    var isStockData = dataArray.some(x => x.stock_disponible !== undefined && x.stock_disponible !== 9999);
     dropdown.innerHTML = results.map((r, i) => {
       const rNom = (r.nombre || '').trim().toLowerCase();
       const rGen = r.genero || 'U';
@@ -1967,7 +1967,7 @@ function createModeloAutocomplete(input, dataArray, onModeloSelect) {
     });
   }
 
-  let _acOpening = false;
+  var _acOpening = false;
   function triggerAutocompleteMobile(e) {
     if (isMobile()) {
       if (e) {
@@ -1989,7 +1989,7 @@ function createModeloAutocomplete(input, dataArray, onModeloSelect) {
       return;
     }
     this.select();
-    const results = filterResults(this.value);
+    var results = filterResults(this.value);
     renderDropdown(results);
   });
 
@@ -1999,18 +1999,18 @@ function createModeloAutocomplete(input, dataArray, onModeloSelect) {
       return;
     }
     this.select();
-    const results = filterResults(this.value);
+    var results = filterResults(this.value);
     renderDropdown(results);
   });
 
   input.addEventListener('input', function() {
     if (isMobile()) return;
-    const results = filterResults(this.value);
+    var results = filterResults(this.value);
     renderDropdown(results);
   });
 
   input.addEventListener('keydown', function(e) {
-    const items = dropdown.querySelectorAll('.vr-autocomplete-option');
+    var items = dropdown.querySelectorAll('.vr-autocomplete-option');
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       highlightedIdx = Math.min(highlightedIdx + 1, items.length - 1);
@@ -2038,9 +2038,9 @@ function createModeloAutocomplete(input, dataArray, onModeloSelect) {
 }
 
 /* ── Bottom Sheet (mobile model search) ── */
-let _sheetOnSelect = null;
-let _sheetOptions = [];
-let _sheetCurrentResults = [];
+var _sheetOnSelect = null;
+var _sheetOptions = [];
+var _sheetCurrentResults = [];
 
 function normalizeSearchStr(str) {
   return (str || '')
@@ -2052,14 +2052,14 @@ function normalizeSearchStr(str) {
 
 function openBottomSheetModelos(dataArray, onSelect) {
   _sheetOnSelect = function(m) { onSelect({ nombre: m.nombre, genero: m.genero }); };
-  const unique = getUniqueModelos(dataArray);
-  const committed = getCommittedQtyByModeloPk();
-  const isStockData = dataArray.some(x => x.stock_disponible !== undefined && x.stock_disponible !== 9999);
+  var unique = getUniqueModelos(dataArray);
+  var committed = getCommittedQtyByModeloPk();
+  var isStockData = dataArray.some(x => x.stock_disponible !== undefined && x.stock_disponible !== 9999);
 
   _sheetOptions = unique.map(m => {
-    let totalStock = 0;
-    const mNom = (m.nombre || '').trim().toLowerCase();
-    const mGen = m.genero || 'U';
+    var totalStock = 0;
+    var mNom = (m.nombre || '').trim().toLowerCase();
+    var mGen = m.genero || 'U';
     if (isStockData) {
       totalStock = dataArray
         .filter(x => (x.nombre || '').trim().toLowerCase() === mNom && (x.genero || 'U') === mGen)
@@ -2067,10 +2067,10 @@ function openBottomSheetModelos(dataArray, onSelect) {
     } else {
       totalStock = 9999;
     }
-    const modelItems = dataArray.filter(x => (x.nombre || '').trim().toLowerCase() === mNom && (x.genero || 'U') === mGen);
-    const colors = [...new Set(modelItems.map(x => x.color).filter(Boolean))];
-    const talles = [...new Set(modelItems.map(x => x.talle).filter(Boolean))];
-    const generoLabel = m.genero === 'M' ? 'hombre masculino' : m.genero === 'F' ? 'mujer femenino' : m.genero === 'A' ? 'ninx accesorio ninos ninas' : 'unisex';
+    var modelItems = dataArray.filter(x => (x.nombre || '').trim().toLowerCase() === mNom && (x.genero || 'U') === mGen);
+    var colors = [...new Set(modelItems.map(x => x.color).filter(Boolean))];
+    var talles = [...new Set(modelItems.map(x => x.talle).filter(Boolean))];
+    var generoLabel = m.genero === 'M' ? 'hombre masculino' : m.genero === 'F' ? 'mujer femenino' : m.genero === 'A' ? 'ninx accesorio ninos ninas' : 'unisex';
     return {
       ...m,
       stock_disponible: totalStock,
@@ -2081,10 +2081,10 @@ function openBottomSheetModelos(dataArray, onSelect) {
     };
   }).filter(m => !m.isStock || m.stock_disponible > 0);
 
-  const overlay = document.getElementById('vrSheetOverlay');
-  const sheet = document.getElementById('vrBottomSheet');
-  const searchInput = document.getElementById('vrSheetSearchInput');
-  const clearBtn = document.getElementById('vrSheetSearchClear');
+  var overlay = document.getElementById('vrSheetOverlay');
+  var sheet = document.getElementById('vrBottomSheet');
+  var searchInput = document.getElementById('vrSheetSearchInput');
+  var clearBtn = document.getElementById('vrSheetSearchClear');
   if (!overlay || !sheet || !searchInput) return;
 
   searchInput.value = '';
@@ -2098,9 +2098,9 @@ function openBottomSheetModelos(dataArray, onSelect) {
 }
 
 function closeBottomSheet() {
-  const overlay = document.getElementById('vrSheetOverlay');
-  const sheet = document.getElementById('vrBottomSheet');
-  const searchInput = document.getElementById('vrSheetSearchInput');
+  var overlay = document.getElementById('vrSheetOverlay');
+  var sheet = document.getElementById('vrBottomSheet');
+  var searchInput = document.getElementById('vrSheetSearchInput');
   if (searchInput) searchInput.blur();
   if (!overlay || !sheet) return;
   overlay.classList.remove('open');
@@ -2112,8 +2112,8 @@ function closeBottomSheet() {
 
 function renderSheetModelos(results) {
   _sheetCurrentResults = results;
-  const listEl = document.getElementById('vrSheetList') || document.getElementById('vrSheetBody');
-  const emptyText = document.getElementById('vrSheetEmpty');
+  var listEl = document.getElementById('vrSheetList') || document.getElementById('vrSheetBody');
+  var emptyText = document.getElementById('vrSheetEmpty');
   if (!listEl) return;
 
   if (!results.length) {
@@ -2124,10 +2124,10 @@ function renderSheetModelos(results) {
 
   if (emptyText) emptyText.classList.add('hidden');
   listEl.innerHTML = results.map((r, i) => {
-    const genderColor = GENERO_COLORS[r.genero] || GENERO_COLORS.U;
-    const generoLabel = r.genero === 'M' ? 'Hombre' : r.genero === 'F' ? 'Mujer' : r.genero === 'A' ? 'Niñx' : 'Unisex';
-    const colorPreview = r.colors && r.colors.length ? ' · ' + r.colors.slice(0, 3).join(', ') + (r.colors.length > 3 ? '...' : '') : '';
-    const stockBadge = r.isStock
+    var genderColor = GENERO_COLORS[r.genero] || GENERO_COLORS.U;
+    var generoLabel = r.genero === 'M' ? 'Hombre' : r.genero === 'F' ? 'Mujer' : r.genero === 'A' ? 'Niñx' : 'Unisex';
+    var colorPreview = r.colors && r.colors.length ? ' · ' + r.colors.slice(0, 3).join(', ') + (r.colors.length > 3 ? '...' : '') : '';
+    var stockBadge = r.isStock
       ? '<span class="bs-stock">' + r.stock_disponible + ' disp.</span>'
       : '<span class="bs-stock font-bold text-purple-600 bg-purple-50 dark:bg-purple-950/50 dark:text-purple-300">A fabricar</span>';
 
@@ -2152,11 +2152,11 @@ function renderSheetModelos(results) {
 }
 
 function doSheetFilter() {
-  const searchInput = document.getElementById('vrSheetSearchInput');
-  const clearBtn = document.getElementById('vrSheetSearchClear');
+  var searchInput = document.getElementById('vrSheetSearchInput');
+  var clearBtn = document.getElementById('vrSheetSearchClear');
   if (!searchInput) return;
-  const rawQ = searchInput.value;
-  const q = normalizeSearchStr(rawQ);
+  var rawQ = searchInput.value;
+  var q = normalizeSearchStr(rawQ);
   if (clearBtn) clearBtn.classList.toggle('hidden', !rawQ);
 
   if (!q) {
@@ -2164,8 +2164,8 @@ function doSheetFilter() {
     return;
   }
 
-  const words = q.split(/\s+/).filter(Boolean);
-  const filtered = _sheetOptions.filter(o => {
+  var words = q.split(/\s+/).filter(Boolean);
+  var filtered = _sheetOptions.filter(o => {
     return words.every(w => o.searchIndex.includes(w));
   }).slice(0, 60);
 
@@ -2174,7 +2174,7 @@ function doSheetFilter() {
 
 document.getElementById('vrSheetOverlay')?.addEventListener('click', closeBottomSheet);
 
-const pdSearchInputEl = document.getElementById('vrSheetSearchInput');
+var pdSearchInputEl = document.getElementById('vrSheetSearchInput');
 if (pdSearchInputEl) {
   pdSearchInputEl.addEventListener('input', doSheetFilter);
   pdSearchInputEl.addEventListener('keydown', function(e) {
@@ -2194,7 +2194,7 @@ if (pdSearchInputEl) {
 }
 
 document.getElementById('vrSheetSearchClear')?.addEventListener('click', function() {
-  const searchInput = document.getElementById('vrSheetSearchInput');
+  var searchInput = document.getElementById('vrSheetSearchInput');
   if (searchInput) {
     searchInput.value = '';
     searchInput.focus();
@@ -2204,7 +2204,7 @@ document.getElementById('vrSheetSearchClear')?.addEventListener('click', functio
 
 document.addEventListener('keydown', function(e) {
   if (e.key === 'Escape') {
-    const sheet = document.getElementById('vrBottomSheet');
+    var sheet = document.getElementById('vrBottomSheet');
     if (sheet && sheet.classList.contains('open')) {
       closeBottomSheet();
     }
@@ -2213,12 +2213,12 @@ document.addEventListener('keydown', function(e) {
 
 // Swipe-down to dismiss gesture
 (function initSheetGestures() {
-  const sheet = document.getElementById('vrBottomSheet');
+  var sheet = document.getElementById('vrBottomSheet');
   if (!sheet) return;
-  let startY = 0;
-  let currentY = 0;
-  let isDragging = false;
-  const handle = sheet.querySelector('.vr-bottom-sheet-handle') || sheet.querySelector('.vr-bottom-sheet-header');
+  var startY = 0;
+  var currentY = 0;
+  var isDragging = false;
+  var handle = sheet.querySelector('.vr-bottom-sheet-handle') || sheet.querySelector('.vr-bottom-sheet-header');
 
   if (handle) {
     handle.addEventListener('touchstart', function(e) {
@@ -2255,7 +2255,7 @@ document.addEventListener('keydown', function(e) {
 function updateColorChips(container, dataArray, nombre, genero, onColorClick) {
   container.innerHTML = '';
   getColorsForModelo(dataArray, nombre, genero).forEach(c => {
-    const btn = document.createElement('button');
+    var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'vr-color-chip px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg hover:border-indigo-500 font-bold bg-white dark:bg-slate-900 text-slate-700 transition active:scale-95';
     btn.dataset.color = c;
@@ -2272,16 +2272,16 @@ function updateColorChips(container, dataArray, nombre, genero, onColorClick) {
     container.appendChild(btn);
   });
   container.style.display = '';
-  const firstColor = container.querySelector('.vr-color-chip');
+  var firstColor = container.querySelector('.vr-color-chip');
   if (firstColor) firstColor.click();
 }
 
 function updateTalleChips(container, dataArray, nombre, genero, color, onTalleClick) {
   container.innerHTML = '';
   getTallesForModeloColor(dataArray, nombre, genero, color).forEach(t => {
-    const used = getCommittedQtyByModeloPk().get(String(t.pk)) || 0;
-    const eff = t.stock_disponible - used;
-    const btn = document.createElement('button');
+    var used = getCommittedQtyByModeloPk().get(String(t.pk)) || 0;
+    var eff = t.stock_disponible - used;
+    var btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'vr-talle-chip px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg hover:border-indigo-500 font-bold bg-white dark:bg-slate-900 text-slate-700 transition active:scale-95' + (eff <= 0 ? ' opacity-40 cursor-not-allowed disabled' : '');
     btn.dataset.pk = t.pk;
@@ -2305,23 +2305,23 @@ function updateTalleChips(container, dataArray, nombre, genero, color, onTalleCl
     container.appendChild(btn);
   });
   container.style.display = '';
-  const firstAvail = container.querySelector('.vr-talle-chip:not(.disabled)');
+  var firstAvail = container.querySelector('.vr-talle-chip:not(.disabled)');
   if (firstAvail) firstAvail.click();
 }
 
 function setupStepper(row) {
-  const stepper = row.querySelector('.vr-stepper');
+  var stepper = row.querySelector('.vr-stepper');
   if (!stepper) return;
-  const decBtn = stepper.querySelector('.stepper-dec');
-  const incBtn = stepper.querySelector('.stepper-inc');
-  const valueEl = stepper.querySelector('.stepper-value');
-  const hiddenInput = row.querySelector('.item-cantidad');
+  var decBtn = stepper.querySelector('.stepper-dec');
+  var incBtn = stepper.querySelector('.stepper-inc');
+  var valueEl = stepper.querySelector('.stepper-value');
+  var hiddenInput = row.querySelector('.item-cantidad');
   if (!decBtn || !incBtn || !valueEl || !hiddenInput) return;
 
   function getVal() { return parseInt(hiddenInput.value || '1', 10); }
 
   function setVal(v) {
-    const val = Math.max(1, v);
+    var val = Math.max(1, v);
     hiddenInput.value = val;
     valueEl.textContent = val;
     recalcTotal();
@@ -2338,19 +2338,19 @@ function setupStepper(row) {
 }
 
 function removeEmptyStateIfNeeded() {
-  const es = document.getElementById('itemsEmptyState');
+  var es = document.getElementById('itemsEmptyState');
   if (es) es.remove();
 }
 
 function addStockItem() {
   removeEmptyStateIfNeeded();
-  const idx = itemIndex++;
-  const defMetodo = getDefaultMetodo();
-  const metodoOpts = metodosPago.map((m) =>
+  var idx = itemIndex++;
+  var defMetodo = getDefaultMetodo();
+  var metodoOpts = metodosPago.map((m) =>
     `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
   ).join('');
 
-  const row = document.createElement('div');
+  var row = document.createElement('div');
   row.className = 'pd-item-row type-stock';
   row.innerHTML = `
     <div class="pd-card-header">
@@ -2415,14 +2415,14 @@ function addStockItem() {
   setupStepper(row);
   if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.init(row);
 
-  const priceInput = row.querySelector('.item-precio');
+  var priceInput = row.querySelector('.item-precio');
   priceInput.addEventListener('input', recalcTotal);
 
-  const acInput = row.querySelector('.vr-modelo-ac');
-  const cascadeRow = row.querySelector('.vr-cascade-row');
-  const colorContainer = row.querySelector('.vr-color-chips');
-  const talleContainer = row.querySelector('.vr-talle-chips');
-  const pkInput = row.querySelector('.item-modelo-pk-input');
+  var acInput = row.querySelector('.vr-modelo-ac');
+  var cascadeRow = row.querySelector('.vr-cascade-row');
+  var colorContainer = row.querySelector('.vr-color-chips');
+  var talleContainer = row.querySelector('.vr-talle-chips');
+  var pkInput = row.querySelector('.item-modelo-pk-input');
 
   function onModeloSelected(nombre, genero) {
     acInput.value = nombre;
@@ -2455,13 +2455,13 @@ function addStockItem() {
 
 function addProducirItem() {
   removeEmptyStateIfNeeded();
-  const idx = producirIndex++;
-  const defMetodo = getDefaultMetodo();
-  const metodoOpts = metodosPago.map((m) =>
+  var idx = producirIndex++;
+  var defMetodo = getDefaultMetodo();
+  var metodoOpts = metodosPago.map((m) =>
     `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
   ).join('');
 
-  const row = document.createElement('div');
+  var row = document.createElement('div');
   row.className = 'pd-item-row type-producir';
   row.innerHTML = `
     <div class="pd-card-header">
@@ -2532,16 +2532,16 @@ function addProducirItem() {
   setupStepper(row);
   if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.init(row);
 
-  const priceInput = row.querySelector('.item-precio');
+  var priceInput = row.querySelector('.item-precio');
   priceInput.addEventListener('input', recalcTotal);
 
-  const acInput = row.querySelector('.vr-modelo-ac');
-  const cascadeRow = row.querySelector('.vr-cascade-row');
-  const colorContainer = row.querySelector('.vr-color-chips');
-  const talleContainer = row.querySelector('.vr-talle-chips');
-  const pkInput = row.querySelector('.item-modelo-pk-input');
-  const refPkInput = row.querySelector('.item-ref-modelo-pk-input');
-  const overrideInput = row.querySelector('.item-talle-override-input');
+  var acInput = row.querySelector('.vr-modelo-ac');
+  var cascadeRow = row.querySelector('.vr-cascade-row');
+  var colorContainer = row.querySelector('.vr-color-chips');
+  var talleContainer = row.querySelector('.vr-talle-chips');
+  var pkInput = row.querySelector('.item-modelo-pk-input');
+  var refPkInput = row.querySelector('.item-ref-modelo-pk-input');
+  var overrideInput = row.querySelector('.item-talle-override-input');
 
   function onProducirModeloSelected(nombre, genero) {
     acInput.value = nombre;
@@ -2552,7 +2552,7 @@ function addProducirItem() {
     refPkInput.value = '';
     overrideInput.value = '';
 
-    const colors = getColorsForModelo(todosModelos, nombre, genero);
+    var colors = getColorsForModelo(todosModelos, nombre, genero);
     colors.forEach(col => {
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -2620,7 +2620,7 @@ function addProducirItem() {
       colorContainer.appendChild(btn);
     });
 
-    const firstColor = colorContainer.querySelector('.vr-color-chip');
+    var firstColor = colorContainer.querySelector('.vr-color-chip');
     if (firstColor) firstColor.click();
   }
 
@@ -2634,7 +2634,7 @@ function addProducirItem() {
 }
 
 function handleAddStockBtn() {
-  const row = addStockItem();
+  var row = addStockItem();
   if (isMobile() && row) {
     openBottomSheetModelos(modelosConStock, function(m) {
       if (row.__onModeloSelected) row.__onModeloSelected(m.nombre, m.genero);
@@ -2643,7 +2643,7 @@ function handleAddStockBtn() {
 }
 
 function handleAddProducirBtn() {
-  const row = addProducirItem();
+  var row = addProducirItem();
   if (isMobile() && row) {
     openBottomSheetModelos(todosModelos, function(m) {
       if (row.__onModeloSelected) row.__onModeloSelected(m.nombre, m.genero);
@@ -2652,30 +2652,30 @@ function handleAddProducirBtn() {
 }
 
 function handleAddCustomBtn() {
-  const row = addCustomItem();
+  var row = addCustomItem();
   if (isMobile() && row) {
-    const descInput = row.querySelector('input[name$="[descripcion]"]');
+    var descInput = row.querySelector('input[name$="[descripcion]"]');
     if (descInput) setTimeout(function() { descInput.focus(); }, 60);
   }
 }
 
 function handleAddArregloBtn() {
-  const row = addArregloItem();
+  var row = addArregloItem();
   if (isMobile() && row) {
-    const descInput = row.querySelector('input[name$="[descripcion]"]');
+    var descInput = row.querySelector('input[name$="[descripcion]"]');
     if (descInput) setTimeout(function() { descInput.focus(); }, 60);
   }
 }
 
 function addCustomItem() {
   removeEmptyStateIfNeeded();
-  const idx = customIndex++;
-  const defMetodo = getDefaultMetodo();
-  const metodoOpts = metodosPago.map((m) =>
+  var idx = customIndex++;
+  var defMetodo = getDefaultMetodo();
+  var metodoOpts = metodosPago.map((m) =>
     `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
   ).join('');
 
-  const row = document.createElement('div');
+  var row = document.createElement('div');
   row.className = 'pd-item-row type-custom';
   row.innerHTML = `
     <div class="pd-card-header">
@@ -2731,21 +2731,21 @@ function addCustomItem() {
   setupStepper(row);
   if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.init(row);
 
-  const priceInput = row.querySelector('.item-precio');
+  var priceInput = row.querySelector('.item-precio');
   priceInput.addEventListener('input', recalcTotal);
 }
 
 function addArregloItem() {
   removeEmptyStateIfNeeded();
-  const idx = arregloIndex++;
-  const defMetodo = getDefaultMetodo();
-  const metodoOpts = metodosPago.map((m) =>
+  var idx = arregloIndex++;
+  var defMetodo = getDefaultMetodo();
+  var metodoOpts = metodosPago.map((m) =>
     `<option value="${m.pk}" ${String(m.pk) === defMetodo ? 'selected' : ''}>${m.nombre}</option>`
   ).join('');
 
-  const tallerOpts = [{% for tc in talleres_confeccion %}{pk: {{ tc.pk }}, nombre: "{{ tc.nombre|replace("'", "\\'") }}"},{% endfor %}].map(t => `<option value="${t.pk}">${t.nombre}</option>`).join('');
+  var tallerOpts = [{% for tc in talleres_confeccion %}{pk: {{ tc.pk }}, nombre: "{{ tc.nombre|replace("'", "\\'") }}"},{% endfor %}].map(t => `<option value="${t.pk}">${t.nombre}</option>`).join('');
 
-  const row = document.createElement('div');
+  var row = document.createElement('div');
   row.className = 'pd-item-row type-arreglo';
   row.innerHTML = `
     <div class="pd-card-header">
@@ -2810,7 +2810,7 @@ function addArregloItem() {
   setupStepper(row);
   if (typeof PrecioFormatter !== 'undefined') PrecioFormatter.init(row);
 
-  const priceInput = row.querySelector('.item-precio');
+  var priceInput = row.querySelector('.item-precio');
   priceInput.addEventListener('input', recalcTotal);
 }
 function openArregloModal(d,u){document.getElementById('arreglo-form').action='/ui/detalles/0/arreglo'.replace('/0/','/'+d+'/');document.getElementById('arreglo-modal').classList.remove('hidden');}

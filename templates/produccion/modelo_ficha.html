@@ -479,8 +479,8 @@
 <script id="taller-precios-data" type="application/json">{{ taller_precios_json|safe }}</script>
 <script>
 document.addEventListener('click', function(e) {
-    const dd = document.getElementById('importar-dropdown');
-    const lista = document.getElementById('importar-lista');
+    var dd = document.getElementById('importar-dropdown');
+    var lista = document.getElementById('importar-lista');
     if (dd && lista && !dd.contains(e.target)) {
         lista.classList.add('hidden');
     }
@@ -541,8 +541,8 @@ document.addEventListener('click', function(e) {
 function importarInsumos(pk, nombre) {
     if (!confirm('¿Importar insumos de "' + nombre + '"? Se reemplazarán los insumos actuales (no guardados).')) return;
     document.getElementById('importar-lista').classList.add('hidden');
-    const templateSelect = document.querySelector('[name$="-insumo"]');
-    const optionsHTML = templateSelect ? templateSelect.innerHTML : '';
+    var templateSelect = document.querySelector('[name$="-insumo"]');
+    var optionsHTML = templateSelect ? templateSelect.innerHTML : '';
 
     fetch('/ui/admin/modelos/' + pk + '/insumos-json')
         .then(r => r.json())

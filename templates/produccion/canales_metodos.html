@@ -270,8 +270,8 @@
 
 <script>
 (() => {
-    const csrf = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
-    const statusEl = document.getElementById('sync-status');
+    var csrf = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value;
+    var statusEl = document.getElementById('sync-status');
 
     function showStatus(msg, type, duration) {
         const bg = type === 'success' ? 'bg-emerald-600' :
@@ -503,7 +503,7 @@
     // ── Floating button: Guardar todos los cambios pendientes + sincronizar ──
     // Note: the button is in the floating_buttons Django block (outside #app-main),
     // so we wait for it to exist in the DOM (retry polling).
-    const btnGuardarText = document.getElementById('btnGuardarText');
+    var btnGuardarText = document.getElementById('btnGuardarText');
 
     function initGuardarSync() {
         const btnGuardar = document.getElementById('btnGuardarSync');

@@ -167,7 +167,7 @@
 
 <script>
 (() => {
-    const csrf = document.querySelector('#delete-form input[name="csrfmiddlewaretoken"]')?.value;
+    var csrf = document.querySelector('#delete-form input[name="csrfmiddlewaretoken"]')?.value;
 
     // ── Add new category row to table before submit ──
     document.getElementById('btn-add-cat')?.addEventListener('click', () => {

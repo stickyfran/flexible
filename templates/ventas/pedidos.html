@@ -504,7 +504,7 @@
 {% block extra_js %}
 <script>
 function toggleEnvioRow(tr) {
-    const detail = tr.nextElementSibling;
+    var detail = tr.nextElementSibling;
     if (detail && detail.classList.contains('envio-detail-row')) {
         detail.classList.toggle('hidden');
         // Highlight the active row
@@ -512,7 +512,7 @@ function toggleEnvioRow(tr) {
     }
 }
 function toggleEnvioMobile(id) {
-    const el = document.getElementById(id);
+    var el = document.getElementById(id);
     if (el) {
         el.classList.toggle('hidden');
     }

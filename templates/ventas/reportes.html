@@ -546,13 +546,13 @@
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
 <script>
 (function () {
-    const labelsWeekly = {{ chart_labels_short_json|safe }};
-    const chartLabelsIso = {{ chart_labels_iso_json|safe }};
-    const rawSeriesWeekly = {{ chart_series_json|safe }};
-    const labelsMonthly = {{ chart_monthly_labels_json|default("[]")|safe }};
-    const rawSeriesMonthly = {{ chart_monthly_series_json|default("{}")|safe }};
-    const selectedYear = {{ selected_year|default(0) }};
-    const MESES_DETALLE = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    var labelsWeekly = {{ chart_labels_short_json|safe }};
+    var chartLabelsIso = {{ chart_labels_iso_json|safe }};
+    var rawSeriesWeekly = {{ chart_series_json|safe }};
+    var labelsMonthly = {{ chart_monthly_labels_json|default("[]")|safe }};
+    var rawSeriesMonthly = {{ chart_monthly_series_json|default("{}")|safe }};
+    var selectedYear = {{ selected_year|default(0) }};
+    var MESES_DETALLE = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
     // Granularidad: 'monthly' (12 meses) o 'weekly' (52 semanas)
     var chartGranularity = 'monthly';
@@ -690,7 +690,7 @@
         }
     }
 
-    const CATEGORIES = {
+    var CATEGORIES = {
         produccion: {
             label: 'Producción', icon: 'fa-industry',
             color: '#d97706', bgRgba: 'rgba(245,158,11,0.12)',
@@ -705,7 +705,7 @@
         },
     };
 
-    const SERIES_DEF = [
+    var SERIES_DEF = [
         // ── Producción ──
         { key: 'cortes',        label: 'Cortes (u.)',       category: 'produccion', axis: 'y1', color: '#d97706', kind: 'line',  unit: 'u', parent: null },
         { key: 'confecciones',  label: 'Confecciones (u.)',  category: 'produccion', axis: 'y1', color: '#0891b2', kind: 'line',  unit: 'u', parent: null },
@@ -725,7 +725,7 @@
     ];
 
     // Por defecto: solo las series "padre" (no las hijas) visibles
-    const DEFAULT_VISIBLE = new Set(
+    var DEFAULT_VISIBLE = new Set(
         SERIES_DEF.filter(function(d){ return d.parent === null; }).map(function(d){ return d.key; })
     );
     // Categoría activa al iniciar
@@ -736,11 +736,11 @@
     }
 
     // Fast lookup: series key -> def (evita depender del índice)
-    const SERIES_BY_KEY = {};
+    var SERIES_BY_KEY = {};
     SERIES_DEF.forEach(function (d) { SERIES_BY_KEY[d.key] = d; });
 
     // Build datasets once; we hide/show via dataset.hidden toggle.
-    const datasets = SERIES_DEF.map(function (d) {
+    var datasets = SERIES_DEF.map(function (d) {
         const weeklyVals = (rawSeriesWeekly[d.key] || []).slice();
         const monthlyVals = (rawSeriesMonthly[d.key] || []).slice();
         const initVals = (chartGranularity === 'monthly' ? monthlyVals : weeklyVals).slice();
@@ -1005,8 +1005,8 @@
         },
     };
 
-    const ctx = document.getElementById('annualChart').getContext('2d');
-    const chart = new Chart(ctx, {
+    var ctx = document.getElementById('annualChart').getContext('2d');
+    var chart = new Chart(ctx, {
         data: {
             labels: (chartGranularity === 'monthly' ? labelsMonthly.map(function(m){ return m.toUpperCase(); }) : labelsWeekly),
             datasets: datasets
@@ -1245,14 +1245,14 @@
     setGranularity(chartGranularity);
 
     // ── Month drill-down ──
-    const detailSection = document.getElementById('monthDetailSection');
-    const detailTitle = document.getElementById('monthDetailTitle');
-    const detailSubtitle = document.getElementById('monthDetailSubtitle');
-    const detailClose = document.getElementById('monthDetailClose');
-    const detailLoading = document.getElementById('monthDetailLoading');
-    const detailError = document.getElementById('monthDetailError');
-    const detailTbody = document.getElementById('monthDetailTbody');
-    const detailCardsMobile = document.getElementById('monthDetailCardsMobile');
+    var detailSection = document.getElementById('monthDetailSection');
+    var detailTitle = document.getElementById('monthDetailTitle');
+    var detailSubtitle = document.getElementById('monthDetailSubtitle');
+    var detailClose = document.getElementById('monthDetailClose');
+    var detailLoading = document.getElementById('monthDetailLoading');
+    var detailError = document.getElementById('monthDetailError');
+    var detailTbody = document.getElementById('monthDetailTbody');
+    var detailCardsMobile = document.getElementById('monthDetailCardsMobile');
 
     function showDetailSection() {
         detailSection.classList.remove('hidden');
@@ -1394,8 +1394,8 @@
     });
 
     // ── Sub-series badges ──
-    const subSeriesContainer = document.getElementById('subSeriesBadges');
-    const SUB_BADGE_BASE = 'sub-badge inline-flex items-center gap-2 rounded-full text-xs font-semibold px-3 py-1.5 border-2 transition';
+    var subSeriesContainer = document.getElementById('subSeriesBadges');
+    var SUB_BADGE_BASE = 'sub-badge inline-flex items-center gap-2 rounded-full text-xs font-semibold px-3 py-1.5 border-2 transition';
 
     function hexToRgba(hex, alpha) {
         if (!hex) return 'rgba(255,255,255,' + String(alpha || 1) + ')';
@@ -1571,11 +1571,11 @@
 <!-- Ranking de ventas: expandir/colapsar y cargar desglose por talle -->
 <script>
 (function () {
-    const tbody = document.getElementById('rankingTbody');
+    var tbody = document.getElementById('rankingTbody');
     if (!tbody) return;
 
     // Caché en memoria: { nombre: [talles] }
-    const cache = {};
+    var cache = {};
 
     tbody.addEventListener('click', function (e) {
         const row = e.target.closest('.ranking-row');
