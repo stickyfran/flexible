@@ -16,6 +16,18 @@
             <h1 class="text-sm font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wide flex items-center gap-2">
                 <i class="fab fa-wordpress text-purple-600"></i> WooCommerce
             </h1>
+            <div class="inline-flex items-center gap-1.5 flex-wrap">
+                <form method="post" action="/ui/importaciones/woocommerce/pull-live" class="inline">
+                    <button type="submit" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition inline-flex items-center gap-1 cursor-pointer" title="Traer órdenes recientes en vivo desde WooCommerce">
+                        <i class="fas fa-sync-alt text-[10px]"></i> Sincronizar Live
+                    </button>
+                </form>
+                <form method="post" action="/ui/woo/push-precios" class="inline">
+                    <button type="submit" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition inline-flex items-center gap-1 cursor-pointer" title="Empujar precios desde Koux a WooCommerce">
+                        <i class="fas fa-tags text-[10px]"></i> Push Precios Woo
+                    </button>
+                </form>
+            </div>
             <button type="button" onclick="document.getElementById('filterBadges').classList.toggle('hidden');this.querySelector('.fa-chevron-down').classList.toggle('rotated')"
                     class="sm:hidden flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-indigo-600 bg-indigo-50 dark:bg-indigo-950/40 rounded-lg transition">
                 <i class="fas fa-sliders-h"></i> Filtrar
@@ -116,7 +128,7 @@
                             <td class="px-3 py-1.5 text-left whitespace-nowrap">
                                 {% if not o.already_imported %}
                                 <div class="inline-flex items-center gap-1 justify-start">
-                                    <a href="/ui/ventas/nuevo-pedido"
+                                    <a href="/ui/importaciones/woocommerce/{{ o.id }}/prefill"
                                        class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition">
                                         <i class="fas fa-bolt"></i> Importar
                                     </a>

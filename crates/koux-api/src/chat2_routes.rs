@@ -221,3 +221,168 @@ pub async fn api_cache_invalidate_all_post(
     st.cache.invalidate_all();
     Json(serde_json::json!({ "ok": true, "stats": st.cache.stats() }))
 }
+
+// ─── Home Configurable (Ajustes + Redirects) ──────────────────────────────────
+
+pub async fn resolve_home_default_url(st: &AppState) -> String {
+    st.cache
+        .get_or_load_string("config:home_default_url", &[CacheTag::Configuracion], || async {
+            let url = koux_db::get_home_default_url(&st.pool)
+                .await
+                .unwrap_or_else(|_| "/ui/ventas".to_string());
+            Ok::<_, anyhow::Error>(url)
+        })
+        .await
+        .unwrap_or_else(|_| "/ui/ventas".to_string())
+}
+
+pub async fn ui_home_redirect(State(st): State<AppState>) -> Redirect {
+    let target = resolve_home_default_url(&st).await;
+    Redirect::to(&target)
+}
+
+#[derive(Deserialize)]
+pub struct HomeDefaultForm {
+    pub home_default_url: String,
+}
+
+pub async fn ui_admin_ajustes_home_default_post(
+    State(st): State<AppState>,
+    Form(f): Form<HomeDefaultForm>,
+) -> Result<Redirect, ApiError> {
+    koux_db::set_home_default_url(&st.pool, &f.home_default_url).await?;
+    st.cache.invalidate(&[CacheTag::Configuracion]);
+    Ok(Redirect::to("/ui/admin/ajustes"))
+}
+
+// ─── Header Badges: Acciones Pendientes ML & WooCommerce (Cacheado Reactivo) ─
+
+pub async fn api_header_integrations_pending(
+    State(st): State<AppState>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let val = st
+        .cache
+        .get_or_load_json(
+            "header:integrations_pending",
+            &[CacheTag::Pedidos, CacheTag::Ventas, CacheTag::ChatUnread],
+            || async {
+                let ml_to_ship: i64 = sqlx::query_scalar(
+                    "SELECT COUNT(*) FROM ventas_pedido p \
+                     JOIN ventas_canalventa c ON c.id = p.canal_id \
+                     WHERE p.is_deleted = 0 AND LOWER(c.nombre) LIKE '%mercadolibre%' \
+                       AND p.estado_envio = 'ENVIAR'",
+                )
+                .fetch_one(&st.pool)
+                .await
+                .unwrap_or(0);
+
+                let ml_questions: i64 = sqlx::query_scalar(
+                    "SELECT COUNT(*) FROM ventas_mlquestion WHERE status = 'unanswered'",
+                )
+                .fetch_one(&st.pool)
+                .await
+                .unwrap_or(0);
+
+                let ml_claims: i64 = sqlx::query_scalar(
+                    "SELECT COUNT(*) FROM ventas_mlorderclaim WHERE status IN ('open', 'opened', 'under_review')",
+                )
+                .fetch_one(&st.pool)
+                .await
+                .unwrap_or(0);
+
+                let ml_messages: i64 = sqlx::query_scalar(
+                    "SELECT COUNT(*) FROM ventas_mlordermessage WHERE is_unread = 1",
+                )
+                .fetch_one(&st.pool)
+                .await
+                .unwrap_or(0);
+
+                let ml_pending_items: i64 = sqlx::query_scalar(
+                    "SELECT COUNT(*) FROM ventas_mlpendingitem WHERE resolved = 0",
+                )
+                .fetch_one(&st.pool)
+                .await
+                .unwrap_or(0);
+
+                let woo_to_ship: i64 = sqlx::query_scalar(
+                    "SELECT COUNT(*) FROM ventas_pedido p \
+                     JOIN ventas_canalventa c ON c.id = p.canal_id \
+                     WHERE p.is_deleted = 0 \
+                       AND (LOWER(c.nombre) LIKE '%web%' OR LOWER(c.nombre) LIKE '%woo%') \
+                       AND p.estado_envio = 'ENVIAR'",
+                )
+                .fetch_one(&st.pool)
+                .await
+                .unwrap_or(0);
+
+                let mut ml_parts = Vec::new();
+                if ml_to_ship > 0 {
+                    ml_parts.push(if ml_to_ship == 1 {
+                        "1 Pedido por enviar".to_string()
+                    } else {
+                        format!("{ml_to_ship} Pedidos por enviar")
+                    });
+                }
+                if ml_questions > 0 {
+                    ml_parts.push(if ml_questions == 1 {
+                        "1 Pregunta".to_string()
+                    } else {
+                        format!("{ml_questions} Preguntas")
+                    });
+                }
+                if ml_messages > 0 {
+                    ml_parts.push(if ml_messages == 1 {
+                        "1 Mensaje".to_string()
+                    } else {
+                        format!("{ml_messages} Mensajes")
+                    });
+                }
+                if ml_claims > 0 {
+                    ml_parts.push(if ml_claims == 1 {
+                        "1 Reclamo".to_string()
+                    } else {
+                        format!("{ml_claims} Reclamos")
+                    });
+                }
+                let ml_total = ml_to_ship + ml_questions + ml_messages + ml_claims + ml_pending_items;
+                let ml_label = if !ml_parts.is_empty() {
+                    ml_parts.join(" · ")
+                } else if ml_pending_items > 0 {
+                    format!("{ml_pending_items} ítems sin vincular")
+                } else {
+                    "No hay acciones para realizar en Mercado Libre".to_string()
+                };
+
+                let woo_total = woo_to_ship;
+                let woo_label = if woo_to_ship == 1 {
+                    "1 Pedido por enviar".to_string()
+                } else if woo_to_ship > 1 {
+                    format!("{woo_to_ship} Pedidos por enviar")
+                } else {
+                    "No hay acciones para realizar en WooCommerce".to_string()
+                };
+
+                Ok::<_, anyhow::Error>(serde_json::json!({
+                    "ok": true,
+                    "ml": {
+                        "total": ml_total,
+                        "to_ship": ml_to_ship,
+                        "questions": ml_questions,
+                        "messages": ml_messages,
+                        "claims": ml_claims,
+                        "pending_items": ml_pending_items,
+                        "label": ml_label,
+                        "href": "/ui/ventas/importaciones/mercadolibre",
+                    },
+                    "woo": {
+                        "total": woo_total,
+                        "to_ship": woo_to_ship,
+                        "label": woo_label,
+                        "href": "/ui/ventas/importaciones/woocommerce",
+                    }
+                }))
+            },
+        )
+        .await?;
+    Ok(Json(val))
+}

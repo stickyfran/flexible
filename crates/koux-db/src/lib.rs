@@ -263,3 +263,54 @@ pub async fn get_woo_credentials(pool: &MySqlPool) -> Result<(String, String, St
         None => (String::new(), String::new(), String::new()),
     })
 }
+
+pub async fn ensure_system_prefs_schema(pool: &MySqlPool) -> Result<()> {
+    sqlx::query(
+        "ALTER TABLE produccion_configuracionsistema \
+         ADD COLUMN IF NOT EXISTS home_default_url VARCHAR(120) NOT NULL DEFAULT '/ui/ventas'",
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub fn sanitize_home_url(raw: &str) -> String {
+    let s = raw.trim();
+    const ALLOWED: &[&str] = &[
+        "/ui/ventas",
+        "/ui/pedidos",
+        "/ui/talleres",
+        "/ui/chat",
+        "/ui/insumos",
+        "/ui/admin/modelos",
+        "/ui/produccion/pipeline",
+        "/ui/meta",
+        "/ui/fiscal",
+        "/ui/ventas/reportes",
+        "/ui/competencia",
+    ];
+    if ALLOWED.contains(&s) {
+        s.to_string()
+    } else {
+        "/ui/ventas".to_string()
+    }
+}
+
+pub async fn get_home_default_url(pool: &MySqlPool) -> Result<String> {
+    let val: Option<String> = sqlx::query_scalar(
+        "SELECT COALESCE(home_default_url, '/ui/ventas') FROM produccion_configuracionsistema LIMIT 1",
+    )
+    .fetch_optional(pool)
+    .await
+    .unwrap_or(None);
+    Ok(sanitize_home_url(val.as_deref().unwrap_or("/ui/ventas")))
+}
+
+pub async fn set_home_default_url(pool: &MySqlPool, url: &str) -> Result<String> {
+    let clean = sanitize_home_url(url);
+    sqlx::query("UPDATE produccion_configuracionsistema SET home_default_url = ?")
+        .bind(&clean)
+        .execute(pool)
+        .await?;
+    Ok(clean)
+}

@@ -10,7 +10,7 @@
     (function(){
         var html = document.documentElement;
         try {
-            var darkThemes = {dark:1,dracula:1,synthwave:1,sunset:1,coffee:1,luxury:1,dim:1,business:1,night:1,forest:1,black:1,abyss:1};
+            var darkThemes = {dark:1,midnight:1,'warm-leather':1,dracula:1,synthwave:1,sunset:1,coffee:1,luxury:1,dim:1,business:1,night:1,forest:1,black:1,abyss:1};
             var lightPref = localStorage.getItem('koux-light-theme') || 'flexiblebeta';
             var darkPref = localStorage.getItem('koux-dark-theme') || 'dark';
             var savedDaisy = localStorage.getItem('koux-daisytheme');
@@ -32,6 +32,7 @@
     <title>{% block title %}{{ app_name }}{% endblock %}</title>
     <link rel="stylesheet" href="/static/css/output.css?v=6">
     <link rel="stylesheet" href="/static/css/dark-mode.css?v=6">
+    <link rel="stylesheet" href="/static/css/themes.css?v=1">
     <link rel="stylesheet" href="/static/fontawesome/css/all.min.css">
     <script>
     window.kouxReady = function(fn) {
@@ -405,7 +406,7 @@
     </aside>
 
     <div id="app-main" class="min-h-screen flex flex-col min-w-0 max-w-full overflow-x-hidden">
-        <header id="app-header" class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10 shrink-0 {% block header_class %}{% endblock %}">
+        <header id="app-header" class="koux-header bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10 shrink-0 {% block header_class %}{% endblock %}">
           <div class="min-h-[3.5rem] md:min-h-[4rem] py-2 flex items-center justify-between gap-2 px-3 md:px-6 relative">
             <div class="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
                 <button type="button" onclick="toggleSidebar()" class="md:hidden text-slate-500 dark:text-slate-400 hover:text-slate-700 p-2 rounded-lg cursor-pointer" title="Menú">
@@ -419,6 +420,14 @@
             </div>
             <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
                 {% block header_actions %}{% endblock %}
+                <a href="/ui/ventas/importaciones/mercadolibre" id="ml-header-btn" class="hidden lg:inline-flex koux-integ-btn" title="Acciones pendientes en Mercado Libre">
+                    <i class="fas fa-handshake text-yellow-500"></i>
+                    <span id="ml-header-text">Mercado Libre</span>
+                </a>
+                <a href="/ui/ventas/importaciones/woocommerce" id="woo-header-btn" class="hidden xl:inline-flex koux-integ-btn" title="Acciones pendientes en WooCommerce">
+                    <i class="fab fa-wordpress text-purple-500"></i>
+                    <span id="woo-header-text">WooCommerce</span>
+                </a>
                 <button type="button" id="btnSearchToggle" onclick="var f=document.getElementById('searchFormFloating');if(f){f.classList.toggle('hidden');var i=f.querySelector('input');if(i&&!f.classList.contains('hidden'))i.focus();}"
                         class="text-slate-400 dark:text-slate-500 hover:text-slate-600 transition p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Buscar">
                     <i class="fas fa-search text-sm"></i>
@@ -435,13 +444,15 @@
                         class="hidden sm:inline-block px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
                     <i class="fas fa-eye-slash"></i>
                 </button>
-                <select aria-label="Tema DaisyUI" onchange="(function(t){var h=document.documentElement;var darks={dark:1,dracula:1,synthwave:1,sunset:1,coffee:1,luxury:1,dim:1,business:1,night:1,forest:1,black:1,abyss:1};var isD=!!darks[t];h.setAttribute('data-theme',t);if(isD)h.classList.add('dark');else h.classList.remove('dark');localStorage.setItem('koux-daisytheme',t);localStorage.setItem('koux-theme',isD?'dark':'light');if(isD)localStorage.setItem('koux-dark-theme',t);else localStorage.setItem('koux-light-theme',t);})(this.value)"
+                <select aria-label="Tema DaisyUI" id="koux-theme-select" onchange="(function(t){var h=document.documentElement;var darks={dark:1,midnight:1,'warm-leather':1,dracula:1,synthwave:1,sunset:1,coffee:1,luxury:1,dim:1,business:1,night:1,forest:1,black:1,abyss:1};var isD=!!darks[t];h.setAttribute('data-theme',t);if(isD)h.classList.add('dark');else h.classList.remove('dark');localStorage.setItem('koux-daisytheme',t);localStorage.setItem('koux-theme',isD?'dark':'light');if(isD)localStorage.setItem('koux-dark-theme',t);else localStorage.setItem('koux-light-theme',t);})(this.value)"
                         class="hidden sm:inline-block border border-slate-200 dark:border-slate-700 bg-transparent rounded-lg px-2 py-1 text-xs cursor-pointer">
                     <option value="flexiblebeta">Flexible</option>
                     <option value="light">Light</option>
                     <option value="corporate">Corporate</option>
                     <option value="emerald">Emerald</option>
                     <option value="dark">Dark</option>
+                    <option value="midnight">Midnight</option>
+                    <option value="warm-leather">Warm Leather</option>
                     <option value="night">Night</option>
                     <option value="dracula">Dracula</option>
                     <option value="coffee">Coffee</option>
@@ -617,6 +628,34 @@
     }
     kouxHighlightNav();
     window.addEventListener('popstate', function() { kouxHighlightNav(); });
+    function kouxRefreshHeaderIntegrations() {
+        var mlBtn = document.getElementById('ml-header-btn');
+        var mlTxt = document.getElementById('ml-header-text');
+        var wooBtn = document.getElementById('woo-header-btn');
+        var wooTxt = document.getElementById('woo-header-text');
+        if (!mlBtn && !wooBtn) return;
+        fetch('/api/header/integrations-pending', { credentials: 'same-origin' })
+            .then(function(r) { return r.ok ? r.json() : null; })
+            .then(function(d) {
+                if (!d) return;
+                if (mlTxt && d.ml_label) mlTxt.textContent = d.ml_label;
+                if (mlBtn) mlBtn.classList.toggle('is-alert-ml', (d.ml_pending || 0) > 0);
+                if (wooTxt && d.woo_label) wooTxt.textContent = d.woo_label;
+                if (wooBtn) wooBtn.classList.toggle('is-alert-woo', (d.woo_pending || 0) > 0);
+            })
+            .catch(function() {});
+    }
+    window.kouxReady(function() {
+        var sel = document.getElementById('koux-theme-select');
+        if (sel) {
+            var cur = document.documentElement.getAttribute('data-theme');
+            if (cur) sel.value = cur;
+        }
+        kouxRefreshHeaderIntegrations();
+    });
+    document.body.addEventListener('htmx:afterSettle', function() {
+        kouxRefreshHeaderIntegrations();
+    });
     document.body.addEventListener('htmx:configRequest', function(evt) {
         var m = document.cookie.match(/(?:^|;\s*)koux_csrf=([^;]+)/);
         if (m) evt.detail.headers['X-CSRFToken'] = decodeURIComponent(m[1]);

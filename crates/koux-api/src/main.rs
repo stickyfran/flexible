@@ -2225,6 +2225,20 @@ async fn ui_admin_ajustes(
     ];
 
     let chat_bubbles_enabled = koux_db::chat_get_bubbles_enabled(&st.pool).await.unwrap_or(true);
+    let home_default_url = chat2_routes::resolve_home_default_url(&st).await;
+    let home_default_choices = vec![
+        serde_json::json!({ "value": "/ui/ventas", "label": "Ventas (Dashboard)" }),
+        serde_json::json!({ "value": "/ui/pedidos", "label": "Pedidos" }),
+        serde_json::json!({ "value": "/ui/talleres", "label": "Talleres" }),
+        serde_json::json!({ "value": "/ui/chat", "label": "Chat Center" }),
+        serde_json::json!({ "value": "/ui/insumos", "label": "Insumos" }),
+        serde_json::json!({ "value": "/ui/admin/modelos", "label": "Modelos y Stock" }),
+        serde_json::json!({ "value": "/ui/produccion/pipeline", "label": "Pipeline de Producción" }),
+        serde_json::json!({ "value": "/ui/meta", "label": "Meta Suite (IG/FB + Ads)" }),
+        serde_json::json!({ "value": "/ui/fiscal", "label": "Fiscal" }),
+        serde_json::json!({ "value": "/ui/ventas/reportes", "label": "Reportes" }),
+        serde_json::json!({ "value": "/ui/competencia", "label": "Competencia" }),
+    ];
     let cache_stats = st.cache.stats();
 
     let tmpl = st.tpl.get_template("produccion/ajustes.html").map_err(anyhow::Error::from)?;
@@ -2236,6 +2250,8 @@ async fn ui_admin_ajustes(
             intcfg => intcfg,
             formato_precio_choices => formato_precio_choices,
             chat_bubbles_enabled => chat_bubbles_enabled,
+            home_default_url => home_default_url,
+            home_default_choices => home_default_choices,
             cache_stats => cache_stats,
         ))
         .map_err(anyhow::Error::from)?;
@@ -6639,7 +6655,8 @@ async fn ui_login_post(
     if let Ok(v) = csrf_cookie.parse() {
         hdrs.append(axum::http::header::SET_COOKIE, v);
     }
-    if let Ok(v) = "/ui/dashboard".parse() {
+    let home_target = chat2_routes::resolve_home_default_url(&st).await;
+    if let Ok(v) = home_target.parse() {
         hdrs.insert(axum::http::header::LOCATION, v);
     }
     Ok((StatusCode::SEE_OTHER, hdrs, "").into_response())
@@ -17642,6 +17659,7 @@ async fn main() -> Result<()> {
     let pool = koux_db::connect(&db_url).await?;
     koux_db::ensure_meta_schema(&pool).await?;
     koux_db::ensure_chat2_schema(&pool).await?;
+    koux_db::ensure_system_prefs_schema(&pool).await?;
     let _ = koux_db::chat_sync_ml_local(&pool).await;
 
     let tpl_dir = std::env::var("KOUX_TEMPLATES_DIR").unwrap_or_else(|_| {
@@ -17852,6 +17870,7 @@ async fn main() -> Result<()> {
         .route("/ui/importaciones", get(ui_importaciones_hub))
         .route("/ventas/importaciones/", get(ui_importaciones_hub))
         .route("/ui/importaciones/mercadolibre", get(ui_importaciones_ml))
+        .route("/ui/ventas/importaciones/mercadolibre", get(ui_importaciones_ml))
         .route("/ventas/importaciones/mercadolibre/", get(ui_importaciones_ml))
         .route("/ui/importaciones/mercadolibre/pull", post(ui_importaciones_ml_pull_post))
         .route("/ui/importaciones/mercadolibre/bulk", post(ui_importaciones_ml_bulk_post))
@@ -17859,6 +17878,7 @@ async fn main() -> Result<()> {
         .route("/ui/importaciones/mercadolibre/pending-items", get(|| async { axum::response::Redirect::to("/ui/ml/pendientes") }))
         .route("/ventas/importaciones/mercadolibre/pending-items/", get(|| async { axum::response::Redirect::to("/ui/ml/pendientes") }))
         .route("/ui/importaciones/woocommerce", get(ui_importaciones_woo))
+        .route("/ui/ventas/importaciones/woocommerce", get(ui_importaciones_woo))
         .route("/ventas/importaciones/woocommerce/", get(ui_importaciones_woo))
         .route("/ui/importaciones/woocommerce/pull", post(ui_importaciones_woo_pull_post))
         .route("/ui/importaciones/woocommerce/bulk", post(ui_importaciones_woo_bulk_post))
@@ -17926,6 +17946,8 @@ async fn main() -> Result<()> {
         .route("/chat/api/stream", get(chat2_routes::api_chat_stream))
         .route("/chat/api/widget-state", get(chat2_routes::api_chat_widget_state))
         .route("/ui/admin/ajustes/chat-bubbles", post(chat2_routes::ui_admin_ajustes_chat_bubbles_post))
+        .route("/ui/admin/ajustes/home-default", post(chat2_routes::ui_admin_ajustes_home_default_post))
+        .route("/api/header/integrations-pending", get(chat2_routes::api_header_integrations_pending))
         .route("/api/cache/stats", get(chat2_routes::api_cache_stats_get))
         .route("/api/cache/invalidate-all", post(chat2_routes::api_cache_invalidate_all_post))
         .route("/chat/api/sincronizar-ml/", post(parity_routes::api_chat_sincronizar_ml_post))
@@ -18183,9 +18205,9 @@ async fn main() -> Result<()> {
     let app = Router::new()
         .nest_service("/static", tower_http::services::ServeDir::new(&static_dir))
         .nest_service("/media", tower_http::services::ServeDir::new(&media_dir))
-        .route("/", get(|| async { axum::response::Redirect::to("/ui/ventas") }))
-        .route("/ui", get(|| async { axum::response::Redirect::to("/ui/ventas") }))
-        .route("/ui/", get(|| async { axum::response::Redirect::to("/ui/ventas") }))
+        .route("/", get(chat2_routes::ui_home_redirect))
+        .route("/ui", get(chat2_routes::ui_home_redirect))
+        .route("/ui/", get(chat2_routes::ui_home_redirect))
         .route("/health", get(health))
         .route("/api/auth/login", post(auth_login))
         .route("/api/docs", get(api_docs))

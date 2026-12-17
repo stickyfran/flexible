@@ -1,0 +1,245 @@
+/* ==========================================================================
+   Koux Flexible — Semantic Design Tokens & Multi-Theme System
+   ==========================================================================
+   Tokens semánticos (--koux-*) sin depender de overrides `!important`.
+   Soporta: light (default / flexiblebeta), dark, midnight, warm-leather.
+   Para agregar un tema nuevo, definí un bloque `[data-theme="mi-tema"]` con
+   los mismos tokens y registralo en el selector de `templates/base.html`.
+   ========================================================================== */
+
+:root,
+html[data-theme="light"],
+html[data-theme="flexiblebeta"],
+html[data-theme="corporate"],
+html[data-theme="emerald"] {
+  --koux-bg-page: #f8fafc;
+  --koux-bg-surface: #ffffff;
+  --koux-bg-elevated: #f1f5f9;
+  --koux-bg-hover: #f1f5f9;
+
+  --koux-text-primary: #0f172a;
+  --koux-text-secondary: #334155;
+  --koux-text-muted: #64748b;
+
+  --koux-border-subtle: #e2e8f0;
+  --koux-border-strong: #cbd5e1;
+
+  --koux-accent: #4f46e5;
+  --koux-accent-hover: #4338ca;
+  --koux-accent-soft: rgba(79, 70, 229, 0.12);
+
+  --koux-sidebar-bg: #0f172a;
+  --koux-sidebar-border: #1e293b;
+  --koux-sidebar-text: #94a3b8;
+  --koux-sidebar-text-active: #ffffff;
+
+  --koux-header-bg: #ffffff;
+  --koux-header-border: #e2e8f0;
+
+  --koux-shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+  --koux-shadow-md: 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+  --koux-radius-card: 1rem;
+  --koux-radius-control: 0.5rem;
+}
+
+html.dark,
+html[data-theme="dark"],
+html[data-theme="night"],
+html[data-theme="dracula"],
+html[data-theme="coffee"] {
+  --koux-bg-page: #020617;
+  --koux-bg-surface: #0f172a;
+  --koux-bg-elevated: #1e293b;
+  --koux-bg-hover: #1e293b;
+
+  --koux-text-primary: #f8fafc;
+  --koux-text-secondary: #cbd5e1;
+  --koux-text-muted: #94a3b8;
+
+  --koux-border-subtle: #1e293b;
+  --koux-border-strong: #334155;
+
+  --koux-accent: #6366f1;
+  --koux-accent-hover: #818cf8;
+  --koux-accent-soft: rgba(99, 102, 241, 0.2);
+
+  --koux-sidebar-bg: #090d1a;
+  --koux-sidebar-border: #1e293b;
+  --koux-sidebar-text: #94a3b8;
+  --koux-sidebar-text-active: #ffffff;
+
+  --koux-header-bg: #0f172a;
+  --koux-header-border: #1e293b;
+
+  --koux-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
+  --koux-shadow-md: 0 8px 24px -4px rgba(0, 0, 0, 0.45);
+}
+
+/* Tema futuro: Midnight (azul profundo + acento cyan/índigo) */
+html[data-theme="midnight"] {
+  --koux-bg-page: #050a18;
+  --koux-bg-surface: #0b132b;
+  --koux-bg-elevated: #14213d;
+  --koux-bg-hover: #1c2d52;
+
+  --koux-text-primary: #eef2ff;
+  --koux-text-secondary: #c7d2fe;
+  --koux-text-muted: #818cf8;
+
+  --koux-border-subtle: #1e2f56;
+  --koux-border-strong: #2d467c;
+
+  --koux-accent: #38bdf8;
+  --koux-accent-hover: #0ea5e9;
+  --koux-accent-soft: rgba(56, 189, 248, 0.18);
+
+  --koux-sidebar-bg: #030712;
+  --koux-sidebar-border: #1e2f56;
+  --koux-sidebar-text: #93c5fd;
+  --koux-sidebar-text-active: #ffffff;
+
+  --koux-header-bg: #0b132b;
+  --koux-header-border: #1e2f56;
+}
+
+/* Tema futuro: Warm Leather (inspirado en marroquinería / cuero Koux) */
+html[data-theme="warm-leather"] {
+  --koux-bg-page: #18120e;
+  --koux-bg-surface: #231a14;
+  --koux-bg-elevated: #2f231b;
+  --koux-bg-hover: #3b2c22;
+
+  --koux-text-primary: #faf5ef;
+  --koux-text-secondary: #e7d8c9;
+  --koux-text-muted: #b59e8a;
+
+  --koux-border-subtle: #3a2b21;
+  --koux-border-strong: #523d2f;
+
+  --koux-accent: #d97706;
+  --koux-accent-hover: #f59e0b;
+  --koux-accent-soft: rgba(217, 119, 6, 0.22);
+
+  --koux-sidebar-bg: #120d0a;
+  --koux-sidebar-border: #3a2b21;
+  --koux-sidebar-text: #c7b29e;
+  --koux-sidebar-text-active: #fff7ed;
+
+  --koux-header-bg: #231a14;
+  --koux-header-border: #3a2b21;
+}
+
+/* ==========================================================================
+   Semantic Utility Classes (progressive migration from hardcoded Tailwind)
+   ========================================================================== */
+
+.koux-page {
+  background-color: var(--koux-bg-page);
+  color: var(--koux-text-primary);
+}
+
+.koux-surface {
+  background-color: var(--koux-bg-surface);
+  color: var(--koux-text-primary);
+  border-color: var(--koux-border-subtle);
+}
+
+.koux-elevated {
+  background-color: var(--koux-bg-elevated);
+  color: var(--koux-text-primary);
+  border-color: var(--koux-border-subtle);
+}
+
+.koux-sidebar {
+  background-color: var(--koux-sidebar-bg);
+  border-color: var(--koux-sidebar-border);
+  color: var(--koux-sidebar-text);
+}
+
+.koux-header {
+  background-color: var(--koux-header-bg);
+  border-color: var(--koux-header-border);
+  color: var(--koux-text-primary);
+}
+
+.koux-card {
+  background-color: var(--koux-bg-surface);
+  color: var(--koux-text-primary);
+  border: 1px solid var(--koux-border-subtle);
+  border-radius: var(--koux-radius-card);
+  box-shadow: var(--koux-shadow-sm);
+}
+
+.koux-input {
+  background-color: var(--koux-bg-surface);
+  color: var(--koux-text-primary);
+  border: 1px solid var(--koux-border-strong);
+  border-radius: var(--koux-radius-control);
+}
+
+.koux-input:focus {
+  outline: none;
+  border-color: var(--koux-accent);
+  box-shadow: 0 0 0 2px var(--koux-accent-soft);
+}
+
+.koux-btn-accent {
+  background-color: var(--koux-accent);
+  color: #ffffff;
+  border-radius: var(--koux-radius-control);
+  transition: background-color 0.15s ease;
+}
+
+.koux-btn-accent:hover {
+  background-color: var(--koux-accent-hover);
+}
+
+.koux-text-primary { color: var(--koux-text-primary); }
+.koux-text-secondary { color: var(--koux-text-secondary); }
+.koux-text-muted { color: var(--koux-text-muted); }
+
+/* Header integration badges (ML & WooCommerce) */
+.koux-integ-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.65rem;
+  border-radius: var(--koux-radius-control);
+  font-size: 0.72rem;
+  font-weight: 600;
+  border: 1px solid var(--koux-border-subtle);
+  background-color: var(--koux-bg-elevated);
+  color: var(--koux-text-secondary);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.koux-integ-btn:hover {
+  background-color: var(--koux-bg-hover);
+  border-color: var(--koux-border-strong);
+  color: var(--koux-text-primary);
+}
+
+.koux-integ-btn.is-alert-ml {
+  background-color: rgba(234, 179, 8, 0.16);
+  border-color: rgba(234, 179, 8, 0.45);
+  color: #b45309;
+}
+
+html.dark .koux-integ-btn.is-alert-ml,
+html[data-theme="midnight"] .koux-integ-btn.is-alert-ml,
+html[data-theme="warm-leather"] .koux-integ-btn.is-alert-ml {
+  color: #fde047;
+}
+
+.koux-integ-btn.is-alert-woo {
+  background-color: rgba(147, 51, 234, 0.16);
+  border-color: rgba(147, 51, 234, 0.45);
+  color: #7e22ce;
+}
+
+html.dark .koux-integ-btn.is-alert-woo,
+html[data-theme="midnight"] .koux-integ-btn.is-alert-woo,
+html[data-theme="warm-leather"] .koux-integ-btn.is-alert-woo {
+  color: #d8b4fe;
+}

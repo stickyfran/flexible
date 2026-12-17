@@ -55,6 +55,16 @@
                     <span class="px-1.5 rounded-full text-[10px] font-bold {% if questions %}bg-amber-500 text-white{% else %}bg-slate-200/80 dark:bg-slate-700 text-slate-700 dark:text-slate-200{% endif %}">{{ questions|length }}</span>
                 </button>
             </div>
+            <div class="inline-flex items-center gap-1.5 flex-wrap">
+                <form method="post" action="/ui/ml/push-precios" class="inline">
+                    <button type="submit" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition inline-flex items-center gap-1 cursor-pointer" title="Empujar precios desde Koux a publicaciones de Mercado Libre">
+                        <i class="fas fa-tags text-[10px]"></i> Push Precios ML
+                    </button>
+                </form>
+                <a href="/ui/ml/pendientes" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition inline-flex items-center gap-1">
+                    <i class="fas fa-link text-[10px]"></i> Vincular ítems
+                </a>
+            </div>
         </div>
 
         <div id="ordersHeaderFilters" class="flex items-center gap-1.5 flex-wrap">
@@ -116,15 +126,20 @@
                                 {% endif %}
                             </td>
                             <td class="px-3 py-1.5 text-left whitespace-nowrap">
-                                {% if o.already_imported and o.pedido_id %}
-                                <a href="/ui/pedidos/{{ o.pedido_id }}" class="text-[11px] text-emerald-600 font-semibold hover:underline">
-                                    <i class="fas fa-check-circle mr-0.5"></i>Pedido #{{ o.pedido_id }}
-                                </a>
-                                {% else %}
-                                <a href="/ui/ventas/nuevo-pedido" class="text-[11px] font-bold text-indigo-600 hover:text-indigo-800">
-                                    <i class="fas fa-bolt mr-0.5"></i>Importar
-                                </a>
-                                {% endif %}
+                                <div class="inline-flex items-center gap-1.5">
+                                    {% if o.already_imported and o.pedido_id %}
+                                    <a href="/ui/pedidos/{{ o.pedido_id }}" class="text-[11px] text-emerald-600 font-semibold hover:underline">
+                                        <i class="fas fa-check-circle mr-0.5"></i>Pedido #{{ o.pedido_id }}
+                                    </a>
+                                    {% else %}
+                                    <a href="/ui/importaciones/mercadolibre/{{ o.id }}/prefill" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-md shadow-xs transition" title="Importar con datos pre-cargados">
+                                        <i class="fas fa-bolt text-[10px]"></i>Importar
+                                    </a>
+                                    {% endif %}
+                                    <a href="/ui/ml/ordenes/{{ o.id }}/etiqueta" target="_blank" hx-boost="false" class="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-amber-900/40 rounded border border-slate-200 dark:border-slate-700 transition" title="Descargar etiqueta de envío PDF">
+                                        <i class="fas fa-print"></i>
+                                    </a>
+                                </div>
                             </td>
                             <td class="px-3 py-1.5 whitespace-nowrap">
                                 <span class="font-mono font-semibold text-slate-700 dark:text-slate-200">#{{ o.id }}</span>
