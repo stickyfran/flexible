@@ -200,111 +200,24 @@ html[data-theme="warm-leather"] {
 
 /* Header integration badges (ML & WooCommerce — 1:1 con Python kouxinator) */
 .btn-action-yellow {
-  background-color: #facc15;
-  color: #422006;
-  border: 1px solid #eab308;
+  background-color: #eab308;
+  color: #ffffff !important;
+  border: 1px solid #ca8a04;
 }
 .btn-action-yellow:hover {
-  background-color: #eab308;
-  color: #1c1917;
+  background-color: #ca8a04;
+  color: #ffffff !important;
 }
 .btn-action-purple {
   background-color: #7c3aed;
-  color: #ffffff;
+  color: #ffffff !important;
   border: 1px solid #6d28d9;
 }
 .btn-action-purple:hover {
   background-color: #6d28d9;
-  color: #ffffff;
-}
-
-.koux-integ-btn {
-  display: none;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.35rem 0.7rem;
-  border-radius: 0.5rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
-  transition: transform 0.15s ease, background-color 0.15s ease;
-  white-space: nowrap;
-  text-decoration: none;
-}
-.koux-integ-btn:hover {
-  transform: scale(1.02);
+  color: #ffffff !important;
 }
 
 @media (min-width: 768px) {
-  .koux-integ-btn { display: inline-flex; }
   #koux-mobile-integ-bar { display: none; }
-}
-
-.koux-integ-btn-mobile {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.25rem 0.55rem;
-  border-radius: 9999px;
-  font-size: 0.68rem;
-  font-weight: 600;
-  border: 1px solid var(--koux-border-subtle);
-  background-color: var(--koux-bg-elevated);
-  color: var(--koux-text-secondary);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.koux-integ-btn-mobile.is-alert-ml {
-  background-color: rgba(234, 179, 8, 0.16);
-  border-color: rgba(234, 179, 8, 0.45);
-  color: #b45309;
-}
-
-.koux-integ-btn-mobile.is-alert-woo {
-  background-color: rgba(147, 51, 234, 0.16);
-  border-color: rgba(147, 51, 234, 0.45);
-  color: #7e22ce;
-}
-
-html.dark .koux-integ-btn-mobile.is-alert-ml,
-html[data-theme="midnight"] .koux-integ-btn-mobile.is-alert-ml,
-html[data-theme="warm-leather"] .koux-integ-btn-mobile.is-alert-ml {
-  color: #fde047;
-}
-
-html.dark .koux-integ-btn-mobile.is-alert-woo,
-html[data-theme="midnight"] .koux-integ-btn-mobile.is-alert-woo,
-html[data-theme="warm-leather"] .koux-integ-btn-mobile.is-alert-woo {
-  color: #d8b4fe;
-}
-
-.koux-integ-btn:hover {
-  background-color: var(--koux-bg-hover);
-  border-color: var(--koux-border-strong);
-  color: var(--koux-text-primary);
-}
-
-.koux-integ-btn.is-alert-ml {
-  background-color: rgba(234, 179, 8, 0.16);
-  border-color: rgba(234, 179, 8, 0.45);
-  color: #b45309;
-}
-
-html.dark .koux-integ-btn.is-alert-ml,
-html[data-theme="midnight"] .koux-integ-btn.is-alert-ml,
-html[data-theme="warm-leather"] .koux-integ-btn.is-alert-ml {
-  color: #fde047;
-}
-
-.koux-integ-btn.is-alert-woo {
-  background-color: rgba(147, 51, 234, 0.16);
-  border-color: rgba(147, 51, 234, 0.45);
-  color: #7e22ce;
-}
-
-html.dark .koux-integ-btn.is-alert-woo,
-html[data-theme="midnight"] .koux-integ-btn.is-alert-woo,
-html[data-theme="warm-leather"] .koux-integ-btn.is-alert-woo {
-  color: #d8b4fe;
 }

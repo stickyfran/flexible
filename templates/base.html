@@ -414,18 +414,26 @@
                 </button>
                 <h1 class="text-sm md:text-base font-bold text-slate-700 dark:text-slate-100 truncate">{% block page_title %}{% block breadcrumb %}{% block header_title %}{% endblock %}{% endblock %}{% endblock %}</h1>
                 {% block header_left %}{% endblock %}
+                <div id="header-left-cluster" class="hidden md:flex items-center gap-1.5 shrink-0">
+                    <a href="/ui/ventas/importaciones/mercadolibre" id="ml-header-btn"
+                       class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-yellow px-3 py-2 text-xs font-bold rounded-lg whitespace-nowrap no-underline hover:scale-[1.03]"
+                       style="min-height: 32px; min-width: 36px; color: #ffffff;"
+                       title="Mercado Libre">
+                        <span id="ml-header-text"><i class="fas fa-handshake text-[10px]"></i> Mercado Libre</span>
+                    </a>
+                    <a href="/ui/ventas/importaciones/woocommerce" id="woo-header-btn"
+                       class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-purple px-3 py-2 text-xs font-bold rounded-lg whitespace-nowrap no-underline hover:scale-[1.03]"
+                       style="min-height: 32px; min-width: 36px; color: #ffffff;"
+                       title="WooCommerce">
+                        <span id="woo-header-text"><i class="fab fa-wordpress text-[10px]"></i> WooCommerce</span>
+                    </a>
+                </div>
             </div>
             <div class="hidden sm:flex items-center gap-1.5 flex-1 min-w-0 overflow-x-auto no-scrollbar mx-2">
                 {% block header_filters %}{% endblock %}
             </div>
             <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
                 {% block header_actions %}{% endblock %}
-                <a href="/ui/ventas/importaciones/mercadolibre" id="ml-header-btn" class="koux-integ-btn btn-action-yellow" title="Mercado Libre">
-                    <span id="ml-header-text"><i class="fas fa-handshake text-[10px]"></i> Mercado Libre</span>
-                </a>
-                <a href="/ui/ventas/importaciones/woocommerce" id="woo-header-btn" class="koux-integ-btn btn-action-purple" title="WooCommerce">
-                    <span id="woo-header-text"><i class="fab fa-wordpress text-[10px]"></i> WooCommerce</span>
-                </a>
                 <button type="button" id="btnSearchToggle" onclick="var f=document.getElementById('searchFormFloating');if(f){f.classList.toggle('hidden');var i=f.querySelector('input');if(i&&!f.classList.contains('hidden'))i.focus();}"
                         class="text-slate-400 dark:text-slate-500 hover:text-slate-600 transition p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Buscar">
                     <i class="fas fa-search text-sm"></i>
@@ -471,10 +479,10 @@
             </form>
           </div>
           <div id="koux-mobile-integ-bar" class="flex md:hidden items-center gap-1.5 px-3 pb-2 overflow-x-auto no-scrollbar border-t border-slate-100 dark:border-slate-800/80 pt-1.5">
-              <a href="/ui/ventas/importaciones/mercadolibre" id="ml-header-btn-mobile" class="koux-integ-btn-mobile btn-action-yellow" title="Mercado Libre">
+              <a href="/ui/ventas/importaciones/mercadolibre" id="ml-header-btn-mobile" class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-yellow px-2.5 py-1.5 text-[11px] font-bold rounded-lg whitespace-nowrap no-underline" style="color: #ffffff;" title="Mercado Libre">
                   <span id="ml-header-text-mobile"><i class="fas fa-handshake text-[10px]"></i> Mercado Libre</span>
               </a>
-              <a href="/ui/ventas/importaciones/woocommerce" id="woo-header-btn-mobile" class="koux-integ-btn-mobile btn-action-purple" title="WooCommerce">
+              <a href="/ui/ventas/importaciones/woocommerce" id="woo-header-btn-mobile" class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-purple px-2.5 py-1.5 text-[11px] font-bold rounded-lg whitespace-nowrap no-underline" style="color: #ffffff;" title="WooCommerce">
                   <span id="woo-header-text-mobile"><i class="fab fa-wordpress text-[10px]"></i> WooCommerce</span>
               </a>
           </div>
