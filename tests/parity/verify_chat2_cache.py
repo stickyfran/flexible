@@ -25,8 +25,8 @@ def main() -> int:
         page.on("pageerror", lambda e: page_errs.append(str(e)[:250]))
         page.on("response", lambda r: http_errs.append(f"{r.status} {r.url}") if r.status >= 400 else None)
 
-        # 1. Entrar a /ui/ventas, estampar sentinel en #koux-chat-heads-root y navegar con hx-boost
-        page.goto(f"{BASE}/ui/ventas", wait_until="networkidle", timeout=20000)
+        # 1. Entrar a /ventas, estampar sentinel en #koux-chat-heads-root y navegar con hx-boost
+        page.goto(f"{BASE}/ventas", wait_until="networkidle", timeout=20000)
         page.wait_for_timeout(500)
         widget_ready = page.evaluate("""() => {
             const root = document.getElementById('koux-chat-heads-root');
@@ -36,7 +36,7 @@ def main() -> int:
         }""")
 
         nav_checks = []
-        for target in ("/ui/pedidos", "/ui/talleres", "/ui/admin/ajustes"):
+        for target in ("/pedidos", "/talleres", "/admin/ajustes"):
             link = page.locator(f'aside a[href="{target}"]').first
             link.click()
             page.wait_for_timeout(600)
@@ -55,8 +55,8 @@ def main() -> int:
         page.wait_for_timeout(300)
         bubbles_expanded = page.evaluate("() => !document.getElementById('koux-ch-bubbles').classList.contains('hidden')")
 
-        # 3. Ir a /ui/chat y verificar apertura automática + ML unificado + Sugerir MCP
-        page.goto(f"{BASE}/ui/chat", wait_until="networkidle", timeout=20000)
+        # 3. Ir a /chat y verificar apertura automática + ML unificado + Sugerir MCP
+        page.goto(f"{BASE}/chat", wait_until="networkidle", timeout=20000)
         page.wait_for_timeout(900)
         chat_auto = page.evaluate("""() => {
             const active = document.getElementById('chat-active-container');
@@ -71,9 +71,9 @@ def main() -> int:
         }""")
 
         # 4. Probar switch de burbujas en DB (desactivar -> verificar -> reactivar)
-        r_off = page.request.post(f"{BASE}/ui/admin/ajustes/chat-bubbles", form={})
+        r_off = page.request.post(f"{BASE}/admin/ajustes/chat-bubbles", form={})
         ws_off = page.request.get(f"{BASE}/chat/api/widget-state").json()
-        r_on = page.request.post(f"{BASE}/ui/admin/ajustes/chat-bubbles", form={"chat_bubbles_enabled": "1"})
+        r_on = page.request.post(f"{BASE}/admin/ajustes/chat-bubbles", form={"chat_bubbles_enabled": "1"})
         ws_on = page.request.get(f"{BASE}/chat/api/widget-state").json()
 
         # 5. Probar Caché Inteligente Reactivo (hits + invalidación por mutación)

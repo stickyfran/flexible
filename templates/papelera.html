@@ -26,7 +26,7 @@
                 <td class="p-4 text-slate-500 dark:text-slate-400">{{ t.deleted_at|default("—") }}</td>
                 <td class="p-4 text-slate-500 dark:text-slate-400">{{ t.deleted_by|default("—") }}</td>
                 <td class="p-4 text-right">
-                    <form method="post" action="/ui/papelera/restaurar" class="inline">
+                    <form method="post" action="/papelera/restaurar" class="inline">
                         <input type="hidden" name="tipo" value="taller">
                         <input type="hidden" name="id" value="{{ t.pk }}">
                         <button type="submit" class="text-emerald-600 hover:text-emerald-800 font-semibold text-xs"><i class="fas fa-rotate-left mr-1"></i>Restaurar</button>
@@ -55,7 +55,7 @@
                 <td class="p-4 text-slate-500 dark:text-slate-400">{{ m.deleted_at|default("—") }}</td>
                 <td class="p-4 text-slate-500 dark:text-slate-400">{{ m.deleted_by|default("—") }}</td>
                 <td class="p-4 text-right">
-                    <form method="post" action="/ui/papelera/restaurar" class="inline">
+                    <form method="post" action="/papelera/restaurar" class="inline">
                         <input type="hidden" name="tipo" value="modelo">
                         <input type="hidden" name="id" value="{{ m.id }}">
                         <button type="submit" class="text-emerald-600 hover:text-emerald-800 font-semibold text-xs"><i class="fas fa-rotate-left mr-1"></i>Restaurar</button>
@@ -84,7 +84,7 @@
                 <td class="p-4 text-slate-500 dark:text-slate-400">{{ u.deleted_at|default("—") }}</td>
                 <td class="p-4 text-slate-500 dark:text-slate-400">{{ u.deleted_by|default("—") }}</td>
                 <td class="p-4 text-right">
-                    <form method="post" action="/ui/papelera/restaurar" class="inline">
+                    <form method="post" action="/papelera/restaurar" class="inline">
                         <input type="hidden" name="tipo" value="unidad">
                         <input type="hidden" name="id" value="{{ u.pk }}">
                         <button type="submit" class="text-emerald-600 hover:text-emerald-800 font-semibold text-xs"><i class="fas fa-rotate-left mr-1"></i>Restaurar</button>
@@ -113,7 +113,7 @@
                 <td class="p-4 text-slate-500 dark:text-slate-400">{{ p.deleted_at }}</td>
                 <td class="p-4 text-slate-500 dark:text-slate-400">{{ p.deleted_by }}</td>
                 <td class="p-4 text-right">
-                    <form method="post" action="/ui/papelera/restaurar" class="inline">
+                    <form method="post" action="/papelera/restaurar" class="inline">
                         <input type="hidden" name="tipo" value="pedido">
                         <input type="hidden" name="id" value="{{ p.id }}">
                         <button type="submit" class="text-emerald-600 hover:text-emerald-800 font-semibold text-xs"><i class="fas fa-rotate-left mr-1"></i>Restaurar</button>

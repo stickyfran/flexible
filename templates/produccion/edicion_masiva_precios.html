@@ -2,7 +2,7 @@
 
 {% block title %}Edición masiva de precios — {{ app_name }}{% endblock %}
 {% block breadcrumb %}
-<a href="/ui/admin/ajustes" class="text-slate-500 dark:text-slate-400 hover:text-slate-700 transition">
+<a href="/admin/ajustes" class="text-slate-500 dark:text-slate-400 hover:text-slate-700 transition">
     <i class="fas fa-cog mr-1"></i> Ajustes
 </a>
 <span class="mx-2 text-slate-300 dark:text-slate-600">/</span>
@@ -35,7 +35,7 @@
                         <i class="fas fa-tags text-indigo-600"></i>
                         <span>Categorías de Precio & Canales</span>
                     </div>
-                    <form method="post" action="/ui/admin/precios-categorias" id="cat-prices-form" class="flex items-center gap-2" onclick="event.stopPropagation()">
+                    <form method="post" action="/admin/precios-categorias" id="cat-prices-form" class="flex items-center gap-2" onclick="event.stopPropagation()">
                         
                         <input type="hidden" name="next" value="/produccion/ajustes/edicion-masiva-precios/">
                         <a href="/produccion/ajustes/categorias-precio/"

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 
 {% block title %}Facturación Manual — {{ app_name }}{% endblock %}
-{% block breadcrumb %}<i class="fas fa-file-invoice-dollar mr-2"></i> <a href="/ui/fiscal/comprobantes-venta" class="hover:text-slate-700 dark:hover:text-slate-200">Comprobantes de Venta</a> / Facturación Manual{% endblock %}
+{% block breadcrumb %}<i class="fas fa-file-invoice-dollar mr-2"></i> <a href="/fiscal/comprobantes-venta" class="hover:text-slate-700 dark:hover:text-slate-200">Comprobantes de Venta</a> / Facturación Manual{% endblock %}
 
 {% block content %}
 <div class="max-w-3xl mx-auto">
-    <form hx-post="/ui/fiscal/facturar-manual" hx-target="#res-facturar-manual" hx-swap="innerHTML" class="space-y-6">
+    <form hx-post="/fiscal/facturar-manual" hx-target="#res-facturar-manual" hx-swap="innerHTML" class="space-y-6">
         {% if pedido_id %}
         <input type="hidden" name="pedido_id" value="{{ pedido_id }}">
         {% endif %}
@@ -109,7 +109,7 @@
 
         <!-- Botones -->
         <div class="flex items-center justify-between">
-            <a href="/ui/fiscal/comprobantes-venta"
+            <a href="/fiscal/comprobantes-venta"
                class="btn-action-slate px-5 py-2.5 text-sm flex items-center gap-1.5">
                 <i class="fas fa-arrow-left"></i> Cancelar
             </a>

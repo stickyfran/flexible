@@ -4,7 +4,7 @@
 {% block content %}
 <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <form method="get" action="/ui/stock/unidades" class="flex flex-wrap items-end gap-2 text-xs">
+        <form method="get" action="/stock/unidades" class="flex flex-wrap items-end gap-2 text-xs">
             <div>
                 <label class="block text-slate-500 mb-1">Estado</label>
                 <select name="estado" class="select select-bordered select-xs">
@@ -32,12 +32,12 @@
             </div>
             <button type="submit" class="btn btn-xs btn-primary">Filtrar</button>
         </form>
-        <a href="/ui/stock" class="btn btn-xs btn-outline">Volver a Stock Valorizado</a>
+        <a href="/stock" class="btn btn-xs btn-outline">Volver a Stock Valorizado</a>
     </div>
 
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
         <h3 class="font-bold text-sm mb-3">Crear Lote de Unidades Físicas</h3>
-        <form hx-post="/ui/stock/lote" hx-target="#res-lote" hx-swap="innerHTML" class="grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs items-end">
+        <form hx-post="/stock/lote" hx-target="#res-lote" hx-swap="innerHTML" class="grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs items-end">
             <div class="sm:col-span-2">
                 <label class="block text-slate-500 mb-1">Modelo</label>
                 <select name="modelo_id" required class="select select-bordered select-xs w-full">
@@ -91,7 +91,7 @@
                 {% for u in unidades %}
                 <tr class="hover">
                     <td class="font-mono">#{{ u.id }}</td>
-                    <td class="font-semibold"><a href="/ui/admin/modelos/{{ u.modelo_id }}" class="hover:underline">{{ u.modelo_nombre }}</a></td>
+                    <td class="font-semibold"><a href="/admin/modelos/{{ u.modelo_id }}" class="hover:underline">{{ u.modelo_nombre }}</a></td>
                     <td class="font-mono">{{ u.talle }}</td>
                     <td>{{ u.color }}</td>
                     <td><span class="badge badge-xs badge-outline">{{ u.estado_produccion }}</span></td>

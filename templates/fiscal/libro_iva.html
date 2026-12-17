@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Libro IVA Digital — {{ app_name }}{% endblock %}
-{% block breadcrumb %}<i class="fas fa-book mr-2"></i> <a href="/ui/fiscal" class="hover:text-slate-700 dark:hover:text-slate-200">Fiscal</a> / Libro IVA Digital{% endblock %}
+{% block breadcrumb %}<i class="fas fa-book mr-2"></i> <a href="/fiscal" class="hover:text-slate-700 dark:hover:text-slate-200">Fiscal</a> / Libro IVA Digital{% endblock %}
 
 {% block content %}
 <div class="max-w-6xl mx-auto space-y-6">
@@ -19,7 +19,7 @@
             El Libro IVA Digital (RG 4597) es una obligación exclusiva de Responsables Inscriptos.
             Como Monotributo, no debés presentarlo.
         </p>
-        <a href="/ui/fiscal"
+        <a href="/fiscal"
            class="btn-action-amber inline-flex items-center gap-2 px-4 py-2 text-sm mt-2">
             <i class="fas fa-arrow-left"></i> Volver al Dashboard
         </a>
@@ -119,7 +119,7 @@
             <span class="font-mono text-xs text-slate-500 dark:text-slate-400">REGINFO_CV_COMPRAS_CBTE</span>,
             <span class="font-mono text-xs text-slate-500 dark:text-slate-400">REGINFO_CV_COMPRAS_ALIC</span>
         </p>
-        <a href="/ui/fiscal/libro-iva?periodo={{ periodo }}&download=1"
+        <a href="/fiscal/libro-iva?periodo={{ periodo }}&download=1"
            class="btn-action-orange inline-flex items-center gap-2 px-6 py-3 text-base shadow-lg hover:shadow-xl">
             <i class="fas fa-download"></i> Descargar Libro IVA (ZIP)
         </a>

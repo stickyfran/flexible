@@ -21,10 +21,10 @@ def main() -> int:
 
         page = ctx_d.new_page()
         h1_checks = {}
-        for path in ("/ui/enviar-a-corte", "/ui/enviar-a-confeccion"):
+        for path in ("/enviar-a-corte", "/enviar-a-confeccion"):
             page.goto(f"{vp.RUST_URL}{path}", wait_until="networkidle")
             h1_checks[path] = page.evaluate("() => (document.querySelector('h1')||{}).innerText.trim()")
-        badge_resp = page.request.get(f"{vp.RUST_URL}/ui/chat/unread-badge")
+        badge_resp = page.request.get(f"{vp.RUST_URL}/chat/unread-badge")
         badge_info = {"status": badge_resp.status, "body": badge_resp.text()[:120]}
         page.close()
         ctx_d.close()
@@ -33,11 +33,11 @@ def main() -> int:
         ctx_m = browser.new_context(viewport={"width": 390, "height": 844}, locale="es-AR")
         mobile_overflow = {}
         for path in (
-            f"/ui/pedidos/{sample_ids['pedido_id']}",
-            "/ui/produccion/pipeline",
-            "/ui/proveedores",
-            "/ui/fiscal/comprobantes-venta",
-            "/ui/notificaciones",
+            f"/pedidos/{sample_ids['pedido_id']}",
+            "/produccion/pipeline",
+            "/proveedores",
+            "/fiscal/comprobantes-venta",
+            "/notificaciones",
         ):
             mp = ctx_m.new_page()
             mp.goto(f"{vp.RUST_URL}{path}", wait_until="networkidle")

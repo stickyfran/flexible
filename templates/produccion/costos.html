@@ -4,16 +4,16 @@
 {% block content %}
 <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
     <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap gap-2 text-xs">
-        <a href="/ui/costos/devaluacion" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-semibold">Sim. Devaluación</a>
-        <a href="/ui/costos/margen-canal" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Márgenes por Canal</a>
-        <a href="/ui/costos/be-roas" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Calculadora bE-ROAS</a>
-        <a href="/ui/costos/equilibrio" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Punto Equilibrio</a>
-        <a href="/ui/costos/estado-resultados" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">P&amp;L</a>
-        <a href="/ui/costos/fijos" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Costos Fijos</a>
-        <a href="/ui/admin/integraciones" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Integraciones</a>
+        <a href="/costos/devaluacion" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-semibold">Sim. Devaluación</a>
+        <a href="/costos/margen-canal" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Márgenes por Canal</a>
+        <a href="/costos/be-roas" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Calculadora bE-ROAS</a>
+        <a href="/costos/equilibrio" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Punto Equilibrio</a>
+        <a href="/costos/estado-resultados" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">P&amp;L</a>
+        <a href="/costos/fijos" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Costos Fijos</a>
+        <a href="/admin/integraciones" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Integraciones</a>
     </div>
     <div class="overflow-x-auto">
-        <table class="w-full text-sm text-left" hx-get="/ui/costos" hx-trigger="every 120s" hx-swap="outerHTML">
+        <table class="w-full text-sm text-left" hx-get="/costos" hx-trigger="every 120s" hx-swap="outerHTML">
             <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
                 <tr><th class="px-4 py-3">Modelo</th><th class="px-4 py-3">Costo Actual ARS</th><th class="px-4 py-3">PVP Lista ARS</th></tr>
             </thead>

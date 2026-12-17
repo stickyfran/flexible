@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Facturar Pedido #{{ hdr.id }} — {{ app_name }}{% endblock %}
-{% block breadcrumb %}<i class="fas fa-file-invoice-dollar mr-2"></i> <a href="/ui/pedidos/{{ hdr.id }}" class="hover:text-slate-700 dark:hover:text-slate-200">Pedido #{{ hdr.id }}</a> / Facturar{% endblock %}
+{% block breadcrumb %}<i class="fas fa-file-invoice-dollar mr-2"></i> <a href="/pedidos/{{ hdr.id }}" class="hover:text-slate-700 dark:hover:text-slate-200">Pedido #{{ hdr.id }}</a> / Facturar{% endblock %}
 
 {% block content %}
 <div class="max-w-3xl mx-auto space-y-6">
@@ -13,7 +13,7 @@
         <p class="text-sm text-green-700 dark:text-green-300">
             {{ comprobante_existente.tipo_label }} {{ comprobante_existente.numero_fmt }} — CAE: <span class="font-mono font-bold">{{ comprobante_existente.cae }}</span>
         </p>
-        <a href="/ui/pedidos/{{ hdr.id }}"
+        <a href="/pedidos/{{ hdr.id }}"
            class="btn-action-emerald inline-flex items-center gap-1.5 mt-2 px-4 py-2 text-sm">
             <i class="fas fa-arrow-left"></i> Volver al pedido
         </a>
@@ -56,7 +56,7 @@
     </div>
 
     <!-- Formulario receptor -->
-    <form hx-post="/ui/fiscal/facturar-manual" hx-target="#res-facturar-pedido" hx-swap="innerHTML" class="space-y-6">
+    <form hx-post="/fiscal/facturar-manual" hx-target="#res-facturar-pedido" hx-swap="innerHTML" class="space-y-6">
         <input type="hidden" name="pedido_id" value="{{ hdr.id }}">
         <input type="hidden" name="total" value="{{ hdr.monto_total }}">
 
@@ -163,7 +163,7 @@
                     class="btn-action-orange flex-1 py-3 px-6 text-base justify-center shadow-lg hover:shadow-xl">
                 <i class="fas fa-paper-plane mr-2"></i> Emitir Comprobante
             </button>
-            <a href="/ui/pedidos/{{ hdr.id }}"
+            <a href="/pedidos/{{ hdr.id }}"
                class="btn-action-slate px-5 py-3 text-sm flex items-center justify-center">
                 Cancelar
             </a>

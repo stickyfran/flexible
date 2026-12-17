@@ -2,12 +2,12 @@
 {% block title %}Configuración Meta — {{ app_name }}{% endblock %}
 {% block page_title %}Configuración Meta (WhatsApp / Instagram / Messenger){% endblock %}
 {% block header_actions %}
-<a href="/ui/chat" class="btn btn-xs btn-ghost">Volver al Chat</a>
+<a href="/chat" class="btn btn-xs btn-ghost">Volver al Chat</a>
 {% endblock %}
 {% block content %}
 <div class="max-w-2xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
     <div id="res-meta-cfg" class="text-xs"></div>
-    <form hx-post="/ui/chat/meta" hx-target="#res-meta-cfg" hx-swap="innerHTML" class="space-y-4 text-xs">
+    <form hx-post="/chat/meta" hx-target="#res-meta-cfg" hx-swap="innerHTML" class="space-y-4 text-xs">
         <div>
             <label class="block text-slate-500 mb-1">App ID de Meta</label>
             <input type="text" name="app_id" value="{{ cfg.app_id }}" class="input input-bordered input-sm w-full font-mono" />

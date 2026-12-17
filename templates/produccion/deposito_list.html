@@ -51,7 +51,7 @@
                                             </p>
                                             <p class="text-xs text-slate-500 dark:text-slate-400">{{ unidad.get_estado_produccion_display }}</p>
                                         </div>
-                                        <a href="/ui/ventas/nuevo-pedido"
+                                        <a href="/ventas/nuevo-pedido"
                                             class="btn-action-emerald shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-bold transition">
                                             <i class="fas fa-bolt"></i> Vender
                                         </a>
@@ -64,11 +64,11 @@
 
                         <!-- Botones -->
                         <div class="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-850/50 flex gap-2">
-                            <a href="/ui/depositos/{{ deposito.pk }}"
+                            <a href="/depositos/{{ deposito.pk }}"
                                class="btn-action-blue flex-1 text-center py-2 px-3 text-sm font-bold rounded-lg transition">
                                 <i class="fas fa-eye mr-1"></i> Ver Detalle
                             </a>
-                            <a href="/ui/depositos/{{ deposito.pk }}"
+                            <a href="/depositos/{{ deposito.pk }}"
                                class="btn-action-slate flex-1 text-center py-2 px-3 text-sm font-bold rounded-lg transition">
                                 <i class="fas fa-edit mr-1"></i> Editar
                             </a>
@@ -81,7 +81,7 @@
                 <i class="fas fa-inbox text-5xl text-slate-300 dark:text-slate-600 mb-4"></i>
                 <h3 class="text-xl font-semibold text-slate-700 dark:text-slate-200 mb-2">Sin Depósitos</h3>
                 <p class="text-slate-600 dark:text-slate-400 mb-6">Crea tu primer depósito para comenzar a gestionar tu almacenamiento.</p>
-                <a href="/ui/depositos/crear" class="btn-action-amber inline-flex items-center gap-2 font-bold px-6 py-3 rounded-lg transition">
+                <a href="/depositos/crear" class="btn-action-amber inline-flex items-center gap-2 font-bold px-6 py-3 rounded-lg transition">
                     <i class="fas fa-plus"></i> Crear Depósito
                 </a>
             </div>
@@ -93,7 +93,7 @@
                 <i class="fas fa-zap text-amber-500"></i> Acciones Rápidas
             </h3>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <a href="/ui/stock" 
+                <a href="/stock" 
                    class="flex items-center gap-3 p-4 bg-green-50/70 dark:bg-green-950/30 border border-green-200 dark:border-green-800/60 hover:bg-green-100/60 dark:hover:bg-green-900/40 rounded-lg hover:shadow-md transition group">
                     <div class="text-2xl text-green-500">
                         <i class="fas fa-arrow-right"></i>
@@ -103,7 +103,7 @@
                         <p class="text-xs text-green-700 dark:text-green-400">Enviar unidades de stock</p>
                     </div>
                 </a>
-                <a href="/ui/stock" 
+                <a href="/stock" 
                    class="flex items-center gap-3 p-4 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800/60 hover:bg-indigo-100/60 dark:hover:bg-indigo-900/40 rounded-lg hover:shadow-md transition group">
                     <div class="text-2xl text-indigo-500">
                         <i class="fas fa-list"></i>
@@ -118,7 +118,7 @@
 
         <!-- Nuevo Depósito -->
         <div class="mt-6 flex justify-end">
-            <a href="/ui/depositos/crear" class="btn-action-amber flex items-center gap-2 font-bold px-6 py-3 rounded-lg shadow transition">
+            <a href="/depositos/crear" class="btn-action-amber flex items-center gap-2 font-bold px-6 py-3 rounded-lg shadow transition">
                 <i class="fas fa-plus"></i> Nuevo Depósito
             </a>
         </div>

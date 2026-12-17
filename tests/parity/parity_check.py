@@ -1229,14 +1229,14 @@ def test_api_contract():
         assert health["status"] == "ok"
         assert health["db"]["modelos"] == Modelo.objects.count()
 
-        # Verify unauthenticated API -> 401 and UI -> redirects to /ui/login
+        # Verify unauthenticated API -> 401 and UI -> redirects to /login
         try:
             opener.open("http://127.0.0.1:18088/api/ventas/por-canal", timeout=2)
             raise AssertionError("Expected 401 on /api/ventas/por-canal without token")
         except urllib.error.HTTPError as e:
             assert e.code == 401
-        with opener.open("http://127.0.0.1:18088/ui/dashboard", timeout=2) as r:
-            assert "action=\"/ui/login\"" in r.read().decode()
+        with opener.open("http://127.0.0.1:18088/dashboard", timeout=2) as r:
+            assert "action=\"/login\"" in r.read().decode()
 
         # Attach signed session cookie for authenticated API & UI checks
         p_b64 = base64.b64encode(b"1:Koux:true").decode()
@@ -1244,14 +1244,14 @@ def test_api_contract():
         unauth_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         opener.addheaders = [("Cookie", f"koux_session={p_b64}.{sig_b64}")]
 
-        # Verify RBAC 403 for unprivileged user (test_operario, id=3) on /ui/usuarios
+        # Verify RBAC 403 for unprivileged user (test_operario, id=3) on /usuarios
         op_b64 = base64.b64encode(b"3:test_operario:false").decode()
         op_sig = base64.b64encode(hmac.new(b"parity-test-secret", op_b64.encode(), hashlib.sha256).digest()).decode()
         op_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         op_opener.addheaders = [("Cookie", f"koux_session={op_b64}.{op_sig}")]
         try:
-            op_opener.open("http://127.0.0.1:18088/ui/usuarios", timeout=2)
-            raise AssertionError("Expected 403 on /ui/usuarios for test_operario")
+            op_opener.open("http://127.0.0.1:18088/usuarios", timeout=2)
+            raise AssertionError("Expected 403 on /usuarios for test_operario")
         except urllib.error.HTTPError as e:
             assert e.code == 403
 
@@ -1263,42 +1263,42 @@ def test_api_contract():
             api_prorrateo = json.loads(r.read().decode())
         assert api_prorrateo == run_rust("fiscal", "prorrateo", "--periodo", "2026-11")
 
-        with opener.open("http://127.0.0.1:18088/ui/stock", timeout=2) as r:
+        with opener.open("http://127.0.0.1:18088/stock", timeout=2) as r:
             html = r.read().decode()
-        assert "hx-get=\"/ui/stock\"" in html and "Stock Valorizado" in html
+        assert "hx-get=\"/stock\"" in html and "Stock Valorizado" in html
 
-        with opener.open("http://127.0.0.1:18088/ui/talleres", timeout=2) as r:
+        with opener.open("http://127.0.0.1:18088/talleres", timeout=2) as r:
             html_t = r.read().decode()
-        assert "hx-get=\"/ui/talleres\"" in html_t and "Estado de Talleres" in html_t
+        assert "hx-get=\"/talleres\"" in html_t and "Estado de Talleres" in html_t
 
-        with opener.open("http://127.0.0.1:18088/ui/auditoria", timeout=2) as r:
+        with opener.open("http://127.0.0.1:18088/auditoria", timeout=2) as r:
             html_a = r.read().decode()
-        assert "hx-get=\"/ui/auditoria\"" in html_a and "Registro de Auditoría" in html_a
+        assert "hx-get=\"/auditoria\"" in html_a and "Registro de Auditoría" in html_a
         assert "Tema DaisyUI" in html_a and "Modo Privacidad" in html_a
 
         from auditoria.models import RegistroAuditoria as _RA_Mod
         ra_ped = _RA_Mod.objects.filter(modelo__icontains="Pedido").order_by("-id").first()
         if ra_ped is not None:
-            with opener.open("http://127.0.0.1:18088/ui/auditoria?modelo=Pedido&page=1", timeout=2) as r:
+            with opener.open("http://127.0.0.1:18088/auditoria?modelo=Pedido&page=1", timeout=2) as r:
                 assert f"#{ra_ped.id}" in r.read().decode()
-            with opener.open(f"http://127.0.0.1:18088/ui/auditoria/detalle?id={ra_ped.id}", timeout=2) as r:
+            with opener.open(f"http://127.0.0.1:18088/auditoria/detalle?id={ra_ped.id}", timeout=2) as r:
                 det_html = r.read().decode()
             assert f"Auditoría #{ra_ped.id}" in det_html and ra_ped.modelo in det_html
 
-        with opener.open("http://127.0.0.1:18088/ui/ventas", timeout=2) as r:
+        with opener.open("http://127.0.0.1:18088/ventas", timeout=2) as r:
             html_v = r.read().decode()
-        assert "hx-get=\"/ui/ventas\"" in html_v and "Procesando" in html_v and "Ventas de" in html_v
+        assert "hx-get=\"/ventas\"" in html_v and "Procesando" in html_v and "Ventas de" in html_v
 
-        with opener.open("http://127.0.0.1:18088/ui/competencia", timeout=2) as r:
+        with opener.open("http://127.0.0.1:18088/competencia", timeout=2) as r:
             html_c = r.read().decode()
-        assert "hx-get=\"/ui/competencia\"" in html_c and "Inteligencia Competitiva" in html_c
+        assert "hx-get=\"/competencia\"" in html_c and "Inteligencia Competitiva" in html_c
 
-        with opener.open("http://127.0.0.1:18088/ui/notificaciones", timeout=2) as r:
+        with opener.open("http://127.0.0.1:18088/notificaciones", timeout=2) as r:
             html_n = r.read().decode()
-        assert "hx-get=\"/ui/notificaciones\"" in html_n and "Alertas del Sistema" in html_n
-        with opener.open("http://127.0.0.1:18088/ui/notificaciones?leida=no_leidas&page=1", timeout=2) as r:
+        assert "hx-get=\"/notificaciones\"" in html_n and "Alertas del Sistema" in html_n
+        with opener.open("http://127.0.0.1:18088/notificaciones?leida=no_leidas&page=1", timeout=2) as r:
             assert "Sin leer" in r.read().decode()
-        with opener.open("http://127.0.0.1:18088/ui/notificaciones/badge", timeout=2) as r:
+        with opener.open("http://127.0.0.1:18088/notificaciones/badge", timeout=2) as r:
             badge_html = r.read().decode()
             assert "bg-amber-500" in badge_html or badge_html == ""
 
@@ -1307,7 +1307,7 @@ def test_api_contract():
         orig_sm, orig_dr = cfg_orig.stock_minimo_por_modelo, cfg_orig.dias_retraso_produccion
         try:
             req_cfg = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/notificaciones/configuracion",
+                "http://127.0.0.1:18088/notificaciones/configuracion",
                 data=urllib.parse.urlencode({"stock_minimo_por_modelo": "7", "dias_retraso_produccion": "14"}).encode(),
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
                 method="POST",
@@ -1323,62 +1323,62 @@ def test_api_contract():
             )
 
         for path, marker in [
-            ("/ui/pedidos", "Pedidos Pendientes"),
-            ("/ui/proveedores", "Cuenta Corriente Proveedores"),
-            ("/ui/ml", "Operación Mercado Libre"),
-            ("/ui/fiscal", "Tablero Fiscal"),
-            ("/ui/costos", "Precios Desactualizados"),
-            ("/ui/stock/reconciliar-preview", "Stock sin fecha:"),
+            ("/pedidos", "Pedidos Pendientes"),
+            ("/proveedores", "Cuenta Corriente Proveedores"),
+            ("/ml", "Operación Mercado Libre"),
+            ("/fiscal", "Tablero Fiscal"),
+            ("/costos", "Precios Desactualizados"),
+            ("/stock/reconciliar-preview", "Stock sin fecha:"),
             ("/api/fiscal/factura-typst?pedido_id=1", "CAE ARCA:"),
             ("/api/ventas/remito-mayorista-typst", "Remito Mayorista #"),
             ("/api/produccion/remito-taller-typst", "Remito Taller #"),
             ("/api/docs", "\"mcp_tools_count\":79"),
-            ("/ui/competencia/explorar", "Explorador Competencia"),
-            ("/ui/competencia/explorar?segmento=MEDIO&alto_volumen=1", "Explorador Competencia"),
-            ("/ui/competencia/cambios", "Historial de Precios Competencia"),
+            ("/competencia/explorar", "Explorador Competencia"),
+            ("/competencia/explorar?segmento=MEDIO&alto_volumen=1", "Explorador Competencia"),
+            ("/competencia/cambios", "Historial de Precios Competencia"),
             ("/api/competencia/exportar-csv", "id,competidor,segmento,precio_actual"),
-            ("/ui/notificaciones/configuracion", "Configuración de Alertas"),
-            ("/ui/auditoria/precios", "Historial de Precios"),
-            ("/ui/produccion/pipeline", "Pipeline de Fabricación"),
-            ("/ui/produccion/insumos-criticos", "Insumos Críticos"),
-            ("/ui/logistica", "Panel de Logística"),
-            ("/ui/chat", "Chat Center Omnicanal"),
-            ("/ui/chat?canal=WHATSAPP", "Chat Center Omnicanal"),
-            ("/ui/marketing", "Marketing &amp; LTV"),
-            ("/ui/ventas/devoluciones?periodo=2026-11", "Devoluciones y Cambios (2026-11)"),
-            ("/ui/ventas/mayoristas", "Remitos Mayoristas"),
-            ("/ui/ml/reclamos", "ML Reclamos"),
-            ("/ui/ml/precios", "Publicaciones ML y Márgenes"),
-            ("/ui/costos/equilibrio?periodo=2026-11", "Punto de Equilibrio (2026-11)"),
-            ("/ui/fiscal/posicion-iva?periodo=2026-11", "Posición IVA (2026-11)"),
-            ("/ui/fiscal/sifere?periodo=2026-11", "SIFERE / IIBB (2026-11)"),
-            ("/ui/fiscal/vencimientos?periodo=2026-11", "Calendario Vencimientos (2026-11)"),
-            ("/ui/fiscal/comprobantes-venta", "Comprobantes de Venta"),
-            ("/ui/fiscal/facturar-manual", "Facturación Manual Asistida"),
-            ("/ui/fiscal/comprobantes-compra", "Comprobantes de Compra"),
-            ("/ui/fiscal/comprobantes-compra/crear", "Nuevo Comprobante de Compra"),
-            ("/ui/fiscal/retenciones", "Retenciones Sufridas"),
-            ("/ui/fiscal/retenciones/crear", "Nueva Retención Sufrida"),
-            ("/ui/fiscal/libro-iva?periodo=2026-11", "Libro IVA Digital RG 4597 (2026-11)"),
-            ("/ui/fiscal/topes-monotributo", "Escalas y Topes Monotributo"),
-            ("/ui/fiscal/jurisdicciones", "Jurisdicciones Convenio Multilateral"),
-            ("/ui/fiscal/alicuotas", "Alícuotas de IVA (ARCA)"),
-            ("/ui/costos/estado-resultados?periodo=2026-11", "Estado de Resultados P&amp;L (2026-11)"),
-            ("/ui/costos/devaluacion?nuevo_dolar=1500", "Simulador Impacto Devaluación"),
-            ("/ui/mkt/precio-objetivo?costo=50000&margen=40&comision=13", "Calculadora Precio Objetivo"),
-            ("/ui/competencia/simular?precio=150000", "Simulador Posicionamiento Competencia"),
-            ("/ui/costos/margen-canal?modelo=1", "Márgenes por Canal:"),
-            ("/ui/costos/be-roas?modelo=1", "Calculadora bE-ROAS:"),
-            ("/ui/ml/simular-push", "Simulador Push Precios ML (Dry-Run)"),
-            ("/ui/admin/modelos", "Catálogo de Modelos"),
-            ("/ui/admin/modelos/precio", "Actualizar Precio Lista de Modelo"),
-            ("/ui/ventas/nuevo-pedido", "Nuevo Pedido"),
-            ("/ui/admin/configuracion-fiscal", "Configuración Fiscal y Jurisdicciones"),
-            ("/ui/admin/talleres", "Talleres de Producción"),
-            ("/ui/usuarios", "Gestión de Usuarios"),
-            ("/ui/perfil", "Mi Perfil"),
-            ("/ui/talleres/1", "En Corte"),
-            ("/ui/partials/talleres-menu", "/ui/talleres/1"),
+            ("/notificaciones/configuracion", "Configuración de Alertas"),
+            ("/auditoria/precios", "Historial de Precios"),
+            ("/produccion/pipeline", "Pipeline de Fabricación"),
+            ("/produccion/insumos-criticos", "Insumos Críticos"),
+            ("/logistica", "Panel de Logística"),
+            ("/chat", "Chat Center Omnicanal"),
+            ("/chat?canal=WHATSAPP", "Chat Center Omnicanal"),
+            ("/marketing", "Marketing &amp; LTV"),
+            ("/ventas/devoluciones?periodo=2026-11", "Devoluciones y Cambios (2026-11)"),
+            ("/ventas/mayoristas", "Remitos Mayoristas"),
+            ("/ml/reclamos", "ML Reclamos"),
+            ("/ml/precios", "Publicaciones ML y Márgenes"),
+            ("/costos/equilibrio?periodo=2026-11", "Punto de Equilibrio (2026-11)"),
+            ("/fiscal/posicion-iva?periodo=2026-11", "Posición IVA (2026-11)"),
+            ("/fiscal/sifere?periodo=2026-11", "SIFERE / IIBB (2026-11)"),
+            ("/fiscal/vencimientos?periodo=2026-11", "Calendario Vencimientos (2026-11)"),
+            ("/fiscal/comprobantes-venta", "Comprobantes de Venta"),
+            ("/fiscal/facturar-manual", "Facturación Manual Asistida"),
+            ("/fiscal/comprobantes-compra", "Comprobantes de Compra"),
+            ("/fiscal/comprobantes-compra/crear", "Nuevo Comprobante de Compra"),
+            ("/fiscal/retenciones", "Retenciones Sufridas"),
+            ("/fiscal/retenciones/crear", "Nueva Retención Sufrida"),
+            ("/fiscal/libro-iva?periodo=2026-11", "Libro IVA Digital RG 4597 (2026-11)"),
+            ("/fiscal/topes-monotributo", "Escalas y Topes Monotributo"),
+            ("/fiscal/jurisdicciones", "Jurisdicciones Convenio Multilateral"),
+            ("/fiscal/alicuotas", "Alícuotas de IVA (ARCA)"),
+            ("/costos/estado-resultados?periodo=2026-11", "Estado de Resultados P&amp;L (2026-11)"),
+            ("/costos/devaluacion?nuevo_dolar=1500", "Simulador Impacto Devaluación"),
+            ("/mkt/precio-objetivo?costo=50000&margen=40&comision=13", "Calculadora Precio Objetivo"),
+            ("/competencia/simular?precio=150000", "Simulador Posicionamiento Competencia"),
+            ("/costos/margen-canal?modelo=1", "Márgenes por Canal:"),
+            ("/costos/be-roas?modelo=1", "Calculadora bE-ROAS:"),
+            ("/ml/simular-push", "Simulador Push Precios ML (Dry-Run)"),
+            ("/admin/modelos", "Catálogo de Modelos"),
+            ("/admin/modelos/precio", "Actualizar Precio Lista de Modelo"),
+            ("/ventas/nuevo-pedido", "Nuevo Pedido"),
+            ("/admin/configuracion-fiscal", "Configuración Fiscal y Jurisdicciones"),
+            ("/admin/talleres", "Talleres de Producción"),
+            ("/usuarios", "Gestión de Usuarios"),
+            ("/perfil", "Mi Perfil"),
+            ("/talleres/1", "En Corte"),
+            ("/partials/talleres-menu", "/talleres/1"),
         ]:
             with opener.open(f"http://127.0.0.1:18088{path}", timeout=2) as r:
                 assert marker in r.read().decode()
@@ -1396,13 +1396,13 @@ def test_api_contract():
             assert zf.read("LIBRO_IVA_DIGITAL_COMPRAS_CBTE.txt").decode() == py_c_cbte
             assert zf.read("LIBRO_IVA_DIGITAL_COMPRAS_ALICUOTAS.txt").decode() == py_c_alic
 
-        with opener.open("http://127.0.0.1:18088/ui/login", timeout=2) as r:
+        with opener.open("http://127.0.0.1:18088/login", timeout=2) as r:
             html_l = r.read().decode()
-        assert "action=\"/ui/login\"" in html_l
+        assert "action=\"/login\"" in html_l
         assert "/static/css/output.css" in html_l
 
         with opener.open("http://127.0.0.1:18088/accounts/login/", timeout=2) as r:
-            assert "action=\"/ui/login\"" in r.read().decode()
+            assert "action=\"/login\"" in r.read().decode()
         with opener.open("http://127.0.0.1:18088/offline/", timeout=2) as r:
             assert "Sin conexión a Internet" in r.read().decode()
 
@@ -1458,7 +1458,7 @@ def test_api_contract():
             if os.path.exists(p_up):
                 os.remove(p_up)
 
-        # A3: User creation via /ui/usuarios/crear + Django authenticate() parity + cleanup
+        # A3: User creation via /usuarios/crear + Django authenticate() parity + cleanup
         from django.contrib.auth import authenticate, get_user_model
         User = get_user_model()
         User.objects.filter(username="_parity_tmp_user").delete()
@@ -1470,7 +1470,7 @@ def test_api_contract():
                 "is_staff": "1",
             }).encode()
             req_u = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/usuarios/crear",
+                "http://127.0.0.1:18088/usuarios/crear",
                 data=form_data,
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
                 method="POST",
@@ -1487,7 +1487,7 @@ def test_api_contract():
         csrf_opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         csrf_opener.addheaders = [("Cookie", f"koux_session={p_b64}.{sig_b64}; koux_csrf=test_csrf_tok")]
         req_csrf_bad = urllib.request.Request(
-            "http://127.0.0.1:18088/ui/usuarios/crear",
+            "http://127.0.0.1:18088/usuarios/crear",
             data=b"username=&password=",
             headers={"Content-Type": "application/x-www-form-urlencoded"},
             method="POST",
@@ -1499,7 +1499,7 @@ def test_api_contract():
             assert e.code == 403
 
         req_csrf_ok = urllib.request.Request(
-            "http://127.0.0.1:18088/ui/usuarios/crear",
+            "http://127.0.0.1:18088/usuarios/crear",
             data=b"username=&password=",
             headers={
                 "Content-Type": "application/x-www-form-urlencoded",
@@ -1510,7 +1510,7 @@ def test_api_contract():
         with csrf_opener.open(req_csrf_ok, timeout=2) as r:
             assert r.status == 200
 
-        # E2 & D1: Transactional state transitions (/ui/stock/transicion + /ui/pedidos/estado) + audit + rollback
+        # E2 & D1: Transactional state transitions (/stock/transicion + /pedidos/estado) + audit + rollback
         from produccion.models import UnidadFisica
         from ventas.models import Pedido
         from auditoria.models import RegistroAuditoria
@@ -1522,7 +1522,7 @@ def test_api_contract():
         try:
             target_u = "CORTE" if orig_u_estado != "CORTE" else "PENDIENTE"
             req_st = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/stock/transicion",
+                "http://127.0.0.1:18088/stock/transicion",
                 data=urllib.parse.urlencode({"unidad_id": u_sample.id, "nuevo_estado": target_u}).encode(),
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
                 method="POST",
@@ -1534,7 +1534,7 @@ def test_api_contract():
 
             target_p = "ENTREGADO" if orig_p_estado != "ENTREGADO" else "ENVIAR"
             req_pe = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/pedidos/estado",
+                "http://127.0.0.1:18088/pedidos/estado",
                 data=urllib.parse.urlencode({"pedido_id": p_sample.id, "estado_envio": target_p}).encode(),
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
                 method="POST",
@@ -1559,7 +1559,7 @@ def test_api_contract():
                 antes_uds = json.loads(r.read().decode())["total_unidades_no_vendidas"]
             try:
                 req_asig = urllib.request.Request(
-                    "http://127.0.0.1:18088/ui/pedidos/asignar-unidad",
+                    "http://127.0.0.1:18088/pedidos/asignar-unidad",
                     data=urllib.parse.urlencode({"pedido_id": p_sample.id, "unidad_id": u_stock.id}).encode(),
                     headers={"Content-Type": "application/x-www-form-urlencoded"},
                     method="POST",
@@ -1590,7 +1590,7 @@ def test_api_contract():
             f"--{f_boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"sircreb.csv\"\r\nContent-Type: text/csv\r\n\r\n"
         ).encode() + sircreb_csv + f"\r\n--{f_boundary}--\r\n".encode()
         req_fimp = urllib.request.Request(
-            "http://127.0.0.1:18088/ui/fiscal/importar-retenciones",
+            "http://127.0.0.1:18088/fiscal/importar-retenciones",
             data=f_body,
             headers={"Content-Type": f"multipart/form-data; boundary={f_boundary}"},
             method="POST",
@@ -1604,7 +1604,7 @@ def test_api_contract():
         ComprobanteCompra.objects.filter(numero=99999901, cuit_emisor="30711223349").delete()
         try:
             req_cmp = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/fiscal/compra",
+                "http://127.0.0.1:18088/fiscal/compra",
                 data=urllib.parse.urlencode({
                     "punto_venta": "1",
                     "numero": "99999901",
@@ -1639,7 +1639,7 @@ def test_api_contract():
                 f"--{m_boundary}\r\nContent-Disposition: form-data; name=\"imagen\"; filename=\"mod_test.png\"\r\nContent-Type: image/png\r\n\r\n"
             ).encode() + png_1x1 + f"\r\n--{m_boundary}--\r\n".encode()
             req_mc = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/admin/modelos/crear",
+                "http://127.0.0.1:18088/admin/modelos/crear",
                 data=m_body,
                 headers={"Content-Type": f"multipart/form-data; boundary={m_boundary}"},
                 method="POST",
@@ -1661,7 +1661,7 @@ def test_api_contract():
         max_aud_4 = RegistroAuditoria.objects.order_by("-id").values_list("id", flat=True).first() or 0
         try:
             req_pg = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/pedidos/pago",
+                "http://127.0.0.1:18088/pedidos/pago",
                 data=urllib.parse.urlencode({"pedido_id": p_sample.id, "monto": "1234.50", "moneda": "ARS", "notas": "parity_test"}).encode(),
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
                 method="POST",
@@ -1680,7 +1680,7 @@ def test_api_contract():
         max_aud_5 = RegistroAuditoria.objects.order_by("-id").values_list("id", flat=True).first() or 0
         try:
             req_pt = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/talleres/pago",
+                "http://127.0.0.1:18088/talleres/pago",
                 data=urllib.parse.urlencode({"taller_id": t_sample.id, "tipo": "CONFECCION", "monto_total": "2500.00", "notas": "parity_taller"}).encode(),
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
                 method="POST",
@@ -1690,7 +1690,7 @@ def test_api_contract():
             assert PagoTaller.objects.filter(taller_id=t_sample.id, monto_total=Decimal("2500.00"), notas="parity_taller").exists()
 
             req_mi = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/proveedores/insumo",
+                "http://127.0.0.1:18088/proveedores/insumo",
                 data=urllib.parse.urlencode({"insumo_id": i_sample.id, "tipo": "ENTRADA", "cantidad": "5.00", "notas": "parity_ins"}).encode(),
                 headers={"Content-Type": "application/x-www-form-urlencoded"},
                 method="POST",
@@ -1717,7 +1717,7 @@ def test_api_contract():
         )
         try:
             req_ch = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/chat/responder",
+                "http://127.0.0.1:18088/chat/responder",
                 data=urllib.parse.urlencode({
                     "conversacion_id": conv.id,
                     "texto": "Hola! Si, hay stock.",
@@ -1732,7 +1732,7 @@ def test_api_contract():
             conv.refresh_from_db()
             assert conv.estado == "CERRADA" and conv.notas_internas == "Cliente VIP"
             assert MensajeChat.objects.filter(conversacion_id=conv.id, direccion="SALIENTE", texto="Hola! Si, hay stock.").exists()
-            with opener.open(f"http://127.0.0.1:18088/ui/chat/hilo?id={conv.id}", timeout=2) as r:
+            with opener.open(f"http://127.0.0.1:18088/chat/hilo?id={conv.id}", timeout=2) as r:
                 assert r.status == 200
                 hilo_html = r.read().decode()
                 assert "Cliente Parity" in hilo_html and "Hola! Si, hay stock." in hilo_html
@@ -1761,7 +1761,7 @@ def test_api_contract():
         RetencionSufrida.objects.filter(cuit_agente="30999999992", comprobante_nro="PARITY-RET-1").delete()
         try:
             req_cc = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/fiscal/comprobantes-compra/crear",
+                "http://127.0.0.1:18088/fiscal/comprobantes-compra/crear",
                 data=urllib.parse.urlencode({
                     "tipo": "1",
                     "punto_venta": "1",
@@ -1784,7 +1784,7 @@ def test_api_contract():
             assert cc.total == Decimal("12100.00")
 
             req_cc_ed = urllib.request.Request(
-                f"http://127.0.0.1:18088/ui/fiscal/comprobantes-compra/{cc.id}/editar",
+                f"http://127.0.0.1:18088/fiscal/comprobantes-compra/{cc.id}/editar",
                 data=urllib.parse.urlencode({
                     "tipo": "1",
                     "punto_venta": "1",
@@ -1807,7 +1807,7 @@ def test_api_contract():
             assert cc.total == Decimal("24200.00") and cc.razon_social_emisor == "Proveedor Parity Editado"
 
             req_cc_del = urllib.request.Request(
-                f"http://127.0.0.1:18088/ui/fiscal/comprobantes-compra/{cc.id}/eliminar",
+                f"http://127.0.0.1:18088/fiscal/comprobantes-compra/{cc.id}/eliminar",
                 data=b"",
                 method="POST",
             )
@@ -1816,7 +1816,7 @@ def test_api_contract():
             assert not ComprobanteCompra.objects.filter(id=cc.id).exists()
 
             req_ret = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/fiscal/retenciones/crear",
+                "http://127.0.0.1:18088/fiscal/retenciones/crear",
                 data=urllib.parse.urlencode({
                     "fecha": "2026-11-16",
                     "tipo_impuesto": "IIBB",
@@ -1837,7 +1837,7 @@ def test_api_contract():
             assert rt.monto == Decimal("1500.00")
 
             req_ret_del = urllib.request.Request(
-                f"http://127.0.0.1:18088/ui/fiscal/retenciones/{rt.id}/eliminar",
+                f"http://127.0.0.1:18088/fiscal/retenciones/{rt.id}/eliminar",
                 data=b"",
                 method="POST",
             )
@@ -1849,7 +1849,7 @@ def test_api_contract():
             RetencionSufrida.objects.filter(cuit_agente="30999999992", comprobante_nro="PARITY-RET-1").delete()
 
         # D1: Filtered pedidos list + multi-item POS creation + atomic stock + detail view + rollback
-        with opener.open("http://127.0.0.1:18088/ui/pedidos?page=1&q=a", timeout=3) as r:
+        with opener.open("http://127.0.0.1:18088/pedidos?page=1&q=a", timeout=3) as r:
             assert r.status == 200 and "Pedidos Pendientes" in r.read().decode()
 
         from ventas.models import CanalVenta, EstadoPedido
@@ -1866,7 +1866,7 @@ def test_api_contract():
                     {"descripcion": "Cinturon POS Manual", "precio_final_cobrado": "35000.00", "unidad_fisica_id": None},
                 ]
                 req_pos = urllib.request.Request(
-                    "http://127.0.0.1:18088/ui/ventas/nuevo-pedido",
+                    "http://127.0.0.1:18088/ventas/nuevo-pedido",
                     data=urllib.parse.urlencode({
                         "canal_id": c_pos.id,
                         "estado_logistico_id": e_pos.id,
@@ -1889,7 +1889,7 @@ def test_api_contract():
                 u_stock.refresh_from_db()
                 assert u_stock.estado_produccion == "VENDIDO"
 
-                with opener.open(f"http://127.0.0.1:18088/ui/pedidos/{ped_pos.id}", timeout=3) as r:
+                with opener.open(f"http://127.0.0.1:18088/pedidos/{ped_pos.id}", timeout=3) as r:
                     det_html = r.read().decode()
                     assert "Bota POS Stock" in det_html and "Cinturon POS Manual" in det_html and "Seña inicial POS" in det_html
             finally:
@@ -1901,7 +1901,7 @@ def test_api_contract():
                 RegistroAuditoria.objects.filter(id__gt=max_aud_d1).delete()
 
         # D2: Logistica MovimientoEnvio + Devolucion/Cambio + Clientes Mayoristas + RemitoMayorista Typst
-        with opener.open("http://127.0.0.1:18088/ui/ventas/clientes", timeout=2) as r:
+        with opener.open("http://127.0.0.1:18088/ventas/clientes", timeout=2) as r:
             assert r.status == 200 and "Clientes y Depósitos Mayoristas" in r.read().decode()
 
         from ventas.models import MovimientoEnvio, Cliente, RemitoMayorista
@@ -1914,7 +1914,7 @@ def test_api_contract():
         MovimientoEnvio.objects.filter(numero_seguimiento="CA-PARITY-99").delete()
         try:
             req_mov = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/logistica/movimiento",
+                "http://127.0.0.1:18088/logistica/movimiento",
                 data=urllib.parse.urlencode({
                     "pedido_id": p_sample.id,
                     "estado": "EN_CAMINO",
@@ -1930,7 +1930,7 @@ def test_api_contract():
             assert MovimientoEnvio.objects.filter(pedido_id=p_sample.id, numero_seguimiento="CA-PARITY-99").exists()
 
             req_cli = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/ventas/clientes",
+                "http://127.0.0.1:18088/ventas/clientes",
                 data=urllib.parse.urlencode({
                     "nombre": "Cliente Mayorista Parity",
                     "telefono": "1155550000",
@@ -1967,7 +1967,7 @@ def test_api_contract():
             )
             try:
                 req_dev = urllib.request.Request(
-                    "http://127.0.0.1:18088/ui/ventas/devoluciones/registrar",
+                    "http://127.0.0.1:18088/ventas/devoluciones/registrar",
                     data=urllib.parse.urlencode({
                         "detalle_pedido_id": dp_dev.id,
                         "tipo_accion": "DEVOLUCION",
@@ -1989,7 +1989,7 @@ def test_api_contract():
                 UnidadFisica.objects.filter(id=u_stock.id).update(estado_produccion="STOCK", fecha_vendido=orig_fv2, pedido_id=None)
 
         # D3: ML Pendientes vincular + MLQuestion responder + rollback
-        with opener.open("http://127.0.0.1:18088/ui/ml/pendientes", timeout=2) as r:
+        with opener.open("http://127.0.0.1:18088/ml/pendientes", timeout=2) as r:
             assert r.status == 200 and "ML Ítems Pendientes de Vínculo" in r.read().decode()
 
         from ventas.models import MLPendingItem, ModeloMercadoLibre, MLQuestion
@@ -2015,7 +2015,7 @@ def test_api_contract():
             )
             try:
                 req_vinc = urllib.request.Request(
-                    "http://127.0.0.1:18088/ui/ml/pendientes/vincular",
+                    "http://127.0.0.1:18088/ml/pendientes/vincular",
                     data=urllib.parse.urlencode({
                         "pending_id": pi.id,
                         "modelo_id": m_ml.id,
@@ -2031,7 +2031,7 @@ def test_api_contract():
                 assert ModeloMercadoLibre.objects.filter(ml_item_id="MLAPARITY999", modelo_id=m_ml.id, listing_type_id="gold_pro").exists()
 
                 req_ans = urllib.request.Request(
-                    "http://127.0.0.1:18088/ui/ml/preguntas/responder",
+                    "http://127.0.0.1:18088/ml/preguntas/responder",
                     data=urllib.parse.urlencode({
                         "question_id": mq.id,
                         "answer_text": "Si, tenemos stock!",
@@ -2049,7 +2049,7 @@ def test_api_contract():
                 MLPendingItem.objects.filter(ml_item_id="MLAPARITY999").delete()
 
         # D4: Reportes comerciales + Prontera Admin HMAC + [AUTO-MCP] auto-backup mock
-        with opener.open("http://127.0.0.1:18088/ui/ventas/reportes?periodo=2026-11", timeout=2) as r:
+        with opener.open("http://127.0.0.1:18088/ventas/reportes?periodo=2026-11", timeout=2) as r:
             rep_html = r.read().decode()
             assert r.status == 200 and "Reportes Comerciales y Evolución" in rep_html
 
@@ -2093,11 +2093,11 @@ def test_api_contract():
                     woo_push_api_key="mock_key",
                     woo_push_api_secret="mock_sec",
                 )
-                with opener.open("http://127.0.0.1:18088/ui/ventas/prontera", timeout=3) as r:
+                with opener.open("http://127.0.0.1:18088/ventas/prontera", timeout=3) as r:
                     assert r.status == 200 and "Prontera SPA Admin" in r.read().decode()
                 prontera_calls.clear()
                 req_pr = urllib.request.Request(
-                    "http://127.0.0.1:18088/ui/ventas/prontera/ajuste",
+                    "http://127.0.0.1:18088/ventas/prontera/ajuste",
                     data=urllib.parse.urlencode({"clave": "hero_titulo", "valor": "Test Rust"}).encode(),
                     headers={"Content-Type": "application/x-www-form-urlencoded"},
                     method="POST",
@@ -2118,9 +2118,9 @@ def test_api_contract():
 
         # E1: Modelo ficha + PrecioCategoria + TipoCambio + rollback
         for ep, mk in [
-            ("/ui/admin/modelos/1", "Estructura de Costos y Rentabilidad"),
-            ("/ui/admin/precios-categorias", "Categorías de Precio y Edición Masiva"),
-            ("/ui/admin/tipo-cambio", "Historial de Tipo de Cambio e IPC"),
+            ("/admin/modelos/1", "Estructura de Costos y Rentabilidad"),
+            ("/admin/precios-categorias", "Categorías de Precio y Edición Masiva"),
+            ("/admin/tipo-cambio", "Historial de Tipo de Cambio e IPC"),
         ]:
             with opener.open(f"http://127.0.0.1:18088{ep}", timeout=2) as r:
                 assert r.status == 200 and mk in r.read().decode()
@@ -2131,7 +2131,7 @@ def test_api_contract():
         orig_cat_p = cat_sample.precio if cat_sample else None
         try:
             req_tc = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/admin/tipo-cambio",
+                "http://127.0.0.1:18088/admin/tipo-cambio",
                 data=urllib.parse.urlencode({
                     "fecha": "2099-01-01",
                     "dolar_oficial": "1550.00",
@@ -2147,7 +2147,7 @@ def test_api_contract():
 
             if cat_sample:
                 req_cat = urllib.request.Request(
-                    f"http://127.0.0.1:18088/ui/admin/precios-categorias/{cat_sample.id}",
+                    f"http://127.0.0.1:18088/admin/precios-categorias/{cat_sample.id}",
                     data=urllib.parse.urlencode({"precio": "999999.00"}).encode(),
                     headers={"Content-Type": "application/x-www-form-urlencoded"},
                     method="POST",
@@ -2162,7 +2162,7 @@ def test_api_contract():
                 PrecioCategoria.objects.filter(id=cat_sample.id).update(precio=orig_cat_p)
 
         # E2: Stock unidades filtradas + creacion en lote + transicion a STOCK + rollback
-        with opener.open("http://127.0.0.1:18088/ui/stock/unidades?estado=STOCK", timeout=2) as r:
+        with opener.open("http://127.0.0.1:18088/stock/unidades?estado=STOCK", timeout=2) as r:
             assert r.status == 200 and "Inventario de Unidades Físicas" in r.read().decode()
 
         if m_ml:
@@ -2170,7 +2170,7 @@ def test_api_contract():
             max_aud_e2 = RegistroAuditoria.objects.order_by("-id").values_list("id", flat=True).first() or 0
             try:
                 req_lote = urllib.request.Request(
-                    "http://127.0.0.1:18088/ui/stock/lote",
+                    "http://127.0.0.1:18088/stock/lote",
                     data=urllib.parse.urlencode({
                         "modelo_id": m_ml.id,
                         "cantidad": "2",
@@ -2186,7 +2186,7 @@ def test_api_contract():
                 assert len(lote_qs) == 2
 
                 req_tr_e2 = urllib.request.Request(
-                    "http://127.0.0.1:18088/ui/stock/transicion",
+                    "http://127.0.0.1:18088/stock/transicion",
                     data=urllib.parse.urlencode({"unidad_id": lote_qs[0].id, "nuevo_estado": "STOCK"}).encode(),
                     headers={"Content-Type": "application/x-www-form-urlencoded"},
                     method="POST",
@@ -2200,7 +2200,7 @@ def test_api_contract():
                 RegistroAuditoria.objects.filter(id__gt=max_aud_e2).delete()
 
         # E3: Taller crear + RemitoTaller generar + Typst + rollback
-        with opener.open("http://127.0.0.1:18088/ui/talleres/remitos", timeout=2) as r:
+        with opener.open("http://127.0.0.1:18088/talleres/remitos", timeout=2) as r:
             assert r.status == 200 and "Remitos de Taller" in r.read().decode()
 
         from produccion.models import RemitoTaller
@@ -2212,7 +2212,7 @@ def test_api_contract():
         RemitoTaller.objects.filter(notas="rem_parity").delete()
         try:
             req_tal = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/talleres/crear",
+                "http://127.0.0.1:18088/talleres/crear",
                 data=urllib.parse.urlencode({
                     "nombre": "Taller Parity",
                     "tipo": "CONFECCION",
@@ -2227,7 +2227,7 @@ def test_api_contract():
 
             if t_sample:
                 req_rem = urllib.request.Request(
-                    "http://127.0.0.1:18088/ui/talleres/remitos/generar",
+                    "http://127.0.0.1:18088/talleres/remitos/generar",
                     data=urllib.parse.urlencode({
                         "taller_id": t_sample.id,
                         "tipo": "CONFECCION",
@@ -2245,8 +2245,8 @@ def test_api_contract():
 
         # E4: Proveedor pago + CostoFijo CRUD/toggle + Integraciones view + rollback
         for ep, mk in [
-            ("/ui/costos/fijos", "Costos Fijos Mensuales"),
-            ("/ui/admin/integraciones", "Configuración de Integraciones"),
+            ("/costos/fijos", "Costos Fijos Mensuales"),
+            ("/admin/integraciones", "Configuración de Integraciones"),
         ]:
             with opener.open(f"http://127.0.0.1:18088{ep}", timeout=2) as r:
                 assert r.status == 200 and mk in r.read().decode()
@@ -2258,7 +2258,7 @@ def test_api_contract():
         try:
             if prov_sample:
                 req_pp = urllib.request.Request(
-                    "http://127.0.0.1:18088/ui/proveedores/pago",
+                    "http://127.0.0.1:18088/proveedores/pago",
                     data=urllib.parse.urlencode({
                         "proveedor_id": prov_sample.id,
                         "monto": "3333.00",
@@ -2273,7 +2273,7 @@ def test_api_contract():
                 assert PagoProveedor.objects.filter(proveedor_id=prov_sample.id, notas="pp_parity", monto=Decimal("3333.00")).exists()
 
             req_cf = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/costos/fijos",
+                "http://127.0.0.1:18088/costos/fijos",
                 data=urllib.parse.urlencode({
                     "empresa": "Empresa Parity",
                     "servicio": "Luz",
@@ -2290,7 +2290,7 @@ def test_api_contract():
             assert cf_obj.activo is True
 
             req_cft = urllib.request.Request(
-                f"http://127.0.0.1:18088/ui/costos/fijos/{cf_obj.id}/toggle",
+                f"http://127.0.0.1:18088/costos/fijos/{cf_obj.id}/toggle",
                 data=b"",
                 method="POST",
             )
@@ -2361,7 +2361,7 @@ def test_api_contract():
         try:
             # 1) Guardrail: without confirmar_emision_real=1, zero ARCA calls
             req_guard = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/fiscal/facturar-manual/emitir",
+                "http://127.0.0.1:18088/fiscal/facturar-manual/emitir",
                 data=urllib.parse.urlencode({
                     "razon_social": "ARCA Guardrail",
                     "total": "5000.00",
@@ -2377,13 +2377,13 @@ def test_api_contract():
 
             # 2) test-conexion -> FECompUltimoAutorizado
             q_tc = urllib.parse.urlencode({"cbte_tipo": "11", "wsaa_url": wsaa_m, "wsfe_url": wsfe_m})
-            with opener.open(f"http://127.0.0.1:18088/ui/fiscal/test-conexion?{q_tc}", timeout=3) as r:
+            with opener.open(f"http://127.0.0.1:18088/fiscal/test-conexion?{q_tc}", timeout=3) as r:
                 tc_res = json.loads(r.read().decode())
                 assert tc_res["ok"] is True and tc_res["ultimo_autorizado"] == "42"
 
             # 3) Real emission with confirmar_emision_real=1 (uses cached WSAA token)
             req_real = urllib.request.Request(
-                "http://127.0.0.1:18088/ui/fiscal/facturar-manual/emitir",
+                "http://127.0.0.1:18088/fiscal/facturar-manual/emitir",
                 data=urllib.parse.urlencode({
                     "razon_social": "ARCA Mock Parity",
                     "nro_doc": "20111222334",
@@ -2430,7 +2430,7 @@ def test_api_contract():
         with opener.open("http://127.0.0.1:18088/webhooks/meta?hub.mode=subscribe&hub.verify_token=koux_meta_verify&hub.challenge=CHAL99", timeout=2) as r:
             assert r.read().decode() == "CHAL99"
 
-        with opener.open("http://127.0.0.1:18088/ui/dashboard", timeout=2) as r:
+        with opener.open("http://127.0.0.1:18088/dashboard", timeout=2) as r:
             dash_html = r.read().decode()
             assert "Panel Rust" in dash_html
 

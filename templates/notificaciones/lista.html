@@ -10,19 +10,19 @@
         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Alertas de stock bajo, retrasos y más</p>
     </div>
     <div class="flex items-center gap-3 mt-3 sm:mt-0">
-        <form method="post" action="/ui/notificaciones/generar">
+        <form method="post" action="/notificaciones/generar">
             
             <button type="submit" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
                 <i class="fas fa-sync-alt"></i> Chequear alertas
             </button>
         </form>
-        <form method="post" action="/ui/notificaciones/leer-todas">
+        <form method="post" action="/notificaciones/leer-todas">
             
             <button type="submit" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
                 <i class="fas fa-check-double"></i> Marcar todas leídas
             </button>
         </form>
-        <a href="/ui/notificaciones/configuracion" class="flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
+        <a href="/notificaciones/configuracion" class="flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
             <i class="fas fa-gear"></i> Configurar
         </a>
     </div>
@@ -30,7 +30,7 @@
 
 <!-- Filtros -->
 <div class="flex items-center gap-3 mb-5 flex-wrap">
-    <a href="/ui/notificaciones"
+    <a href="/notificaciones"
        class="px-3 py-1.5 rounded-lg text-xs font-bold transition {% if not tipo_actual and not leida_actual %}bg-indigo-600 text-white{% else %}bg-slate-100 text-slate-600 dark:text-slate-300 hover:bg-slate-200{% endif %}">
         Todas
     </a>
@@ -49,8 +49,8 @@
 {% if notificaciones_list %}
 <div class="space-y-3">
     {% for n in notificaciones_list %}
-    <a href="/ui/notificaciones/{{ n.pk }}/marcar-leida"
-       data-notif-url="/ui/notificaciones/{{ n.pk }}/marcar-leida"
+    <a href="/notificaciones/{{ n.pk }}/marcar-leida"
+       data-notif-url="/notificaciones/{{ n.pk }}/marcar-leida"
        class="notif-link flex items-start gap-4 p-4 rounded-2xl transition border
               {% if n.leida %}bg-white border-slate-200 opacity-60{% else %}bg-white border-indigo-200 shadow-sm hover:shadow-md{% endif %}"
        data-delete-container>>

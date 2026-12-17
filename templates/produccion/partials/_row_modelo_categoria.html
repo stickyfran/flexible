@@ -5,7 +5,7 @@
     <td class="px-3 py-1.5 align-middle whitespace-nowrap">
         <div class="flex items-center gap-2 flex-nowrap">
             <input type="checkbox" class="bulk-checkbox w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500 cursor-pointer" value="{{ r.pk }}">
-            <a href="/ui/admin/modelos/{{ r.pk }}" class="font-semibold text-slate-800 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline transition-colors">
+            <a href="/admin/modelos/{{ r.pk }}" class="font-semibold text-slate-800 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 hover:underline transition-colors">
                 {{ r.label }}
             </a>
             <span class="text-[11px] px-2 py-0.5 rounded-full border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 bg-white/70 dark:bg-slate-800/70">
@@ -19,7 +19,7 @@
             </a>
             {% endif %}
             {% for ml in r.ml_links %}
-            <a href="/ui/ventas/ml/{{ ml.ml_item_id }}" target="_blank" rel="noopener"
+            <a href="/ventas/ml/{{ ml.ml_item_id }}" target="_blank" rel="noopener"
                class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full border transition {% if ml.es_premium %}bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800 hover:bg-purple-200{% else %}bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300 border-yellow-300 dark:border-yellow-800 hover:bg-yellow-200{% endif %}"
                title="Editar publicación ML {{ ml.ml_item_id }} ({% if ml.es_premium %}Premium{% else %}Clásica{% endif %})">
                 <i class="fas fa-shopping-bag text-[9px]"></i> ML {% if ml.es_premium %}Premium{% else %}Clásica{% endif %}

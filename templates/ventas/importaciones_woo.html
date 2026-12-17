@@ -4,8 +4,8 @@
 {% block page_title %}Ventas / Importar / WooCommerce{% endblock %}
 {% block breadcrumb %}
 <i class="fab fa-wordpress mr-2 text-purple-600"></i>
-<a href="/ui/ventas" class="hover:text-slate-700 dark:hover:text-slate-200">Ventas</a> /
-<a href="/ui/importaciones" class="hover:text-slate-700 dark:hover:text-slate-200">Importar</a> / WooCommerce
+<a href="/ventas" class="hover:text-slate-700 dark:hover:text-slate-200">Ventas</a> /
+<a href="/importaciones" class="hover:text-slate-700 dark:hover:text-slate-200">Importar</a> / WooCommerce
 {% endblock %}
 
 {% block content %}
@@ -17,12 +17,12 @@
                 <i class="fab fa-wordpress text-purple-600"></i> WooCommerce
             </h1>
             <div class="inline-flex items-center gap-1.5 flex-wrap">
-                <form method="post" action="/ui/importaciones/woocommerce/pull-live" class="inline">
+                <form method="post" action="/importaciones/woocommerce/pull-live" class="inline">
                     <button type="submit" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-purple-600 hover:bg-purple-700 text-white shadow-xs transition inline-flex items-center gap-1 cursor-pointer" title="Traer órdenes recientes en vivo desde WooCommerce">
                         <i class="fas fa-sync-alt text-[10px]"></i> Sincronizar Live
                     </button>
                 </form>
-                <form method="post" action="/ui/woo/push-precios" class="inline">
+                <form method="post" action="/woo/push-precios" class="inline">
                     <button type="submit" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition inline-flex items-center gap-1 cursor-pointer" title="Empujar precios desde Koux a WooCommerce">
                         <i class="fas fa-tags text-[10px]"></i> Push Precios Woo
                     </button>
@@ -72,7 +72,7 @@
     <!-- Orders Compact Table -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
         {% if orders %}
-        <form method="post" action="/ui/importaciones/woocommerce/bulk" id="bulkForm">
+        <form method="post" action="/importaciones/woocommerce/bulk" id="bulkForm">
             <input type="hidden" name="action_type" id="bulkActionType" value="completed">
 
             <div id="bulkActionBar" class="hidden px-4 py-2 border-b border-slate-100 dark:border-slate-800 bg-indigo-50/60 dark:bg-indigo-950/30 flex flex-wrap items-center gap-2.5">
@@ -128,14 +128,14 @@
                             <td class="px-3 py-1.5 text-left whitespace-nowrap">
                                 {% if not o.already_imported %}
                                 <div class="inline-flex items-center gap-1 justify-start">
-                                    <a href="/ui/importaciones/woocommerce/{{ o.id }}/prefill"
+                                    <a href="/importaciones/woocommerce/{{ o.id }}/prefill"
                                        class="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition">
                                         <i class="fas fa-bolt"></i> Importar
                                     </a>
                                 </div>
                                 {% else %}
                                 {% if o.pedido_id %}
-                                <a href="/ui/pedidos/{{ o.pedido_id }}" class="inline-flex items-center gap-1 text-[11px] text-emerald-600 font-semibold hover:underline">
+                                <a href="/pedidos/{{ o.pedido_id }}" class="inline-flex items-center gap-1 text-[11px] text-emerald-600 font-semibold hover:underline">
                                     <i class="fas fa-check-circle"></i>Pedido #{{ o.pedido_id }}
                                 </a>
                                 {% else %}

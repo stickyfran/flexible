@@ -6,11 +6,11 @@
 <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap gap-2">
-            <a href="/ui/meta" class="px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">← Resumen Meta</a>
-            <a href="/ui/costos/be-roas" class="px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">Calculadora BE-ROAS</a>
+            <a href="/meta" class="px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">← Resumen Meta</a>
+            <a href="/costos/be-roas" class="px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">Calculadora BE-ROAS</a>
         </div>
         <div class="flex items-center gap-2">
-            <form method="post" action="/ui/meta/ads/sync">
+            <form method="post" action="/meta/ads/sync">
                 <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700">↻ Sincronizar Meta Ads</button>
             </form>
         </div>
@@ -48,7 +48,7 @@
                         <span class="px-2 py-0.5 rounded-full font-bold {% if c.estado == 'ACTIVE' %}bg-emerald-100 text-emerald-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ c.estado }}</span>
                     </td>
                     <td class="px-3 py-3">
-                        <form method="post" action="/ui/meta/ads/vincular-modelo" class="flex items-center gap-1">
+                        <form method="post" action="/meta/ads/vincular-modelo" class="flex items-center gap-1">
                             <input type="hidden" name="campana_id" value="{{ c.id }}">
                             <select name="modelo_id" onchange="this.form.submit()" class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent text-[11px] max-w-[180px]">
                                 <option value="">— Vincular modelo —</option>
@@ -71,7 +71,7 @@
                         ${{ c.ganancia_neta_estimada_ars|pesos }}
                     </td>
                     <td class="px-3 py-3 text-right whitespace-nowrap">
-                        <form method="post" action="/ui/meta/ads/campanas/{{ c.id }}/estado" class="inline">
+                        <form method="post" action="/meta/ads/campanas/{{ c.id }}/estado" class="inline">
                             {% if c.estado == 'ACTIVE' %}
                             <input type="hidden" name="estado" value="PAUSED">
                             <button type="submit" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-bold">Pausar</button>

@@ -5,24 +5,24 @@ from playwright.sync_api import sync_playwright
 BASE = "http://127.0.0.1:8088"
 
 ROUTES = [
-    "/ui/ventas",
-    "/ui/ventas/nuevo-pedido",
-    "/ui/pedidos",
-    "/ui/talleres",
-    "/ui/insumos",
-    "/ui/depositos",
-    "/ui/admin/modelos",
-    "/ui/produccion/pipeline",
-    "/ui/chat",
-    "/ui/meta",
-    "/ui/ventas/importaciones/mercadolibre",
-    "/ui/ventas/importaciones/woocommerce",
-    "/ui/competencia",
-    "/ui/fiscal",
-    "/ui/ventas/reportes",
-    "/ui/auditoria",
-    "/ui/notificaciones",
-    "/ui/admin/ajustes",
+    "/ventas",
+    "/ventas/nuevo-pedido",
+    "/pedidos",
+    "/talleres",
+    "/insumos",
+    "/depositos",
+    "/admin/modelos",
+    "/produccion/pipeline",
+    "/chat",
+    "/meta",
+    "/ventas/importaciones/mercadolibre",
+    "/ventas/importaciones/woocommerce",
+    "/competencia",
+    "/fiscal",
+    "/ventas/reportes",
+    "/auditoria",
+    "/notificaciones",
+    "/admin/ajustes",
 ]
 
 def run_viewport(browser, name, viewport):
@@ -46,8 +46,8 @@ def run_viewport(browser, name, viewport):
         if status >= 400:
             report["issues"].append(f"HTTP {status} en {route}")
 
-        # Punto 1: Botones ML/Woo en /ui/ventas
-        if route == "/ui/ventas":
+        # Punto 1: Botones ML/Woo en /ventas
+        if route == "/ventas":
             page.wait_for_timeout(450)
             if name == "desktop":
                 ml_vis = page.locator("#ml-header-btn").is_visible()
@@ -64,7 +64,7 @@ def run_viewport(browser, name, viewport):
                 "woo_visible": woo_vis, "woo_text": woo_txt,
             }
             if not (ml_vis and woo_vis):
-                report["issues"].append(f"[{name}] ML/Woo header no visible en /ui/ventas")
+                report["issues"].append(f"[{name}] ML/Woo header no visible en /ventas")
             if "Mercado Libre" == ml_txt.strip() or "WooCommerce" == woo_txt.strip():
                 report["issues"].append(f"[{name}] ML/Woo header no cargó mensajes dinámicos ({ml_txt!r} / {woo_txt!r})")
 
@@ -84,16 +84,16 @@ def run_viewport(browser, name, viewport):
             if chat_vis:
                 report["issues"].append(f"[{name}] Chat Heads debería arrancar apagado por defecto")
 
-        # Punto 3: FAB oculto en /ui/ventas/nuevo-pedido
-        if route == "/ui/ventas/nuevo-pedido":
+        # Punto 3: FAB oculto en /ventas/nuevo-pedido
+        if route == "/ventas/nuevo-pedido":
             page.wait_for_timeout(300)
             fab_vis = page.locator("#koux-fab-nueva-venta").is_visible()
             report["checks"]["fab_hidden_on_nueva_venta"] = (not fab_vis)
             if fab_vis:
-                report["issues"].append(f"[{name}] FAB Nueva Venta debería estar oculto en /ui/ventas/nuevo-pedido")
+                report["issues"].append(f"[{name}] FAB Nueva Venta debería estar oculto en /ventas/nuevo-pedido")
 
         # Punto 2: Ajustes switches Desktop/Móvil + FAB
-        if route == "/ui/admin/ajustes":
+        if route == "/admin/ajustes":
             has_desk = page.locator("input[name='chat_bubbles_desktop']").count() == 1
             has_mob = page.locator("input[name='chat_bubbles_mobile']").count() == 1
             has_fab = page.locator("input[name='fab_nueva_venta_mobile']").count() == 1
@@ -105,10 +105,10 @@ def run_viewport(browser, name, viewport):
                 "home_default_url": has_home,
             }
             if not (has_desk and has_mob and has_fab and has_home):
-                report["issues"].append(f"[{name}] Faltan controles en /ui/admin/ajustes")
+                report["issues"].append(f"[{name}] Faltan controles en /admin/ajustes")
 
         # Punto 2: Badge móvil en #bottom-nav + Auto-visto default OFF + botón manual
-        if route == "/ui/chat":
+        if route == "/chat":
             page.wait_for_timeout(500)
             has_cache_obj = page.evaluate("() => typeof window.__kouxChatCache === 'object'")
             has_mobile_badge = page.locator("#bottom-nav-chat-badge").count() == 1
@@ -122,10 +122,10 @@ def run_viewport(browser, name, viewport):
                 "composer_visto_btn": has_composer_visto,
             }
             if not (auto_visto_off and has_composer_visto):
-                report["issues"].append(f"[{name}] Faltan controles Auto-visto / botón visto en /ui/chat")
+                report["issues"].append(f"[{name}] Faltan controles Auto-visto / botón visto en /chat")
 
         # Punto 4: Tabs de Mercado Libre
-        if route == "/ui/ventas/importaciones/mercadolibre":
+        if route == "/ventas/importaciones/mercadolibre":
             for tab in ["publicaciones", "reclamos", "mensajes", "preguntas", "orders"]:
                 btn = page.locator(f"#ml-tab-btn-{tab}")
                 if btn.count() == 1 and btn.is_visible():
@@ -133,9 +133,9 @@ def run_viewport(browser, name, viewport):
                     page.wait_for_timeout(80)
 
     # Punto 4b: Prueba de re-entrada SPA con hx-boost (detecta SyntaxError de redeclaración)
-    page.goto(BASE + "/ui/ventas", wait_until="domcontentloaded", timeout=20000)
+    page.goto(BASE + "/ventas", wait_until="domcontentloaded", timeout=20000)
     page.wait_for_timeout(300)
-    spa_hops = ["/ui/pedidos", "/ui/chat", "/ui/ventas", "/ui/talleres", "/ui/ventas"]
+    spa_hops = ["/pedidos", "/chat", "/ventas", "/talleres", "/ventas"]
     nav_scope = "#sidebar" if name == "desktop" else "#bottom-nav"
     spa_ok = 0
     for hop in spa_hops:

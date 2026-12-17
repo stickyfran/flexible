@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Auditoría #{{ registro.pk }} — {{ app_name }}{% endblock %}
-{% block breadcrumb %}<i class="fas fa-user-shield mr-2"></i> <a href="/ui/auditoria" class="hover:text-slate-700 dark:hover:text-slate-200">Auditoría</a> / Detalle #{{ registro.pk }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-user-shield mr-2"></i> <a href="/auditoria" class="hover:text-slate-700 dark:hover:text-slate-200">Auditoría</a> / Detalle #{{ registro.pk }}{% endblock %}
 
 {% block content %}
 <div class="max-w-5xl mx-auto">
@@ -257,7 +257,7 @@
 
         <div class="divide-y divide-slate-100 dark:divide-slate-800">
             {% for r in relacionados %}
-            <a href="/ui/auditoria/detalle?id={{ r.pk }}"
+            <a href="/auditoria/detalle?id={{ r.pk }}"
                class="flex items-start gap-4 px-6 py-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition group">
                 <!-- Timeline dot -->
                 <div class="relative flex flex-col items-center shrink-0 pt-1">
@@ -304,7 +304,7 @@
 
     <!-- Back -->
     <div class="mt-6 flex items-center justify-between">
-        <a href="/ui/auditoria" class="btn-action-slate inline-flex items-center gap-2 px-4 py-2 text-sm">
+        <a href="/auditoria" class="btn-action-slate inline-flex items-center gap-2 px-4 py-2 text-sm">
             <i class="fas fa-arrow-left"></i> Volver a Auditoría
         </a>
 

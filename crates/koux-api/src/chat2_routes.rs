@@ -147,7 +147,7 @@ pub async fn ui_admin_ajustes_chat_bubbles_post(
     koux_db::set_ui_floating_prefs(&st.pool, desk, mob, fab_mob).await?;
     st.cache.invalidate(&[CacheTag::Configuracion]);
     emit_chat_event(&st, "widget_config_changed", None, None);
-    Ok(Redirect::to("/ui/admin/ajustes"))
+    Ok(Redirect::to("/admin/ajustes"))
 }
 
 pub async fn api_chat_toggle_auto_reply_post(
@@ -289,11 +289,11 @@ pub async fn resolve_home_default_url(st: &AppState) -> String {
         .get_or_load_string("config:home_default_url", &[CacheTag::Configuracion], || async {
             let url = koux_db::get_home_default_url(&st.pool)
                 .await
-                .unwrap_or_else(|_| "/ui/ventas".to_string());
+                .unwrap_or_else(|_| "/ventas".to_string());
             Ok::<_, anyhow::Error>(url)
         })
         .await
-        .unwrap_or_else(|_| "/ui/ventas".to_string())
+        .unwrap_or_else(|_| "/ventas".to_string())
 }
 
 pub async fn ui_home_redirect(State(st): State<AppState>) -> Redirect {
@@ -312,7 +312,7 @@ pub async fn ui_admin_ajustes_home_default_post(
 ) -> Result<Redirect, ApiError> {
     koux_db::set_home_default_url(&st.pool, &f.home_default_url).await?;
     st.cache.invalidate(&[CacheTag::Configuracion]);
-    Ok(Redirect::to("/ui/admin/ajustes"))
+    Ok(Redirect::to("/admin/ajustes"))
 }
 
 // ─── Header Badges: Acciones Pendientes ML & WooCommerce (Cacheado Reactivo) ─
@@ -432,13 +432,13 @@ pub async fn api_header_integrations_pending(
                         "claims": ml_claims,
                         "pending_items": ml_pending_items,
                         "label": ml_label,
-                        "href": "/ui/ventas/importaciones/mercadolibre",
+                        "href": "/ventas/importaciones/mercadolibre",
                     },
                     "woo": {
                         "total": woo_total,
                         "to_ship": woo_to_ship,
                         "label": woo_label,
-                        "href": "/ui/ventas/importaciones/woocommerce",
+                        "href": "/ventas/importaciones/woocommerce",
                     }
                 }))
             },

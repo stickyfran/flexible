@@ -133,7 +133,7 @@ pub async fn api_chat_enviar_post(
                 }
             } else {
                 estado_envio = "local_sin_token".to_string();
-                error_detalle = "Guardado local: falta configurar access_token / whatsapp_phone_number_id en /ui/meta/configuracion".to_string();
+                error_detalle = "Guardado local: falta configurar access_token / whatsapp_phone_number_id en /meta/configuracion".to_string();
             }
         }
         "instagram" | "messenger" | "facebook" => {
@@ -168,7 +168,7 @@ pub async fn api_chat_enviar_post(
                 }
             } else {
                 estado_envio = "local_sin_token".to_string();
-                error_detalle = "Guardado local: falta access_token en /ui/meta/configuracion".to_string();
+                error_detalle = "Guardado local: falta access_token en /meta/configuracion".to_string();
             }
         }
         "ml_pregunta" => {
@@ -375,10 +375,10 @@ pub async fn ui_competencia_importar_get(State(_st): State<AppState>) -> Result<
 <div class="max-w-2xl mx-auto bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
   <div class="flex items-center justify-between mb-4">
     <h1 class="text-lg font-bold">Importar Lote de Competencia (JSON)</h1>
-    <a href="/ui/competencia" class="text-sm text-indigo-600 hover:underline">← Volver al panel</a>
+    <a href="/competencia" class="text-sm text-indigo-600 hover:underline">← Volver al panel</a>
   </div>
-  <p class="text-xs text-slate-500 mb-4">Pegá un arreglo JSON de publicaciones o enviá por POST a <code>/ui/competencia/importar</code>.</p>
-  <form method="post" action="/ui/competencia/importar" class="space-y-4">
+  <p class="text-xs text-slate-500 mb-4">Pegá un arreglo JSON de publicaciones o enviá por POST a <code>/competencia/importar</code>.</p>
+  <form method="post" action="/competencia/importar" class="space-y-4">
     <div>
       <label class="block text-xs font-semibold mb-1">Nombre del lote</label>
       <input type="text" name="nombre" value="Lote manual" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm">
@@ -444,7 +444,7 @@ pub async fn ui_competencia_pub_actualizar_post(
         .await
         .ok();
     }
-    Ok(Redirect::to("/ui/competencia"))
+    Ok(Redirect::to("/competencia"))
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -455,7 +455,7 @@ pub async fn ui_ml_order_prefill(
     Path(order_id): Path<String>,
 ) -> Result<Redirect, ApiError> {
     Ok(Redirect::to(&format!(
-        "/ui/ventas/nuevo-pedido?prefill_source=ml&prefill_id={}",
+        "/ventas/nuevo-pedido?prefill_source=ml&prefill_id={}",
         order_id.trim()
     )))
 }
@@ -464,7 +464,7 @@ pub async fn ui_woo_order_prefill(
     Path(order_id): Path<String>,
 ) -> Result<Redirect, ApiError> {
     Ok(Redirect::to(&format!(
-        "/ui/ventas/nuevo-pedido?prefill_source=woo&prefill_id={}",
+        "/ventas/nuevo-pedido?prefill_source=woo&prefill_id={}",
         order_id.trim()
     )))
 }

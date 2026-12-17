@@ -4,15 +4,15 @@
 {% block content %}
 <div class="space-y-6">
     <div class="flex justify-end gap-2">
-        <a href="/ui/costos" class="btn btn-xs btn-outline">Volver a Costos</a>
-        <a href="/ui/costos/equilibrio" class="btn btn-xs btn-outline">Punto de Equilibrio</a>
+        <a href="/costos" class="btn btn-xs btn-outline">Volver a Costos</a>
+        <a href="/costos/equilibrio" class="btn btn-xs btn-outline">Punto de Equilibrio</a>
     </div>
 
     <div id="res-cf" class="text-xs"></div>
 
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
         <h3 class="font-bold text-sm mb-3">Nuevo Costo Fijo</h3>
-        <form method="post" action="/ui/costos/fijos" class="grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs items-end">
+        <form method="post" action="/costos/fijos" class="grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs items-end">
             <div>
                 <label class="block text-slate-500 mb-1">Empresa</label>
                 <input type="text" name="empresa" required class="input input-bordered input-xs w-full" />
@@ -71,7 +71,7 @@
                         {% endif %}
                     </td>
                     <td class="text-right">
-                        <button hx-post="/ui/costos/fijos/{{ c.id }}/toggle" hx-target="#res-cf" hx-swap="innerHTML" class="btn btn-xs btn-outline">Alternar</button>
+                        <button hx-post="/costos/fijos/{{ c.id }}/toggle" hx-target="#res-cf" hx-swap="innerHTML" class="btn btn-xs btn-outline">Alternar</button>
                     </td>
                 </tr>
                 {% else %}

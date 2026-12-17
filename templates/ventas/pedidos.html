@@ -6,10 +6,10 @@
 <div class="flex items-center gap-3 flex-wrap flex-1 min-w-0">
     <!-- Canal badges -->
     <div class="flex items-center gap-1.5 flex-wrap">
-        <a href="/ui/pedidos{% if fase_actual %}?fase={{ fase_actual }}{% endif %}"
+        <a href="/pedidos{% if fase_actual %}?fase={{ fase_actual }}{% endif %}"
            class="badge-tint rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not canal_actual %}bg-indigo-600 text-white border-indigo-600 dark:bg-indigo-500 dark:border-indigo-500{% else %}text-slate-500 hover:bg-slate-50 border-slate-200 dark:text-slate-400 dark:border-slate-700 dark:hover:bg-slate-800{% endif %}">Todos</a>
         {% for c in canales %}
-        <a href="/ui/pedidos?canal={{ c.pk }}{% if fase_actual %}&fase={{ fase_actual }}{% endif %}"
+        <a href="/pedidos?canal={{ c.pk }}{% if fase_actual %}&fase={{ fase_actual }}{% endif %}"
            class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if canal_actual == c.pk_str %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
            style="{% if canal_actual == c.pk_str %}--badge-c: {{ c.color }}; border-color: {{ c.color }};{% else %}color: {{ c.color }}; border-color: {{ c.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ c.count }}</span> <i class="fas fa-satellite-dish mr-0.5"></i> {{ c.nombre }}
@@ -18,11 +18,11 @@
     </div>
     <!-- Fase badges -->
     <div class="flex items-center gap-1.5 flex-wrap">
-        <a href="/ui/pedidos{% if canal_actual %}?canal={{ canal_actual }}{% endif %}"
+        <a href="/pedidos{% if canal_actual %}?canal={{ canal_actual }}{% endif %}"
            class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if not fase_actual %}bg-indigo-600 text-white border-indigo-600 dark:bg-indigo-500 dark:border-indigo-500{% else %}bg-white text-slate-500 hover:bg-slate-50 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700 dark:hover:bg-slate-700{% endif %}">Todos</a>
         
         {% set fase = 'produccion' %}{% set fc = PROGRESO_FASES.PRODUCCION %}
-        <a href="/ui/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+        <a href="/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
            class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
            style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ fase_counts.produccion }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
@@ -30,7 +30,7 @@
         
         
         {% set fase = 'envio' %}{% set fc = PROGRESO_FASES.ENVIO %}
-        <a href="/ui/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+        <a href="/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
            class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
            style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ fase_counts.envio }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
@@ -38,7 +38,7 @@
         
         
         {% set fase = 'cambio' %}{% set fc = PROGRESO_FASES.CAMBIO %}
-        <a href="/ui/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+        <a href="/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
            class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
            style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ fase_counts.cambio }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
@@ -46,7 +46,7 @@
         
         
         {% set fase = 'devolucion' %}{% set fc = PROGRESO_FASES.DEVOLUCION %}
-        <a href="/ui/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+        <a href="/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
            class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
            style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ fase_counts.devolucion }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
@@ -54,7 +54,7 @@
         
         
         {% set fase = 'finalizados' %}{% set fc = PROGRESO_FASES.FINALIZADO %}
-        <a href="/ui/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+        <a href="/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
            class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
            style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ fase_counts.finalizados }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
@@ -62,7 +62,7 @@
         
         
         {% set fase = 'cancelados' %}{% set fc = PROGRESO_FASES.CANCELADO %}
-        <a href="/ui/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
+        <a href="/pedidos?fase={{ fase }}{% if canal_actual %}&canal={{ canal_actual }}{% endif %}"
            class="rounded-full px-2 py-0.5 text-xs font-semibold border transition {% if fase_actual == fase %}badge-dynamic text-white{% else %}hover:bg-slate-50 dark:hover:bg-slate-800/60{% endif %}"
            style="{% if fase_actual == fase %}--badge-c: {{ fc.color }}; border-color: {{ fc.color }};{% else %}color: {{ fc.color }}; border-color: {{ fc.color }};{% endif %}">
             <span class="text-[9px] font-bold">{{ fase_counts.cancelados }}</span> <i class="fas {{ fc.icono }} mr-0.5"></i> {{ fc.label }}
@@ -158,7 +158,7 @@
                 {% set cbte = p.comprobante %}
                 {% if cbte %}
                     {% if cbte.resultado == 'A' %}
-                    <a href="/ui/fiscal/comprobantes-venta?q={{ cbte.cae }}"
+                    <a href="/fiscal/comprobantes-venta?q={{ cbte.cae }}"
                        class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-green-100 text-green-700 dark:bg-green-950/60 dark:text-green-300">
                         <i class="fas fa-check-circle text-[8px]"></i> {{ cbte.get_tipo_display }}
                     </a>
@@ -172,7 +172,7 @@
                     </span>
                     {% endif %}
                 {% else %}
-                    <a href="/ui/fiscal/facturar/{{ p.pk }}"
+                    <a href="/fiscal/facturar/{{ p.pk }}"
                        class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold bg-violet-100 text-violet-700 hover:bg-violet-200 dark:bg-violet-950/60 dark:text-violet-300 transition touch-target-sm">
                         <i class="fas fa-file-invoice-dollar text-[9px]"></i> Facturar
                     </a>
@@ -190,11 +190,11 @@
                     <span>Envío</span>
                 </button>
                 {% endif %}
-                <a href="/ui/pedidos/{{ p.pk }}"
+                <a href="/pedidos/{{ p.pk }}"
                    class="inline-flex items-center justify-center h-9 px-3 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100 transition touch-target-sm">
                     <i class="fas fa-eye mr-1"></i> Ver
                 </a>
-                <a href="/ui/pedidos/{{ p.pk }}/eliminar"
+                <a href="/pedidos/{{ p.pk }}/eliminar"
                    class="inline-flex items-center justify-center h-9 w-9 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 transition touch-target-sm"
                    title="Eliminar pedido">
                     <i class="fas fa-trash text-sm"></i>
@@ -312,7 +312,7 @@
                     {% set cbte = p.comprobante %}
                     {% if cbte %}
                         {% if cbte.resultado == 'A' %}
-                        <a href="/ui/fiscal/comprobantes-venta?q={{ cbte.cae }}" title="CAE {{ cbte.cae }} — Vto. {{ cbte.cae_vto }}"
+                        <a href="/fiscal/comprobantes-venta?q={{ cbte.cae }}" title="CAE {{ cbte.cae }} — Vto. {{ cbte.cae_vto }}"
                            class="inline-flex flex-col items-center gap-0.5 group">
                             <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-green-100 text-green-700 dark:bg-green-950/60 dark:text-green-300 group-hover:bg-green-200 transition">
                                 <i class="fas fa-check-circle text-[8px]"></i> {{ cbte.get_tipo_display }}
@@ -329,7 +329,7 @@
                         </span>
                         {% endif %}
                     {% else %}
-                        <a href="/ui/fiscal/facturar/{{ p.pk }}"
+                        <a href="/fiscal/facturar/{{ p.pk }}"
                            class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold bg-violet-100 text-violet-600 hover:bg-violet-200 dark:bg-violet-950/60 dark:text-violet-300 transition"
                            title="Emitir comprobante fiscal">
                             <i class="fas fa-file-invoice-dollar text-[8px]"></i> Facturar
@@ -338,8 +338,8 @@
                     
                 </td>
                 <td class="px-3 py-4 text-right text-sm space-x-3" onclick="event.stopPropagation()">
-                    <a href="/ui/pedidos/{{ p.pk }}" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold"><i class="fas fa-eye"></i></a>
-                    <a href="/ui/pedidos/{{ p.pk }}/eliminar" class="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-semibold"><i class="fas fa-trash"></i></a>
+                    <a href="/pedidos/{{ p.pk }}" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold"><i class="fas fa-eye"></i></a>
+                    <a href="/pedidos/{{ p.pk }}/eliminar" class="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 font-semibold"><i class="fas fa-trash"></i></a>
                 </td>
             </tr>
             <!-- Fila expandible: timeline horizontal compacta de envío -->
@@ -356,7 +356,7 @@
                                     <span class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Historial de envío</span>
                                     <span class="text-[9px] text-slate-400 dark:text-slate-500 font-medium">{{ movs|length }} paso{% if movs|length != 1 %}s{% endif %}</span>
                                 </div>
-                                <a href="/ui/pedidos/{{ p.pk }}" class="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-500 hover:text-indigo-700 transition" onclick="event.stopPropagation()">
+                                <a href="/pedidos/{{ p.pk }}" class="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-500 hover:text-indigo-700 transition" onclick="event.stopPropagation()">
                                     <i class="fas fa-external-link-alt"></i> Detalle
                                 </a>
                             </div>
@@ -418,7 +418,7 @@
                                 {% if p.requiere_envio %}Sin movimientos de envío registrados.
                                 {% else %}Este pedido no requiere envío.{% endif %}
                             </div>
-                            <a href="/ui/pedidos/{{ p.pk }}" class="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-500 hover:text-indigo-700 transition" onclick="event.stopPropagation()">
+                            <a href="/pedidos/{{ p.pk }}" class="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-500 hover:text-indigo-700 transition" onclick="event.stopPropagation()">
                                 <i class="fas fa-external-link-alt"></i> Detalle
                             </a>
                         </div>
@@ -469,12 +469,12 @@
 {% endif %}
 
 <div class="mt-6 flex justify-center">
-    <a href="/ui/pedidos/exportar" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
+    <a href="/pedidos/exportar" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
         <i class="fas fa-file-csv"></i> CSV
     </a>
 </div>
 
-<a href="/ui/ventas/nuevo-pedido?limpiar_prefill=1"
+<a href="/ventas/nuevo-pedido?limpiar_prefill=1"
    class="fixed bottom-6 right-6 z-40 inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-5 py-3 rounded-full shadow-lg hover:shadow-xl transition">
     <i class="fas fa-bolt"></i> Nueva Venta
 </a>
@@ -485,7 +485,7 @@
     </div>
     <h3 class="text-lg font-bold text-slate-800 dark:text-slate-100">Sin pedidos</h3>
     <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Registrá tu primera venta.</p>
-    <a href="/ui/ventas/nuevo-pedido?limpiar_prefill=1" class="mt-4 inline-flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition">
+    <a href="/ventas/nuevo-pedido?limpiar_prefill=1" class="mt-4 inline-flex items-center gap-2 bg-indigo-600 text-white font-bold px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition">
         <i class="fas fa-bolt"></i> Nueva Venta
     </a>
 </div>
@@ -494,7 +494,7 @@
 
 {% block floating_buttons %}
 <!-- Floating Action Button Móvil: Nueva Venta (Squircle) -->
-<a href="/ui/ventas/nuevo-pedido?limpiar_prefill=1"
+<a href="/ventas/nuevo-pedido?limpiar_prefill=1"
    class="sm:hidden fixed right-4 z-50 bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white font-bold px-4 py-3 btn-squircle shadow-2xl border border-indigo-400/30 flex items-center justify-center active:scale-95 transition-transform touch-target-sm"
    style="border-radius: 20px; bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); box-shadow: 0 10px 25px -5px rgba(79, 70, 229, 0.5), 0 8px 10px -6px rgba(79, 70, 229, 0.4);">
     <span class="text-xs tracking-wide font-black">Nueva Venta</span>

@@ -2,10 +2,10 @@
 {% block title %}Stock — {{ app_name }}{% endblock %}
 {% block page_title %}Stock Valorizado ({{ total_unidades }} unidades){% endblock %}
 {% block header_actions %}
-<a href="/ui/stock/unidades" class="btn-action-indigo px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm flex items-center gap-1.5 whitespace-nowrap">
+<a href="/stock/unidades" class="btn-action-indigo px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm flex items-center gap-1.5 whitespace-nowrap">
     <i class="fas fa-boxes-stacked"></i> <span class="hidden sm:inline">Unidades y Lotes</span>
 </a>
-<a href="/ui/stock/reconciliar-preview" class="btn-action-amber px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap">
+<a href="/stock/reconciliar-preview" class="btn-action-amber px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm hidden sm:inline-flex items-center gap-1.5 whitespace-nowrap">
     <i class="fas fa-scale-balanced"></i> Auditoría
 </a>
 {% endblock %}
@@ -28,7 +28,7 @@
 <!-- Depósitos (cards iguales a /produccion/depositos/) -->
 <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm mb-4 flex flex-wrap items-center justify-between gap-3">
     <div class="text-xs font-bold uppercase text-slate-500"><i class="fas fa-warehouse text-amber-500 mr-1.5"></i>Depósitos</div>
-    <form hx-post="/ui/depositos/crear" hx-target="#res-dep-new" hx-swap="innerHTML" class="flex flex-wrap items-center gap-2 text-xs">
+    <form hx-post="/depositos/crear" hx-target="#res-dep-new" hx-swap="innerHTML" class="flex flex-wrap items-center gap-2 text-xs">
         <input type="text" name="nombre" required placeholder="Nombre nuevo depósito..." class="input input-bordered input-xs w-48" />
         <input type="text" name="descripcion" placeholder="Descripción opcional..." class="input input-bordered input-xs w-48" />
         <button type="submit" class="btn btn-xs btn-primary">+ Nuevo Depósito</button>
@@ -51,15 +51,15 @@
                 {% for u in d.ultimas %}
                 <div class="flex items-center justify-between gap-2 text-xs">
                     <span class="truncate"><strong class="font-mono text-indigo-600">#{{ u.id }}</strong> {{ u.nombre }} {{ u.talle }}</span>
-                    <a href="/ui/ventas/nuevo-pedido" class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-600 hover:bg-indigo-100 text-[10px] font-bold shrink-0"><i class="fas fa-bolt mr-0.5"></i>Vender</a>
+                    <a href="/ventas/nuevo-pedido" class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-600 hover:bg-indigo-100 text-[10px] font-bold shrink-0"><i class="fas fa-bolt mr-0.5"></i>Vender</a>
                 </div>
                 {% endfor %}
             </div>
             {% endif %}
         </div>
         <div class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-            <a href="/ui/depositos/{{ d.id }}" class="text-indigo-600 hover:underline font-semibold">Gestionar Depósito ({{ d.unidades_cnt }})</a>
-            <a href="/ui/stock/unidades" class="text-slate-500 hover:underline">Ver Stock</a>
+            <a href="/depositos/{{ d.id }}" class="text-indigo-600 hover:underline font-semibold">Gestionar Depósito ({{ d.unidades_cnt }})</a>
+            <a href="/stock/unidades" class="text-slate-500 hover:underline">Ver Stock</a>
         </div>
     </div>
     {% endfor %}
@@ -68,11 +68,11 @@
 <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
     <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap gap-2 text-xs">
-            <a href="/ui/stock/unidades" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-semibold">Unidades y Lotes</a>
-            <a href="/ui/stock/reconciliar-preview" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Auditoría / Reconciliar Stock</a>
-            <button type="button" hx-post="/ui/stock/reconciliar-apply" hx-target="#res-stock-tr" hx-swap="innerHTML" class="px-3 py-1.5 rounded-xl border border-emerald-300 text-emerald-700 font-semibold cursor-pointer">Reconciliar Ahora</button>
+            <a href="/stock/unidades" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-semibold">Unidades y Lotes</a>
+            <a href="/stock/reconciliar-preview" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold">Auditoría / Reconciliar Stock</a>
+            <button type="button" hx-post="/stock/reconciliar-apply" hx-target="#res-stock-tr" hx-swap="innerHTML" class="px-3 py-1.5 rounded-xl border border-emerald-300 text-emerald-700 font-semibold cursor-pointer">Reconciliar Ahora</button>
         </div>
-        <form hx-post="/ui/stock/transicion" hx-target="#res-stock-tr" hx-swap="innerHTML" class="flex flex-wrap items-center gap-2 text-xs">
+        <form hx-post="/stock/transicion" hx-target="#res-stock-tr" hx-swap="innerHTML" class="flex flex-wrap items-center gap-2 text-xs">
             <input type="number" name="unidad_id" placeholder="ID Unidad" required class="w-28 border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-lg px-2.5 py-1.5">
             <select name="nuevo_estado" class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-lg px-2.5 py-1.5">
                 <option value="PENDIENTE">PENDIENTE</option>
@@ -84,7 +84,7 @@
             <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold cursor-pointer">Mover</button>
             <span id="res-stock-tr"></span>
         </form>
-        <button type="button" hx-get="/ui/stock" hx-target="body" hx-swap="outerHTML" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold cursor-pointer">Refrescar</button>
+        <button type="button" hx-get="/stock" hx-target="body" hx-swap="outerHTML" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold cursor-pointer">Refrescar</button>
     </div>
     <!-- Mobile cards (<640px) -->
     <div class="sm:hidden divide-y divide-slate-100 dark:divide-slate-800">
@@ -102,7 +102,7 @@
         {% endfor %}
     </div>
     <div class="hidden sm:block overflow-x-auto">
-        <table class="w-full text-sm text-left" hx-get="/ui/stock" hx-trigger="every 60s" hx-swap="outerHTML">
+        <table class="w-full text-sm text-left" hx-get="/stock" hx-trigger="every 60s" hx-swap="outerHTML">
             <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
                 <tr><th class="px-4 py-3">Estado</th><th class="px-4 py-3">Unidades</th><th class="px-4 py-3">Costo ARS</th><th class="px-4 py-3">PVP ARS</th></tr>
             </thead>

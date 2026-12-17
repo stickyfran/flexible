@@ -327,7 +327,7 @@
     <div id="sidebar-overlay" onclick="toggleSidebar()" class="hidden fixed inset-0 z-[65] bg-black/50 md:hidden"></div>
     <aside id="sidebar" class="-translate-x-full md:translate-x-0 transition-transform duration-200 flex flex-col fixed inset-y-0 left-0 z-[70] w-64 bg-slate-900 text-white shadow-xl">
         <div class="sidebar-header relative flex items-center justify-center h-16 px-4 border-b border-slate-800">
-            <a href="/ui/ventas" class="sb-label text-sm font-bold uppercase tracking-widest text-center italic text-white">
+            <a href="/ventas" class="sb-label text-sm font-bold uppercase tracking-widest text-center italic text-white">
                 KOUX <span id="sb-brand-accent" class="text-indigo-400" style="transition: color 0.2s ease;">FLEXIBLE</span>
             </a>
             <button id="sidebar-collapse-btn" type="button" title="Colapsar menú" onclick="(function(b){var h=document.documentElement;var c=h.classList.toggle('sidebar-collapsed');localStorage.setItem('koux-sidebar-collapsed',c?'1':'0');b.title=c?'Expandir menú':'Colapsar menú';b.setAttribute('aria-label',b.title);})(this)"
@@ -336,12 +336,12 @@
             </button>
         </div>
         <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm">
-            <a href="/ui/ventas" data-nav="ventas" data-color="#2563eb" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-chart-line w-5 text-center"></i> <span class="sb-label">Ventas</span></a>
-            <a href="/ui/chat" data-nav="chat" data-color="#4f46e5" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-comments w-5 text-center text-indigo-400"></i> <span class="sb-label flex-1">Chat</span><span id="chat-unread-badge" hx-push-url="false" hx-select="unset" hx-get="/ui/chat/unread-badge" hx-trigger="load, every 30s" hx-target="this" hx-swap="innerHTML"></span></a>
-            <a href="/ui/admin/modelos" data-nav="modelos" data-color="#059669" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-tshirt w-5 text-center"></i> <span class="sb-label">Modelos</span></a>
+            <a href="/ventas" data-nav="ventas" data-color="#2563eb" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-chart-line w-5 text-center"></i> <span class="sb-label">Ventas</span></a>
+            <a href="/chat" data-nav="chat" data-color="#4f46e5" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-comments w-5 text-center text-indigo-400"></i> <span class="sb-label flex-1">Chat</span><span id="chat-unread-badge" hx-push-url="false" hx-select="unset" hx-get="/chat/unread-badge" hx-trigger="load, every 30s" hx-target="this" hx-swap="innerHTML"></span></a>
+            <a href="/admin/modelos" data-nav="modelos" data-color="#059669" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-tshirt w-5 text-center"></i> <span class="sb-label">Modelos</span></a>
             <div class="mb-1">
                 <div class="flex items-center">
-                    <a href="/ui/talleres" data-nav="talleres" data-color="#881337" class="sb-link flex-1 flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white">
+                    <a href="/talleres" data-nav="talleres" data-color="#881337" class="sb-link flex-1 flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white">
                         <i class="fas fa-industry w-5 text-center"></i>
                         <span class="sb-label flex-1 text-left">Talleres</span>
                     </a>
@@ -353,9 +353,9 @@
                 <div id="sidebar-talleres-wrap" class="sidebar-sub-wrap">
                   <div>
                     <div id="sidebar-talleres-sub" class="sidebar-sub ml-8 mt-1.5 mb-2 space-y-0.5 border-l-2 border-slate-700/60 pl-0"
-                         {% if not talleres_menu %}hx-push-url="false" hx-select="unset" hx-get="/ui/partials/talleres-menu" hx-trigger="load" hx-target="this" hx-swap="innerHTML"{% endif %}>
+                         {% if not talleres_menu %}hx-push-url="false" hx-select="unset" hx-get="/partials/talleres-menu" hx-trigger="load" hx-target="this" hx-swap="innerHTML"{% endif %}>
                         {% for t in talleres_menu %}
-                        <a href="/ui/talleres/{{ t.id }}"
+                        <a href="/talleres/{{ t.id }}"
                            class="group flex items-center gap-2 px-3 py-2 text-[13px] rounded-r-lg transition-all duration-150 -ml-[2px] border-l-2 {% if active_taller_id == t.id %}border-indigo-400 bg-indigo-500/25 text-white font-medium{% else %}border-transparent text-slate-500 hover:border-indigo-400/50 hover:bg-slate-800 hover:text-white{% endif %}">
                             <span class="w-1.5 h-1.5 rounded-full shrink-0 {% if t.tipo == 'CORTE' %}bg-amber-400{% elif t.tipo == 'CONFECCION' %}bg-blue-400{% else %}bg-indigo-400{% endif %}"></span>
                             <span class="truncate">{{ t.nombre }}</span>
@@ -365,25 +365,25 @@
                   </div>
                 </div>
             </div>
-            <a href="/ui/depositos" data-nav="depositos" data-color="#ca8a04" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-warehouse w-5 text-center"></i> <span class="sb-label">Depósitos</span></a>
-            <a href="/ui/pedidos" data-nav="pedidos" data-color="#7c3aed" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-clipboard-list w-5 text-center"></i> <span class="sb-label">Pedidos</span></a>
+            <a href="/depositos" data-nav="depositos" data-color="#ca8a04" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-warehouse w-5 text-center"></i> <span class="sb-label">Depósitos</span></a>
+            <a href="/pedidos" data-nav="pedidos" data-color="#7c3aed" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-clipboard-list w-5 text-center"></i> <span class="sb-label">Pedidos</span></a>
 
             <hr class="border-slate-700 my-2">
             <p class="sb-label px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Parametros</p>
-            <a href="/ui/fiscal" data-nav="fiscal" data-color="#7c3aed" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-file-invoice-dollar w-5 text-center"></i> <span class="sb-label">Fiscal</span></a>
-            <a href="/ui/proveedores" data-nav="proveedores" data-color="#d97706" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-cubes w-5 text-center"></i> <span class="sb-label">Insumos</span></a>
+            <a href="/fiscal" data-nav="fiscal" data-color="#7c3aed" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-file-invoice-dollar w-5 text-center"></i> <span class="sb-label">Fiscal</span></a>
+            <a href="/proveedores" data-nav="proveedores" data-color="#d97706" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-cubes w-5 text-center"></i> <span class="sb-label">Insumos</span></a>
 
             <hr class="border-slate-700 my-2">
             <p class="sb-label px-3 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Análisis</p>
-            <a href="/ui/ventas/reportes" data-nav="reportes" data-color="#6366f1" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-chart-bar w-5 text-center"></i> <span class="sb-label">Reportes</span></a>
-            <a href="/ui/meta" data-nav="meta" data-color="#4f46e5" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fab fa-meta w-5 text-center"></i> <span class="sb-label">Meta Suite</span></a>
-            <a href="/ui/competencia" data-nav="competencia" data-color="#6366f1" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-binoculars w-5 text-center"></i> <span class="sb-label">Competencia</span></a>
-            <a href="/ui/auditoria" data-nav="auditoria" data-color="#d97706" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-user-shield w-5 text-center"></i> <span class="sb-label">Auditoría</span></a>
-            <a href="/ui/admin/ajustes" data-nav="ajustes" data-color="#dc2626" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-cog w-5 text-center"></i> <span class="sb-label">Ajustes</span></a>
+            <a href="/ventas/reportes" data-nav="reportes" data-color="#6366f1" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-chart-bar w-5 text-center"></i> <span class="sb-label">Reportes</span></a>
+            <a href="/meta" data-nav="meta" data-color="#4f46e5" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fab fa-meta w-5 text-center"></i> <span class="sb-label">Meta Suite</span></a>
+            <a href="/competencia" data-nav="competencia" data-color="#6366f1" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-binoculars w-5 text-center"></i> <span class="sb-label">Competencia</span></a>
+            <a href="/auditoria" data-nav="auditoria" data-color="#d97706" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-user-shield w-5 text-center"></i> <span class="sb-label">Auditoría</span></a>
+            <a href="/admin/ajustes" data-nav="ajustes" data-color="#dc2626" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-cog w-5 text-center"></i> <span class="sb-label">Ajustes</span></a>
         </nav>
         <div class="px-3 py-3 border-t border-slate-800 shrink-0">
             <div class="flex items-center gap-1.5">
-                <a href="/ui/perfil" class="flex items-center gap-2 flex-1 min-w-0 p-2 rounded-xl hover:bg-slate-800 transition group" title="Mi perfil">
+                <a href="/perfil" class="flex items-center gap-2 flex-1 min-w-0 p-2 rounded-xl hover:bg-slate-800 transition group" title="Mi perfil">
                     <div class="h-8 w-8 rounded-full bg-indigo-900/50 flex items-center justify-center text-indigo-300 font-bold text-sm shrink-0">
                         {{ username|first|upper }}
                     </div>
@@ -395,10 +395,10 @@
                 <button type="button" id="themeToggleBtn" onclick="toggleTheme()" class="flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0 cursor-pointer" title="Cambiar tema" aria-label="Cambiar tema">
                     <i class="fas fa-moon" id="themeToggleIcon"></i>
                 </button>
-                <a href="/ui/notificaciones" class="flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0" title="Alertas">
+                <a href="/notificaciones" class="flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0" title="Alertas">
                     <i class="fas fa-bell"></i>
                 </a>
-                <a href="/ui/logout" hx-boost="false" class="flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0" title="Cerrar sesión">
+                <a href="/logout" hx-boost="false" class="flex items-center justify-center h-9 w-9 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition shrink-0" title="Cerrar sesión">
                     <i class="fas fa-right-from-bracket"></i>
                 </a>
             </div>
@@ -415,13 +415,13 @@
                 <h1 class="text-sm md:text-base font-bold text-slate-700 dark:text-slate-100 truncate">{% block page_title %}{% block breadcrumb %}{% block header_title %}{% endblock %}{% endblock %}{% endblock %}</h1>
                 {% block header_left %}{% endblock %}
                 <div id="header-left-cluster" class="hidden md:flex items-center gap-1.5 shrink-0">
-                    <a href="/ui/ventas/importaciones/mercadolibre" id="ml-header-btn"
+                    <a href="/ventas/importaciones/mercadolibre" id="ml-header-btn"
                        class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-yellow px-3 py-2 text-xs font-bold rounded-lg whitespace-nowrap no-underline hover:scale-[1.03]"
                        style="min-height: 32px; min-width: 36px; color: #ffffff;"
                        title="Mercado Libre">
                         <span id="ml-header-text"><i class="fas fa-handshake text-[10px]"></i> Mercado Libre</span>
                     </a>
-                    <a href="/ui/ventas/importaciones/woocommerce" id="woo-header-btn"
+                    <a href="/ventas/importaciones/woocommerce" id="woo-header-btn"
                        class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-purple px-3 py-2 text-xs font-bold rounded-lg whitespace-nowrap no-underline hover:scale-[1.03]"
                        style="min-height: 32px; min-width: 36px; color: #ffffff;"
                        title="WooCommerce">
@@ -438,13 +438,13 @@
                         class="text-slate-400 dark:text-slate-500 hover:text-slate-600 transition p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Buscar">
                     <i class="fas fa-search text-sm"></i>
                 </button>
-                <a href="/ui/ventas/nuevo-pedido" id="btn-header-nueva-venta" class="flex items-center gap-1.5 md:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 bg-indigo-600 text-white text-xs sm:text-sm font-bold rounded-lg hover:bg-indigo-700 transition shadow-sm shrink-0 whitespace-nowrap">
+                <a href="/ventas/nuevo-pedido" id="btn-header-nueva-venta" class="flex items-center gap-1.5 md:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 bg-indigo-600 text-white text-xs sm:text-sm font-bold rounded-lg hover:bg-indigo-700 transition shadow-sm shrink-0 whitespace-nowrap">
                     <i class="fas fa-bolt text-xs sm:text-sm"></i>
                     <span>Nueva Venta</span>
                 </a>
-                <a href="/ui/notificaciones" title="Alertas" class="hidden sm:inline-flex relative px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
+                <a href="/notificaciones" title="Alertas" class="hidden sm:inline-flex relative px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
                     <i class="fas fa-bell"></i>
-                    <span id="notif-badge" hx-push-url="false" hx-select="unset" hx-get="/ui/notificaciones/badge" hx-trigger="load, every 60s" hx-target="this" hx-swap="innerHTML"></span>
+                    <span id="notif-badge" hx-push-url="false" hx-select="unset" hx-get="/notificaciones/badge" hx-trigger="load, every 60s" hx-target="this" hx-swap="innerHTML"></span>
                 </a>
                 <button type="button" title="Modo Privacidad" onclick="(function(){var h=document.documentElement;var p=h.classList.toggle('privacy-mode');h.classList.toggle('koux-privacy-mode',p);localStorage.setItem('koux-privacy-mode',p?'1':'0');})()"
                         class="hidden sm:inline-block px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
@@ -479,10 +479,10 @@
             </form>
           </div>
           <div id="koux-mobile-integ-bar" class="flex md:hidden items-center gap-1.5 px-3 pb-2 overflow-x-auto no-scrollbar border-t border-slate-100 dark:border-slate-800/80 pt-1.5">
-              <a href="/ui/ventas/importaciones/mercadolibre" id="ml-header-btn-mobile" class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-yellow px-2.5 py-1.5 text-[11px] font-bold rounded-lg whitespace-nowrap no-underline" style="color: #ffffff;" title="Mercado Libre">
+              <a href="/ventas/importaciones/mercadolibre" id="ml-header-btn-mobile" class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-yellow px-2.5 py-1.5 text-[11px] font-bold rounded-lg whitespace-nowrap no-underline" style="color: #ffffff;" title="Mercado Libre">
                   <span id="ml-header-text-mobile"><i class="fas fa-handshake text-[10px]"></i> Mercado Libre</span>
               </a>
-              <a href="/ui/ventas/importaciones/woocommerce" id="woo-header-btn-mobile" class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-purple px-2.5 py-1.5 text-[11px] font-bold rounded-lg whitespace-nowrap no-underline" style="color: #ffffff;" title="WooCommerce">
+              <a href="/ventas/importaciones/woocommerce" id="woo-header-btn-mobile" class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-purple px-2.5 py-1.5 text-[11px] font-bold rounded-lg whitespace-nowrap no-underline" style="color: #ffffff;" title="WooCommerce">
                   <span id="woo-header-text-mobile"><i class="fab fa-wordpress text-[10px]"></i> WooCommerce</span>
               </a>
           </div>
@@ -497,27 +497,27 @@
     <!-- ═══════════ BOTTOM NAV (mobile only) ═══════════ -->
     <nav id="bottom-nav">
         <div class="bottom-nav-inner">
-            <a href="/ui/ventas" data-bnav="ventas" style="--btn-c: #2563eb;" class="bottom-nav-item">
+            <a href="/ventas" data-bnav="ventas" style="--btn-c: #2563eb;" class="bottom-nav-item">
                 <i class="fas fa-chart-line bottom-nav-icon"></i>
                 <span class="bottom-nav-label">Ventas</span>
                 <span class="bottom-nav-dot"></span>
             </a>
-            <a href="/ui/admin/modelos" data-bnav="modelos" style="--btn-c: #059669;" class="bottom-nav-item">
+            <a href="/admin/modelos" data-bnav="modelos" style="--btn-c: #059669;" class="bottom-nav-item">
                 <i class="fas fa-tshirt bottom-nav-icon"></i>
                 <span class="bottom-nav-label">Modelos</span>
                 <span class="bottom-nav-dot"></span>
             </a>
-            <a href="/ui/talleres" data-bnav="talleres" style="--btn-c: #881337;" class="bottom-nav-item">
+            <a href="/talleres" data-bnav="talleres" style="--btn-c: #881337;" class="bottom-nav-item">
                 <i class="fas fa-industry bottom-nav-icon"></i>
                 <span class="bottom-nav-label">Talleres</span>
                 <span class="bottom-nav-dot"></span>
             </a>
-            <a href="/ui/pedidos" data-bnav="pedidos" style="--btn-c: #7c3aed;" class="bottom-nav-item">
+            <a href="/pedidos" data-bnav="pedidos" style="--btn-c: #7c3aed;" class="bottom-nav-item">
                 <i class="fas fa-clipboard-list bottom-nav-icon"></i>
                 <span class="bottom-nav-label">Pedidos</span>
                 <span class="bottom-nav-dot"></span>
             </a>
-            <a href="/ui/chat" data-bnav="chat" style="--btn-c: #6366f1;" class="bottom-nav-item relative">
+            <a href="/chat" data-bnav="chat" style="--btn-c: #6366f1;" class="bottom-nav-item relative">
                 <i class="fas fa-comments bottom-nav-icon"></i>
                 <span class="bottom-nav-label">Chat</span>
                 <span id="bottom-nav-chat-badge" class="hidden absolute top-0.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center shadow">0</span>
@@ -752,7 +752,7 @@
         });
     });
     function kouxBindBoostedLinks(scope) {
-        (scope || document).querySelectorAll('aside a[href^="/ui/"], #sidebar-nav a[href^="/ui/"], #bottom-nav a[href^="/ui/"], #app-main a[href^="/ui/"]').forEach(function(a) {
+        (scope || document).querySelectorAll('aside a[href^="/"], #sidebar-nav a[href^="/"], #bottom-nav a[href^="/"], #app-main a[href^="/"]').forEach(function(a) {
             if (a.hasAttribute('hx-get') || a.hasAttribute('hx-post') || a.hasAttribute('hx-target') || a.getAttribute('target') === '_blank' || a.getAttribute('hx-boost') === 'false' || a.hasAttribute('download')) return;
             a.setAttribute('hx-target', '#app-main');
             a.setAttribute('hx-select', '#app-main');
@@ -804,7 +804,7 @@
                     <div id="koux-ch-sub" class="text-[10px] text-indigo-200 truncate"></div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                    <a id="koux-ch-open-full" href="/ui/chat" class="text-[10px] px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 font-semibold">Abrir</a>
+                    <a id="koux-ch-open-full" href="/chat" class="text-[10px] px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 font-semibold">Abrir</a>
                     <button type="button" onclick="window.kouxChatHeads.closeDrawer()" class="p-1 hover:bg-white/15 rounded-lg cursor-pointer"><i class="fas fa-times text-xs"></i></button>
                 </div>
             </div>
@@ -828,8 +828,8 @@
         </button>
     </div>
 
-    <!-- FAB Global de Nueva Venta (SOLO MÓVIL, coordinado con Chat Heads, se oculta en /ui/ventas/nuevo-pedido) -->
-    <a href="/ui/ventas/nuevo-pedido" id="koux-fab-nueva-venta" title="Nueva Venta" style="display:none;"
+    <!-- FAB Global de Nueva Venta (SOLO MÓVIL, coordinado con Chat Heads, se oculta en /ventas/nuevo-pedido) -->
+    <a href="/ventas/nuevo-pedido" id="koux-fab-nueva-venta" title="Nueva Venta" style="display:none;"
        class="items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xl transition transform hover:scale-105 whitespace-nowrap">
         <i class="fas fa-bolt text-xs"></i>
         <span>Nueva Venta</span>
@@ -849,7 +849,7 @@
             }
             var fab = document.getElementById('koux-fab-nueva-venta');
             if (fab) {
-                var onNuevaVenta = (window.location.pathname || '').indexOf('/ui/ventas/nuevo-pedido') === 0;
+                var onNuevaVenta = (window.location.pathname || '').indexOf('/ventas/nuevo-pedido') === 0;
                 var showFab = isMobile && state.fabNuevaVentaMobile && !onNuevaVenta;
                 fab.style.display = showFab ? 'inline-flex' : 'none';
             }
@@ -861,7 +861,7 @@
             var list = document.getElementById('koux-ch-bubbles');
             if (!list) return;
             if (!state.recent || state.recent.length === 0) {
-                list.innerHTML = '<a href="/ui/chat" class="flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full px-3 py-1.5 shadow-lg text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-indigo-500">' +
+                list.innerHTML = '<a href="/chat" class="flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full px-3 py-1.5 shadow-lg text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:border-indigo-500">' +
                     '<i class="fas fa-inbox text-indigo-500"></i><span>Sin chats recientes — Abrir Chat</span></a>';
                 return;
             }
@@ -922,7 +922,7 @@
                 if (!d.ok) return;
                 document.getElementById('koux-ch-title').textContent = d.conversacion.nombre_contacto || ('Chat #' + id);
                 document.getElementById('koux-ch-sub').textContent = (d.conversacion.canal_display || d.conversacion.canal) + (d.ml_info && d.ml_info.modelo_nombre ? ' · ' + d.ml_info.modelo_nombre : '');
-                document.getElementById('koux-ch-open-full').href = '/ui/chat?conv=' + id;
+                document.getElementById('koux-ch-open-full').href = '/chat?conv=' + id;
                 var box = document.getElementById('koux-ch-messages');
                 var msgs = (d.mensajes || []).slice(-20);
                 box.innerHTML = msgs.length ? msgs.map(function(m) {

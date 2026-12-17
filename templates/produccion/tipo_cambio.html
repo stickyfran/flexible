@@ -51,8 +51,8 @@
                     <td class="px-5 py-3 text-slate-500 dark:text-slate-400 text-xs truncate max-w-xs">{% if r.notas %}{{ r.notas }}{% else %}—{% endif %}</td>
                     <td class="px-5 py-3 text-center">
                         <div class="flex items-center justify-center gap-2">
-                            <a href="/ui/admin/tipo-cambio/{{ r.pk }}/editar" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 text-xs font-semibold"><i class="fas fa-pen mr-1"></i>Editar</a>
-                            <a href="/ui/admin/tipo-cambio/{{ r.pk }}/eliminar" class="text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 text-xs font-semibold"><i class="fas fa-trash mr-1"></i>Eliminar</a>
+                            <a href="/admin/tipo-cambio/{{ r.pk }}/editar" class="text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 text-xs font-semibold"><i class="fas fa-pen mr-1"></i>Editar</a>
+                            <a href="/admin/tipo-cambio/{{ r.pk }}/eliminar" class="text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 text-xs font-semibold"><i class="fas fa-trash mr-1"></i>Eliminar</a>
                         </div>
                     </td>
                 </tr>
@@ -81,14 +81,14 @@
     </div>
     <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">Sin registros de tipo de cambio</h3>
     <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Cargá el primer tipo de cambio para poder manejar insumos en dólares.</p>
-    <a href="/ui/admin/tipo-cambio/crear" class="btn-action-emerald mt-4 inline-flex items-center gap-2 font-bold px-5 py-2.5 rounded-xl transition">
+    <a href="/admin/tipo-cambio/crear" class="btn-action-emerald mt-4 inline-flex items-center gap-2 font-bold px-5 py-2.5 rounded-xl transition">
         <i class="fas fa-plus"></i> Cargar Tipo de Cambio
     </a>
 </div>
 {% endif %}
 
 <div class="flex items-center gap-3 mt-8 justify-end">
-    <a href="/ui/admin/tipo-cambio/crear" class="btn-action-emerald flex items-center gap-2 font-bold px-5 py-2.5 rounded-xl transition">
+    <a href="/admin/tipo-cambio/crear" class="btn-action-emerald flex items-center gap-2 font-bold px-5 py-2.5 rounded-xl transition">
         <i class="fas fa-plus"></i> Nuevo Registro
     </a>
 </div>

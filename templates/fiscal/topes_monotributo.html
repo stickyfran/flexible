@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
 {% block title %}Escalas y Topes del Monotributo — {{ app_name }}{% endblock %}
-{% block breadcrumb %}<i class="fas fa-layer-group mr-2"></i> <a href="/ui/admin/ajustes" class="hover:text-slate-700 dark:hover:text-slate-200">Ajustes</a> / Escalas de Monotributo{% endblock %}
+{% block breadcrumb %}<i class="fas fa-layer-group mr-2"></i> <a href="/admin/ajustes" class="hover:text-slate-700 dark:hover:text-slate-200">Ajustes</a> / Escalas de Monotributo{% endblock %}
 
 {% block content %}
 <div class="max-w-7xl mx-auto space-y-6">
@@ -90,7 +90,7 @@
 <!-- Modal Nueva Escala -->
 <div id="modalNuevaEscala" class="fixed inset-0 bg-black/50 z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-lg w-full overflow-hidden border border-slate-200 dark:border-slate-800">
-        <form method="post" action="/ui/fiscal/topes-monotributo">
+        <form method="post" action="/fiscal/topes-monotributo">
             
             <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800 flex items-center justify-between">
                 <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">

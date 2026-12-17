@@ -4,9 +4,9 @@
 {% block breadcrumb %}
 <i class="fas fa-users mr-2"></i>
 {% if from_produccion %}
-Ventas / <a href="/ui/ventas" class="hover:text-slate-700 dark:hover:text-slate-200">Pedidos en Producción</a> / {{ cliente.nombre }}
+Ventas / <a href="/ventas" class="hover:text-slate-700 dark:hover:text-slate-200">Pedidos en Producción</a> / {{ cliente.nombre }}
 {% else %}
-Ventas / <a href="/ui/clientes" class="hover:text-slate-700 dark:hover:text-slate-200">Clientes</a> / {{ cliente.nombre }}
+Ventas / <a href="/clientes" class="hover:text-slate-700 dark:hover:text-slate-200">Clientes</a> / {{ cliente.nombre }}
 {% endif %}
 {% endblock %}
 
@@ -82,19 +82,19 @@ Ventas / <a href="/ui/clientes" class="hover:text-slate-700 dark:hover:text-slat
         </div>
         <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 no-print w-full sm:w-auto">
             {% if cliente.es_mayorista and cliente.deposito %}
-            <a href="/ui/depositos/{{ cliente.deposito.pk }}" class="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300 font-semibold border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 sm:py-1.5 rounded-lg transition">
+            <a href="/depositos/{{ cliente.deposito.pk }}" class="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-300 font-semibold border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-3 py-2 sm:py-1.5 rounded-lg transition">
                 <i class="fas fa-warehouse"></i> {{ cliente.deposito.nombre }} ({{ cliente.deposito.cantidad_unidades }})
             </a>
             {% endif %}
             {% if cliente.es_mayorista %}
-            <a href="/ui/mayoristas/remito/crear?cliente_id={{ cliente.pk }}" class="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm bg-amber-600 text-white font-semibold px-3 py-2 sm:py-1.5 rounded-lg hover:bg-amber-700 transition shadow-xs">
+            <a href="/mayoristas/remito/crear?cliente_id={{ cliente.pk }}" class="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm bg-amber-600 text-white font-semibold px-3 py-2 sm:py-1.5 rounded-lg hover:bg-amber-700 transition shadow-xs">
                 <i class="fas fa-file-alt"></i> Nuevo Remito
             </a>
             {% endif %}
             <a href="?{% if from_produccion %}from=produccion&{% endif %}print=1" onclick="if(!location.search.includes('print=1')){ event.preventDefault(); window.location.href = this.href; } else { window.print(); return false; }" class="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm bg-slate-800 dark:bg-slate-700 text-white font-semibold px-3 py-2 sm:py-1.5 rounded-lg hover:bg-slate-900 dark:hover:bg-slate-600 transition">
                 <i class="fas fa-print"></i> Imprimir
             </a>
-            <a href="/ui/clientes/{{ cliente.pk }}/editar" class="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 border border-indigo-200 dark:border-indigo-800 sm:border-transparent px-3 py-2 sm:py-1.5 rounded-lg font-semibold">
+            <a href="/clientes/{{ cliente.pk }}/editar" class="inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 border border-indigo-200 dark:border-indigo-800 sm:border-transparent px-3 py-2 sm:py-1.5 rounded-lg font-semibold">
                 <i class="fas fa-pen-to-square"></i> Editar
             </a>
         </div>
@@ -170,7 +170,7 @@ Ventas / <a href="/ui/clientes" class="hover:text-slate-700 dark:hover:text-slat
         <div class="p-3 bg-white dark:bg-slate-900 flex flex-col gap-1">
             <div class="flex items-center justify-between text-xs">
                 <div class="flex items-center gap-1.5">
-                    <a href="/ui/pedidos/{{ pago.pedido_id }}" class="font-mono font-bold text-indigo-600 dark:text-indigo-400 hover:underline">#{{ pago.pedido_id }}</a>
+                    <a href="/pedidos/{{ pago.pedido_id }}" class="font-mono font-bold text-indigo-600 dark:text-indigo-400 hover:underline">#{{ pago.pedido_id }}</a>
                     <span class="text-slate-300 dark:text-slate-600">·</span>
                     <span class="text-slate-500 dark:text-slate-400 font-mono">{{ pago.fecha }}</span>
                 </div>
@@ -209,7 +209,7 @@ Ventas / <a href="/ui/clientes" class="hover:text-slate-700 dark:hover:text-slat
                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-850/50 transition">
                     <td class="px-4 py-3 text-slate-500 dark:text-slate-400 font-mono text-xs">{{ pago.fecha }}</td>
                     <td class="px-4 py-3">
-                        <a href="/ui/pedidos/{{ pago.pedido_id }}" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold text-xs">#{{ pago.pedido_id }}</a>
+                        <a href="/pedidos/{{ pago.pedido_id }}" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold text-xs">#{{ pago.pedido_id }}</a>
                     </td>
                     <td class="px-4 py-3 text-center">
                         {% if pago.metodo_pago %}
@@ -233,7 +233,7 @@ Ventas / <a href="/ui/clientes" class="hover:text-slate-700 dark:hover:text-slat
             <span class="text-xs text-emerald-600 dark:text-emerald-400 hidden sm:inline">(abonado en exceso — se puede aplicar al próximo remito)</span>
         </div>
         {% if cliente.es_mayorista %}
-        <a href="/ui/mayoristas/remito/crear?cliente_id={{ cliente.pk }}" class="inline-flex items-center gap-1.5 text-xs bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg hover:bg-emerald-700 transition shrink-0 no-print">
+        <a href="/mayoristas/remito/crear?cliente_id={{ cliente.pk }}" class="inline-flex items-center gap-1.5 text-xs bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg hover:bg-emerald-700 transition shrink-0 no-print">
             <i class="fas fa-file-alt"></i> Aplicar en remito
         </a>
         {% endif %}
@@ -247,7 +247,7 @@ Ventas / <a href="/ui/clientes" class="hover:text-slate-700 dark:hover:text-slat
 <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden mb-4 sm:mb-6 print-card">
     <div class="px-4 py-3 sm:px-6 sm:py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
         <h2 class="font-semibold text-slate-700 dark:text-slate-200 text-sm sm:text-base"><i class="fas fa-file-alt text-amber-500 mr-2 no-print"></i>Remitos</h2>
-        <a href="/ui/mayoristas/remito/crear?cliente_id={{ cliente.pk }}" class="text-xs text-amber-600 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300 font-semibold no-print"><i class="fas fa-plus mr-1"></i>Nuevo remito</a>
+        <a href="/mayoristas/remito/crear?cliente_id={{ cliente.pk }}" class="text-xs text-amber-600 hover:text-amber-800 dark:text-amber-400 dark:hover:text-amber-300 font-semibold no-print"><i class="fas fa-plus mr-1"></i>Nuevo remito</a>
     </div>
 
     <!-- Mobile view: cards -->
@@ -274,13 +274,13 @@ Ventas / <a href="/ui/clientes" class="hover:text-slate-700 dark:hover:text-slat
                     {% endif %}
                 </div>
                 <div class="flex items-center gap-2.5 no-print">
-                    <a href="/ui/mayoristas/remito/{{ r.pk }}?preview=1" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 text-xs font-semibold" target="_blank">
+                    <a href="/mayoristas/remito/{{ r.pk }}?preview=1" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 text-xs font-semibold" target="_blank">
                         <i class="fas fa-eye mr-0.5"></i>Ver
                     </a>
-                    <a href="/ui/mayoristas/remito/{{ r.pk }}" class="text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 text-xs font-semibold" target="_blank">
+                    <a href="/mayoristas/remito/{{ r.pk }}" class="text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 text-xs font-semibold" target="_blank">
                         <i class="fas fa-print mr-0.5"></i>Imprimir
                     </a>
-                    <form method="post" action="/ui/mayoristas/remito/{{ r.pk }}/anular" class="inline" onsubmit="return confirm('¿Anular remito #{{ r.pk }}? Se revertirán las unidades al depósito y se eliminarán los pagos asociados.')">
+                    <form method="post" action="/mayoristas/remito/{{ r.pk }}/anular" class="inline" onsubmit="return confirm('¿Anular remito #{{ r.pk }}? Se revertirán las unidades al depósito y se eliminarán los pagos asociados.')">
                         
                         <button type="submit" class="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 text-xs font-semibold">
                             <i class="fas fa-undo mr-0.5"></i>Anular
@@ -322,13 +322,13 @@ Ventas / <a href="/ui/clientes" class="hover:text-slate-700 dark:hover:text-slat
                         {% endif %}
                     </td>
                     <td class="px-4 py-3 text-center flex items-center justify-center gap-3 no-print">
-                        <a href="/ui/mayoristas/remito/{{ r.pk }}?preview=1" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 text-xs font-semibold" target="_blank">
+                        <a href="/mayoristas/remito/{{ r.pk }}?preview=1" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 text-xs font-semibold" target="_blank">
                             <i class="fas fa-eye mr-1"></i>Ver
                         </a>
-                        <a href="/ui/mayoristas/remito/{{ r.pk }}" class="text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 text-xs font-semibold" target="_blank">
+                        <a href="/mayoristas/remito/{{ r.pk }}" class="text-emerald-600 hover:text-emerald-800 dark:text-emerald-400 dark:hover:text-emerald-300 text-xs font-semibold" target="_blank">
                             <i class="fas fa-print mr-1"></i>Imprimir
                         </a>
-                        <form method="post" action="/ui/mayoristas/remito/{{ r.pk }}/anular" onsubmit="return confirm('¿Anular remito #{{ r.pk }}? Se revertirán las unidades al depósito y se eliminarán los pagos asociados.')">
+                        <form method="post" action="/mayoristas/remito/{{ r.pk }}/anular" onsubmit="return confirm('¿Anular remito #{{ r.pk }}? Se revertirán las unidades al depósito y se eliminarán los pagos asociados.')">
                             
                             <button type="submit" class="text-red-500 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300 text-xs font-semibold">
                                 <i class="fas fa-undo mr-1"></i>Anular
@@ -471,9 +471,9 @@ Ventas / <a href="/ui/clientes" class="hover:text-slate-700 dark:hover:text-slat
                             </div>
                             <div class="flex items-center gap-2">
                                 <span class="text-[10px] text-slate-400 dark:text-slate-500">{{ pago.fecha }}</span>
-                                <form method="post" action="/ui/pagos/{{ pago.pk }}/eliminar" class="inline">
+                                <form method="post" action="/pagos/{{ pago.pk }}/eliminar" class="inline">
                                     
-                                    <input type="hidden" name="next" value="/ui/clientes/{{ cliente.pk }}">
+                                    <input type="hidden" name="next" value="/clientes/{{ cliente.pk }}">
                                     <button type="submit" onclick="return confirm('¿Eliminar este pago?')" class="text-red-400 hover:text-red-600 p-1" title="Eliminar pago">
                                         <i class="fas fa-times text-[10px]"></i>
                                     </button>
@@ -493,9 +493,9 @@ Ventas / <a href="/ui/clientes" class="hover:text-slate-700 dark:hover:text-slat
                     <h4 class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">
                         <i class="fas fa-plus-circle mr-1"></i>Registrar pago
                     </h4>
-                    <form method="post" action="/ui/pedidos/{{ p.pk }}/pagos" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 space-y-2">
+                    <form method="post" action="/pedidos/{{ p.pk }}/pagos" class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 space-y-2">
                         
-                        <input type="hidden" name="next" value="/ui/clientes/{{ cliente.pk }}">
+                        <input type="hidden" name="next" value="/clientes/{{ cliente.pk }}">
                         <div class="grid grid-cols-2 gap-2">
                             <input type="text" name="monto" required inputmode="numeric" data-pf placeholder="Monto"
                                    class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-lg px-2.5 py-1.5 text-xs outline-none focus:border-indigo-500">
@@ -516,7 +516,7 @@ Ventas / <a href="/ui/clientes" class="hover:text-slate-700 dark:hover:text-slat
 
                 <!-- Ver pedido completo button -->
                 <div class="flex justify-end pt-1">
-                    <a href="/ui/pedidos/{{ p.pk }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1">
+                    <a href="/pedidos/{{ p.pk }}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1">
                         <i class="fas fa-external-link-alt text-[10px]"></i> Ver pedido completo
                     </a>
                 </div>
@@ -613,7 +613,7 @@ Ventas / <a href="/ui/clientes" class="hover:text-slate-700 dark:hover:text-slat
 
                     </td>
                     <td class="px-4 py-3 text-center no-print" onclick="event.stopPropagation()">
-                        <a href="/ui/pedidos/{{ p.pk }}" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 text-xs font-semibold">
+                        <a href="/pedidos/{{ p.pk }}" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 text-xs font-semibold">
                             <i class="fas fa-eye"></i>
                         </a>
                     </td>
@@ -645,9 +645,9 @@ Ventas / <a href="/ui/clientes" class="hover:text-slate-700 dark:hover:text-slat
                                         </div>
                                         <div class="flex items-center gap-2">
                                             <span class="text-[10px] text-slate-400 dark:text-slate-500">{{ pago.fecha }}</span>
-                                            <form method="post" action="/ui/pagos/{{ pago.pk }}/eliminar" class="inline">
+                                            <form method="post" action="/pagos/{{ pago.pk }}/eliminar" class="inline">
                                                 
-                                                <input type="hidden" name="next" value="/ui/clientes/{{ cliente.pk }}">
+                                                <input type="hidden" name="next" value="/clientes/{{ cliente.pk }}">
                                                 <button type="submit" onclick="return confirm('¿Eliminar este pago?')" class="text-red-400 hover:text-red-600 cursor-pointer" title="Eliminar pago">
                                                     <i class="fas fa-times text-[10px]"></i>
                                                 </button>
@@ -663,9 +663,9 @@ Ventas / <a href="/ui/clientes" class="hover:text-slate-700 dark:hover:text-slat
                             <!-- Form para agregar pago -->
                             <div class="lg:w-72 shrink-0">
                                 <h4 class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-2"><i class="fas fa-plus-circle mr-1"></i>Registrar pago</h4>
-                                <form method="post" action="/ui/pedidos/{{ p.pk }}/pagos" class="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3 space-y-2">
+                                <form method="post" action="/pedidos/{{ p.pk }}/pagos" class="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3 space-y-2">
                                     
-                                    <input type="hidden" name="next" value="/ui/clientes/{{ cliente.pk }}">
+                                    <input type="hidden" name="next" value="/clientes/{{ cliente.pk }}">
                                     <input type="text" name="monto" required inputmode="numeric" data-pf placeholder="Monto"
                                            class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-900/50">
                                     <select name="metodo_pago" class="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-lg px-3 py-1.5 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 dark:focus:ring-indigo-900/50">

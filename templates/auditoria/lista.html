@@ -9,7 +9,7 @@
         <h1 class="text-3xl font-bold text-slate-800 dark:text-slate-100">Auditoría</h1>
         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Registro de todos los cambios en el sistema</p>
     </div>
-    <a href="/ui/auditoria/exportar" class="btn-action-slate mt-3 sm:mt-0 flex items-center gap-2 px-4 py-2.5 text-sm">
+    <a href="/auditoria/exportar" class="btn-action-slate mt-3 sm:mt-0 flex items-center gap-2 px-4 py-2.5 text-sm">
         <i class="fas fa-file-csv"></i> Exportar CSV
     </a>
 </div>
@@ -52,7 +52,7 @@
         <button type="submit" class="btn-action-indigo px-4 py-2 text-sm flex items-center gap-1.5">
             <i class="fas fa-filter"></i> Filtrar
         </button>
-        <a href="/ui/auditoria" class="btn-action-slate px-4 py-2 text-sm flex items-center justify-center gap-1.5">
+        <a href="/auditoria" class="btn-action-slate px-4 py-2 text-sm flex items-center justify-center gap-1.5">
             <i class="fas fa-times"></i> Limpiar
         </a>
     </div>
@@ -61,7 +61,7 @@
 {% if registros_list %}
 <div class="space-y-3">
     {% for r in registros_list %}
-    <a href="/ui/auditoria/detalle?id={{ r.pk }}"
+    <a href="/auditoria/detalle?id={{ r.pk }}"
        class="block bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 hover:shadow-md hover:border-indigo-200 transition group">
         <div class="flex items-center gap-4">
             <!-- Icon -->

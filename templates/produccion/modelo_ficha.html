@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ titulo }} — {{ app_name }}{% endblock %}
-{% block breadcrumb %}<i class="fas fa-tshirt mr-2"></i> Producción / <a href="/ui/admin/modelos" class="hover:text-slate-700 dark:hover:text-slate-200">Modelos</a> / {{ titulo }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-tshirt mr-2"></i> Producción / <a href="/admin/modelos" class="hover:text-slate-700 dark:hover:text-slate-200">Modelos</a> / {{ titulo }}{% endblock %}
 
 {% block content %}
 <div class="max-w-3xl mx-auto px-0">
@@ -29,7 +29,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-3 justify-end">
             {% if is_edit and modelo %}
-                <form method="post" action="/ui/admin/modelos/{{ modelo.id }}/agregar-color" class="flex items-center gap-2">
+                <form method="post" action="/admin/modelos/{{ modelo.id }}/agregar-color" class="flex items-center gap-2">
                     <input type="text" name="nuevo_color" placeholder="Nuevo color"
                            class="w-40 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
                            autocomplete="off">
@@ -38,7 +38,7 @@
                         <i class="fas fa-plus"></i> Agregar color
                     </button>
                 </form>
-                <form method="post" action="/ui/admin/modelos/{{ modelo.id }}/duplicar">
+                <form method="post" action="/admin/modelos/{{ modelo.id }}/duplicar">
                     <input type="hidden" name="talle" value="{{ modelo.talle }}">
                     <input type="hidden" name="color" value="{{ modelo.color }} (Copia)">
                     <button type="submit"
@@ -46,12 +46,12 @@
                         <i class="fas fa-copy"></i> Duplicar modelo
                     </button>
                 </form>
-                <a href="/ui/admin/modelos/{{ modelo.id }}/eliminar-confirm"
+                <a href="/admin/modelos/{{ modelo.id }}/eliminar-confirm"
                    class="inline-flex items-center gap-2 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 font-semibold px-4 py-2 rounded-xl hover:bg-red-100 transition text-sm">
                     <i class="fas fa-trash-alt"></i> Eliminar modelo
                 </a>
             {% endif %}
-            <a href="/ui/admin/modelos" class="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 transition">
+            <a href="/admin/modelos" class="text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 transition">
                 <i class="fas fa-arrow-left mr-1"></i> Volver a modelos
             </a>
         </div>
@@ -154,7 +154,7 @@
                         <span class="font-bold text-slate-700 dark:text-slate-200">Push de precios:</span> envía el precio Tarjeta calculado desde Koux Flexible al plugin en WordPress.
                     </div>
                     <div class="flex items-center gap-2">
-                        <button type="button" onclick="alert('Dry-run push WooCommerce: usá /ui/admin/edicion-masiva-precios para push masivo.')"
+                        <button type="button" onclick="alert('Dry-run push WooCommerce: usá /admin/edicion-masiva-precios para push masivo.')"
                                 class="inline-flex items-center gap-2 border border-sky-300 bg-white dark:bg-slate-900 text-sky-700 font-bold px-4 py-2 rounded-xl hover:bg-sky-50 dark:hover:bg-sky-950/40 transition text-sm">
                             <i class="fas fa-vial"></i> Dry-run push
                         </button>
@@ -181,11 +181,11 @@
                         <span class="font-bold text-slate-700 dark:text-slate-200">Push de precio a ML:</span> calcula el precio con el esquema configurado más la comisión y lo envía a Mercado Libre.
                     </div>
                     <div class="flex items-center gap-2">
-                        <a href="/ui/ml/publicaciones"
+                        <a href="/ml/publicaciones"
                            class="inline-flex items-center gap-2 border border-yellow-400 bg-white dark:bg-slate-900 text-yellow-800 font-bold px-4 py-2 rounded-xl hover:bg-yellow-50 dark:hover:bg-yellow-950/40 transition text-sm">
                             <i class="fas fa-vial"></i> Simular ML
                         </a>
-                        <a href="/ui/ml/publicaciones"
+                        <a href="/ml/publicaciones"
                            class="inline-flex items-center gap-2 bg-yellow-500 text-white font-bold px-4 py-2 rounded-xl hover:bg-yellow-600 transition text-sm">
                             <i class="fas fa-cloud-upload-alt"></i> Push a ML
                         </a>
@@ -403,7 +403,7 @@
                     <p class="text-xs text-slate-500 dark:text-slate-400">
                         <i class="fas fa-info-circle mr-1"></i>
                         Los insumos se sincronizan a todos los talles del grupo.
-                        <a href="/ui/insumos" class="text-indigo-600 hover:text-indigo-800 font-semibold ml-1">Administrar insumos →</a>
+                        <a href="/insumos" class="text-indigo-600 hover:text-indigo-800 font-semibold ml-1">Administrar insumos →</a>
                     </p>
                 </div>
             </div>
@@ -420,7 +420,7 @@
                     </h2>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
                         Se calculan automáticamente sobre el precio lista según el % de cada canal/método.
-                        <a href="/ui/admin/canales-metodos" class="text-indigo-600 hover:underline font-semibold ml-1">Editar en Canales</a>
+                        <a href="/admin/canales-metodos" class="text-indigo-600 hover:underline font-semibold ml-1">Editar en Canales</a>
                     </p>
                 </div>
             </div>
@@ -462,7 +462,7 @@
 
         <!-- Botones -->
         <div class="flex items-center justify-between gap-3">
-            <a href="/ui/admin/modelos" class="border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-5 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition font-semibold text-sm">
+            <a href="/admin/modelos" class="border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-5 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition font-semibold text-sm">
                 <i class="fas fa-times mr-1"></i> Cancelar
             </a>
             <button type="submit" class="flex items-center gap-2 bg-indigo-600 text-white font-bold px-6 py-2.5 rounded-xl hover:bg-indigo-700 transition shadow-sm">
@@ -544,7 +544,7 @@ function importarInsumos(pk, nombre) {
     var templateSelect = document.querySelector('[name$="-insumo"]');
     var optionsHTML = templateSelect ? templateSelect.innerHTML : '';
 
-    fetch('/ui/admin/modelos/' + pk + '/insumos-json')
+    fetch('/admin/modelos/' + pk + '/insumos-json')
         .then(r => r.json())
         .then(data => {
             if (!data.length) {

@@ -3,7 +3,7 @@
 {% block page_title %}Panel de Logística ({{ total_movimientos }} envíos){% endblock %}
 {% block content %}
 <div class="space-y-6">
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4" hx-get="/ui/logistica" hx-trigger="every 120s" hx-swap="outerHTML">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4" hx-get="/logistica" hx-trigger="every 120s" hx-swap="outerHTML">
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
             <p class="text-xs uppercase text-slate-400 font-semibold">Movimientos Totales</p>
             <p class="text-2xl font-bold mt-1">{{ total_movimientos }}</p>
@@ -20,7 +20,7 @@
 
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
         <h3 class="font-bold text-sm mb-3">Registrar Movimiento de Envío</h3>
-        <form hx-post="/ui/logistica/movimiento" hx-target="#res-log-mov" hx-swap="innerHTML" class="grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs items-end">
+        <form hx-post="/logistica/movimiento" hx-target="#res-log-mov" hx-swap="innerHTML" class="grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs items-end">
             <div>
                 <label class="block text-slate-500 mb-1">ID Pedido</label>
                 <input type="number" name="pedido_id" required class="input input-bordered input-xs w-full" />
@@ -72,7 +72,7 @@
                 <tr class="hover">
                     <td class="font-mono">#{{ m.id }}</td>
                     <td class="font-mono">{{ m.fecha }}</td>
-                    <td><a href="/ui/pedidos/{{ m.pedido_id }}" class="text-indigo-600 hover:underline font-mono">#{{ m.pedido_id }}</a></td>
+                    <td><a href="/pedidos/{{ m.pedido_id }}" class="text-indigo-600 hover:underline font-mono">#{{ m.pedido_id }}</a></td>
                     <td><span class="badge badge-xs badge-outline">{{ m.tramo }}</span> <span class="badge badge-xs badge-ghost">{{ m.estado }}</span></td>
                     <td class="font-mono">{{ m.numero_seguimiento | default("-") }}</td>
                     <td class="text-xs">{{ m.correo_estado | default("-") }}</td>

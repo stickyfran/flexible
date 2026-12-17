@@ -4,7 +4,7 @@
 {% block content %}
 <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <form method="get" action="/ui/fiscal/comprobantes-compra" class="flex flex-wrap items-end gap-2 text-sm">
+        <form method="get" action="/fiscal/comprobantes-compra" class="flex flex-wrap items-end gap-2 text-sm">
             <div>
                 <label class="block text-xs text-slate-500 mb-1">Período Contable</label>
                 <input type="month" name="periodo" value="{{ periodo }}" class="input input-bordered input-sm" />
@@ -16,8 +16,8 @@
             <button type="submit" class="btn btn-sm btn-primary">Filtrar</button>
         </form>
         <div class="flex items-center gap-2">
-            <a href="/ui/fiscal/comprobantes-compra/crear" class="btn btn-sm btn-success text-white">+ Nuevo Comprobante</a>
-            <a href="/ui/fiscal" class="btn btn-sm btn-outline">Panel Fiscal</a>
+            <a href="/fiscal/comprobantes-compra/crear" class="btn btn-sm btn-success text-white">+ Nuevo Comprobante</a>
+            <a href="/fiscal" class="btn btn-sm btn-outline">Panel Fiscal</a>
         </div>
     </div>
 
@@ -72,8 +72,8 @@
                         {% endif %}
                     </td>
                     <td class="text-right space-x-1 whitespace-nowrap">
-                        <a href="/ui/fiscal/comprobantes-compra/{{ c.id }}/editar" class="btn btn-xs btn-outline">Editar</a>
-                        <button hx-post="/ui/fiscal/comprobantes-compra/{{ c.id }}/eliminar"
+                        <a href="/fiscal/comprobantes-compra/{{ c.id }}/editar" class="btn btn-xs btn-outline">Editar</a>
+                        <button hx-post="/fiscal/comprobantes-compra/{{ c.id }}/eliminar"
                                 hx-confirm="¿Eliminar este comprobante de compra?"
                                 hx-target="closest tr"
                                 hx-swap="outerHTML"

@@ -56,7 +56,7 @@
             </ul>
             <div class="bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 rounded-xl p-4 mt-4">
                 <p class="font-semibold text-violet-800 dark:text-violet-300"><i class="fas fa-lightbulb mr-2"></i>El Dashboard Fiscal es el punto de partida</p>
-                <p class="text-violet-700 dark:text-violet-300 mt-1">Desde <a href="/ui/fiscal" class="underline font-bold">el Dashboard</a> podés ver de un vistazo: facturación del mes, posición de IVA, vencimientos próximos y retenciones pendientes.</p>
+                <p class="text-violet-700 dark:text-violet-300 mt-1">Desde <a href="/fiscal" class="underline font-bold">el Dashboard</a> podés ver de un vistazo: facturación del mes, posición de IVA, vencimientos próximos y retenciones pendientes.</p>
             </div>
         </div>
     </div>
@@ -70,7 +70,7 @@
         <div class="prose prose-sm max-w-none text-slate-700 dark:text-slate-200 space-y-3">
             <p class="font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded-lg px-3 py-2"><i class="fas fa-exclamation-triangle mr-2"></i>Esto se hace una sola vez (o cuando cambian los datos fiscales).</p>
             <ol class="space-y-2">
-                <li>Ir a <a href="/ui/admin/configuracion-fiscal" class="text-violet-600 underline font-bold">Fiscal → Configuración</a></li>
+                <li>Ir a <a href="/admin/configuracion-fiscal" class="text-violet-600 underline font-bold">Fiscal → Configuración</a></li>
                 <li>Completar:
                     <ul>
                         <li><strong>CUIT</strong> — Sin guiones, 11 dígitos (ej: 20345678901)</li>
@@ -128,7 +128,7 @@
             <div class="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-xl p-4">
                 <h3 class="font-bold text-blue-800 dark:text-blue-300 mt-0"><i class="fas fa-pen mr-2"></i>Opción B: Factura manual (sin pedido)</h3>
                 <ol class="space-y-1 text-blue-900 mt-2">
-                    <li>Ir a <a href="/ui/fiscal/facturar-manual" class="underline font-bold">Fiscal → Facturación Manual</a></li>
+                    <li>Ir a <a href="/fiscal/facturar-manual" class="underline font-bold">Fiscal → Facturación Manual</a></li>
                     <li>Completar datos del comprador y monto total</li>
                     <li>El sistema determina automáticamente el tipo de factura (A, B o C)</li>
                     <li>Clic en <strong>Emitir</strong></li>
@@ -157,7 +157,7 @@
         <div class="prose prose-sm max-w-none text-slate-700 dark:text-slate-200 space-y-3">
             <p>Para anular o devolver parcialmente una factura ya emitida:</p>
             <ol class="space-y-1">
-                <li>Ir a <a href="/ui/fiscal/comprobantes-venta" class="text-violet-600 underline font-bold">Comprobantes de Venta</a></li>
+                <li>Ir a <a href="/fiscal/comprobantes-venta" class="text-violet-600 underline font-bold">Comprobantes de Venta</a></li>
                 <li>Buscar la factura a anular y clic en <strong>"Nota de Crédito"</strong></li>
                 <li>Elegir el tipo:
                     <ul>
@@ -183,7 +183,7 @@
         <div class="prose prose-sm max-w-none text-slate-700 dark:text-slate-200 space-y-3">
             <p>Cada factura que recibís de un proveedor hay que cargarla para computar el <strong>crédito fiscal</strong> de IVA:</p>
             <ol class="space-y-1">
-                <li>Ir a <a href="/ui/fiscal/comprobantes-compra/crear" class="text-violet-600 underline font-bold">Comprobantes de Compra → Crear</a></li>
+                <li>Ir a <a href="/fiscal/comprobantes-compra/crear" class="text-violet-600 underline font-bold">Comprobantes de Compra → Crear</a></li>
                 <li>Completar datos del proveedor:
                     <ul>
                         <li><strong>CUIT</strong> del proveedor</li>
@@ -227,7 +227,7 @@
             <div class="bg-pink-50 dark:bg-pink-950/40 border border-pink-200 dark:border-pink-800 rounded-xl p-4">
                 <h3 class="font-bold text-pink-800 dark:text-pink-300 mt-0"><i class="fas fa-pen mr-2"></i>Carga manual</h3>
                 <ol class="space-y-1 text-pink-900 mt-2">
-                    <li>Ir a <a href="/ui/fiscal/retenciones/crear" class="underline font-bold">Retenciones → Crear</a></li>
+                    <li>Ir a <a href="/fiscal/retenciones/crear" class="underline font-bold">Retenciones → Crear</a></li>
                     <li>Completar: fecha, tipo de impuesto (IVA / Ganancias / IIBB / SUSS), monto</li>
                     <li>Indicar el CUIT del agente de retención</li>
                     <li>Si es IIBB, seleccionar la jurisdicción correspondiente</li>
@@ -240,7 +240,7 @@
                 <h3 class="font-bold text-indigo-800 dark:text-indigo-300 mt-0"><i class="fas fa-file-import mr-2"></i>Importación masiva (recomendado)</h3>
                 <ol class="space-y-1 text-indigo-900 mt-2">
                     <li>Descargar el archivo CSV de retenciones desde ARCA ("Mis Retenciones") o tu banco (SIRCREB)</li>
-                    <li>Ir a <a href="/ui/fiscal/retenciones" class="underline font-bold">Fiscal → Importar Retenciones</a></li>
+                    <li>Ir a <a href="/fiscal/retenciones" class="underline font-bold">Fiscal → Importar Retenciones</a></li>
                     <li>Seleccionar el tipo de archivo:
                         <ul>
                             <li><strong>Mis Retenciones</strong> — Para IVA, Ganancias, SUSS</li>
@@ -271,7 +271,7 @@
             <ol class="space-y-2">
                 <li>Verificar que <strong>todas las facturas del mes</strong> estén emitidas (Comprobantes de Venta)</li>
                 <li>Verificar que <strong>todas las compras del mes</strong> estén cargadas (Comprobantes de Compra)</li>
-                <li>Ir a <a href="/ui/fiscal/libro-iva" class="text-violet-600 underline font-bold">Fiscal → Libro IVA</a></li>
+                <li>Ir a <a href="/fiscal/libro-iva" class="text-violet-600 underline font-bold">Fiscal → Libro IVA</a></li>
                 <li>Seleccionar el <strong>período</strong> (ej: 2026-02 para febrero)</li>
                 <li>Revisar el <strong>resumen</strong>:
                     <ul>
@@ -299,7 +299,7 @@
             <ol class="space-y-2">
                 <li>Asegurate de que al facturar hayas seleccionado la <strong>jurisdicción</strong> correcta (CABA, Buenos Aires, etc.)</li>
                 <li>Importar las retenciones de SIRCREB (retenciones bancarias de IIBB) si las hay</li>
-                <li>Ir a <a href="/ui/fiscal/sifere" class="text-violet-600 underline font-bold">Fiscal → SIFERE</a></li>
+                <li>Ir a <a href="/fiscal/sifere" class="text-violet-600 underline font-bold">Fiscal → SIFERE</a></li>
                 <li>Seleccionar el <strong>período</strong></li>
                 <li>Revisar el <strong>prorrateo</strong> (distribución de ingresos por jurisdicción):
                     <ul>
@@ -324,7 +324,7 @@
         </h2>
         <div class="prose prose-sm max-w-none text-slate-700 dark:text-slate-200 space-y-3">
             <p>El sistema calcula automáticamente las fechas de vencimiento según la <strong>terminación de tu CUIT</strong>.</p>
-            <p>Accedé desde <a href="/ui/fiscal/vencimientos" class="text-violet-600 underline font-bold">Fiscal → Calendario</a> o desde el Dashboard.</p>
+            <p>Accedé desde <a href="/fiscal/vencimientos" class="text-violet-600 underline font-bold">Fiscal → Calendario</a> o desde el Dashboard.</p>
 
             <table class="w-full text-sm border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
                 <thead class="bg-slate-50 dark:bg-slate-800">
@@ -392,21 +392,21 @@
                         <span class="flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-full bg-emerald-600 text-white text-xs font-bold">1</span>
                         <div>
                             <strong>Verificar facturas emitidas</strong>
-                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Revisar en <a href="/ui/fiscal/comprobantes-venta" class="underline">Comprobantes de Venta</a> que no falte ninguna</p>
+                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Revisar en <a href="/fiscal/comprobantes-venta" class="underline">Comprobantes de Venta</a> que no falte ninguna</p>
                         </div>
                     </li>
                     <li class="flex items-start gap-3">
                         <span class="flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-full bg-emerald-600 text-white text-xs font-bold">2</span>
                         <div>
                             <strong>Cargar TODAS las compras del período</strong>
-                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Cada factura de proveedor en <a href="/ui/fiscal/comprobantes-compra/crear" class="underline">Comprobantes de Compra</a></p>
+                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Cada factura de proveedor en <a href="/fiscal/comprobantes-compra/crear" class="underline">Comprobantes de Compra</a></p>
                         </div>
                     </li>
                     <li class="flex items-start gap-3">
                         <span class="flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-full bg-emerald-600 text-white text-xs font-bold">3</span>
                         <div>
                             <strong>Importar retenciones</strong>
-                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Descargar CSV de <strong>Mis Retenciones</strong> (ARCA) y <strong>SIRCREB</strong> (banco), importarlos en <a href="/ui/fiscal/retenciones" class="underline">Importar Retenciones</a></p>
+                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Descargar CSV de <strong>Mis Retenciones</strong> (ARCA) y <strong>SIRCREB</strong> (banco), importarlos en <a href="/fiscal/retenciones" class="underline">Importar Retenciones</a></p>
                         </div>
                     </li>
                     <li class="flex items-start gap-3">
@@ -420,14 +420,14 @@
                         <span class="flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-full bg-emerald-600 text-white text-xs font-bold">5</span>
                         <div>
                             <strong>Generar y subir Libro IVA</strong>
-                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Desde <a href="/ui/fiscal/libro-iva" class="underline">Libro IVA</a>, descargar ZIP y subirlo a ARCA</p>
+                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Desde <a href="/fiscal/libro-iva" class="underline">Libro IVA</a>, descargar ZIP y subirlo a ARCA</p>
                         </div>
                     </li>
                     <li class="flex items-start gap-3">
                         <span class="flex-shrink-0 flex items-center justify-center h-6 w-6 rounded-full bg-emerald-600 text-white text-xs font-bold">6</span>
                         <div>
                             <strong>Generar y subir SIFERE</strong> (si tenés CM)
-                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Desde <a href="/ui/fiscal/sifere" class="underline">SIFERE</a>, descargar TXT e importar en SIFERE Web</p>
+                            <p class="text-sm font-normal text-slate-600 dark:text-slate-300 mt-0.5">Desde <a href="/fiscal/sifere" class="underline">SIFERE</a>, descargar TXT e importar en SIFERE Web</p>
                         </div>
                     </li>
                     <li class="flex items-start gap-3">
@@ -448,7 +448,7 @@
             </div>
 
             <div class="bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 rounded-xl p-3 text-violet-800 dark:text-violet-300 mt-3">
-                <i class="fas fa-calendar-check mr-1"></i> <strong>Fechas clave:</strong> Todo esto se hace entre el 1 y el 18-22 del mes siguiente (antes de que venzan las presentaciones). Chequeá el <a href="/ui/fiscal/vencimientos" class="underline font-bold">Calendario</a> para ver tus fechas exactas.
+                <i class="fas fa-calendar-check mr-1"></i> <strong>Fechas clave:</strong> Todo esto se hace entre el 1 y el 18-22 del mes siguiente (antes de que venzan las presentaciones). Chequeá el <a href="/fiscal/vencimientos" class="underline font-bold">Calendario</a> para ver tus fechas exactas.
             </div>
         </div>
     </div>
@@ -457,14 +457,14 @@
     <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6">
         <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100 mb-3"><i class="fas fa-database text-slate-400 mr-2"></i>Catálogos de Referencia</h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <a href="/ui/fiscal/alicuotas" class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+            <a href="/fiscal/alicuotas" class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
                 <span class="flex items-center justify-center h-10 w-10 rounded-lg bg-slate-100 dark:bg-slate-800"><i class="fas fa-percent text-slate-500 dark:text-slate-400"></i></span>
                 <div>
                     <div class="font-semibold text-sm text-slate-800 dark:text-slate-100">Alícuotas IVA</div>
                     <div class="text-xs text-slate-500 dark:text-slate-400">Tasas vigentes (0%, 2.5%, 5%, 10.5%, 21%, 27%)</div>
                 </div>
             </a>
-            <a href="/ui/fiscal/jurisdicciones" class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+            <a href="/fiscal/jurisdicciones" class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
                 <span class="flex items-center justify-center h-10 w-10 rounded-lg bg-slate-100 dark:bg-slate-800"><i class="fas fa-map-location-dot text-slate-500 dark:text-slate-400"></i></span>
                 <div>
                     <div class="font-semibold text-sm text-slate-800 dark:text-slate-100">Jurisdicciones</div>

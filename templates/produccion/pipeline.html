@@ -10,10 +10,10 @@
         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Flujo visual: Pendiente → Corte → Confección → Stock → Vendido</p>
     </div>
     <div class="flex items-center gap-3 mt-3 sm:mt-0">
-        <a href="/ui/produccion/unidades" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
+        <a href="/produccion/unidades" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
             <i class="fas fa-list"></i> Lista
         </a>
-        <a href="/ui/produccion/unidades/crear" class="flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
+        <a href="/produccion/unidades/crear" class="flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
             <i class="fas fa-plus"></i> Nueva Unidad
         </a>
     </div>
@@ -82,9 +82,9 @@
         <div class="bg-{{ col.color }}-50/30 border-x border-b border-{{ col.color }}-200 rounded-b-2xl p-3 space-y-2 min-h-[200px] flex-1">
             {% if col.items %}
                 <!-- Batch select form for this column -->
-                <form method="post" action="/ui/produccion/pipeline/avanzar-bulk" id="batch-form-{{ col.estado }}">
+                <form method="post" action="/produccion/pipeline/avanzar-bulk" id="batch-form-{{ col.estado }}">
                     
-                    <input type="hidden" name="next" value="/ui/produccion/pipeline{% if q %}?q={{ q }}{% endif %}{% if modelo_actual %}&modelo={{ modelo_actual }}{% endif %}">
+                    <input type="hidden" name="next" value="/produccion/pipeline{% if q %}?q={{ q }}{% endif %}{% if modelo_actual %}&modelo={{ modelo_actual }}{% endif %}">
 
                     {% for u in col.items %}
                     <!-- Unit Card -->
@@ -96,10 +96,10 @@
                                 <span class="text-xs text-slate-400 dark:text-slate-500 font-mono">#{{ u.pk }}</span>
                             </div>
                             <div class="flex gap-1 opacity-0 group-hover:opacity-100 transition">
-                                <a href="/ui/produccion/unidades/{{ u.pk }}/editar" class="text-slate-400 dark:text-slate-500 hover:text-indigo-600 text-xs" title="Editar">
+                                <a href="/produccion/unidades/{{ u.pk }}/editar" class="text-slate-400 dark:text-slate-500 hover:text-indigo-600 text-xs" title="Editar">
                                     <i class="fas fa-pen"></i>
                                 </a>
-                                <a href="/ui/auditoria?modelo=UnidadFisica" class="text-slate-400 dark:text-slate-500 hover:text-slate-600 text-xs" title="Historial">
+                                <a href="/auditoria?modelo=UnidadFisica" class="text-slate-400 dark:text-slate-500 hover:text-slate-600 text-xs" title="Historial">
                                     <i class="fas fa-clock-rotate-left"></i>
                                 </a>
                             </div>
@@ -197,7 +197,7 @@
         <div class="bg-white dark:bg-slate-900 rounded-xl shadow-sm border border-pink-200 dark:border-pink-800 p-3">
             <div class="flex items-start justify-between mb-2">
                 <span class="text-xs text-slate-400 dark:text-slate-500 font-mono">#{{ u.pk }}</span>
-                <a href="/ui/produccion/unidades/{{ u.pk }}/editar" class="text-slate-400 dark:text-slate-500 hover:text-indigo-600 text-xs"><i class="fas fa-pen"></i></a>
+                <a href="/produccion/unidades/{{ u.pk }}/editar" class="text-slate-400 dark:text-slate-500 hover:text-indigo-600 text-xs"><i class="fas fa-pen"></i></a>
             </div>
             <p class="font-semibold text-slate-800 dark:text-slate-100 text-sm">{{ u.modelo.nombre }}</p>
             <p class="text-xs text-slate-500 dark:text-slate-400">{{ u.modelo.talle }} · {{ u.modelo.color }}</p>
@@ -207,10 +207,10 @@
             </p>
             {% endif %}
             <div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 flex gap-2">
-                <form method="post" action="/ui/produccion/unidades/{{ u.pk }}/avanzar" class="flex-1">
+                <form method="post" action="/produccion/unidades/{{ u.pk }}/avanzar" class="flex-1">
                     
                     <input type="hidden" name="nuevo_estado" value="STOCK">
-                    <input type="hidden" name="next" value="/ui/produccion/pipeline">
+                    <input type="hidden" name="next" value="/produccion/pipeline">
                     <button type="submit" class="w-full bg-green-50 dark:bg-green-950/40 text-green-700 dark:text-green-300 text-xs font-bold py-1.5 rounded-lg hover:bg-green-100 transition">
                         <i class="fas fa-arrow-right mr-1"></i> Stock
                     </button>
@@ -234,7 +234,7 @@
         <form method="post" id="advance-form">
             
             <input type="hidden" name="nuevo_estado" id="modal-nuevo-estado">
-            <input type="hidden" name="next" value="/ui/produccion/pipeline{% if q %}?q={{ q }}{% endif %}{% if modelo_actual %}&modelo={{ modelo_actual }}{% endif %}">
+            <input type="hidden" name="next" value="/produccion/pipeline{% if q %}?q={{ q }}{% endif %}{% if modelo_actual %}&modelo={{ modelo_actual }}{% endif %}">
 
             <p class="text-sm text-slate-600 dark:text-slate-300 mb-4" id="modal-description"></p>
 

@@ -196,8 +196,9 @@ async fn require_auth(State(st): State<AppState>, mut req: Request, next: Next) 
             return next.run(req).await;
         }
     }
-    if req.uri().path().starts_with("/ui/") {
-        return axum::response::Redirect::to("/ui/login").into_response();
+    let p = req.uri().path();
+    if !p.starts_with("/api/") && !p.starts_with("/chat/api/") && !p.starts_with("/webhooks/") {
+        return axum::response::Redirect::to("/login").into_response();
     }
     (
         StatusCode::UNAUTHORIZED,
@@ -2083,7 +2084,7 @@ async fn ui_costos_fijos_post(
         f.notas.as_deref().unwrap_or(""),
     )
     .await?;
-    Ok(axum::response::Redirect::to("/ui/costos/fijos"))
+    Ok(axum::response::Redirect::to("/costos/fijos"))
 }
 
 async fn ui_costos_fijos_toggle_post(
@@ -2228,17 +2229,17 @@ async fn ui_admin_ajustes(
     let chat_bubbles_enabled = ui_floating.chat_bubbles_desktop || ui_floating.chat_bubbles_mobile;
     let home_default_url = chat2_routes::resolve_home_default_url(&st).await;
     let home_default_choices = vec![
-        serde_json::json!({ "value": "/ui/ventas", "label": "Ventas (Dashboard)" }),
-        serde_json::json!({ "value": "/ui/pedidos", "label": "Pedidos" }),
-        serde_json::json!({ "value": "/ui/talleres", "label": "Talleres" }),
-        serde_json::json!({ "value": "/ui/chat", "label": "Chat Center" }),
-        serde_json::json!({ "value": "/ui/insumos", "label": "Insumos" }),
-        serde_json::json!({ "value": "/ui/admin/modelos", "label": "Modelos y Stock" }),
-        serde_json::json!({ "value": "/ui/produccion/pipeline", "label": "Pipeline de Producción" }),
-        serde_json::json!({ "value": "/ui/meta", "label": "Meta Suite (IG/FB + Ads)" }),
-        serde_json::json!({ "value": "/ui/fiscal", "label": "Fiscal" }),
-        serde_json::json!({ "value": "/ui/ventas/reportes", "label": "Reportes" }),
-        serde_json::json!({ "value": "/ui/competencia", "label": "Competencia" }),
+        serde_json::json!({ "value": "/ventas", "label": "Ventas (Dashboard)" }),
+        serde_json::json!({ "value": "/pedidos", "label": "Pedidos" }),
+        serde_json::json!({ "value": "/talleres", "label": "Talleres" }),
+        serde_json::json!({ "value": "/chat", "label": "Chat Center" }),
+        serde_json::json!({ "value": "/insumos", "label": "Insumos" }),
+        serde_json::json!({ "value": "/admin/modelos", "label": "Modelos y Stock" }),
+        serde_json::json!({ "value": "/produccion/pipeline", "label": "Pipeline de Producción" }),
+        serde_json::json!({ "value": "/meta", "label": "Meta Suite (IG/FB + Ads)" }),
+        serde_json::json!({ "value": "/fiscal", "label": "Fiscal" }),
+        serde_json::json!({ "value": "/ventas/reportes", "label": "Reportes" }),
+        serde_json::json!({ "value": "/competencia", "label": "Competencia" }),
     ];
     let cache_stats = st.cache.stats();
 
@@ -2667,11 +2668,11 @@ async fn api_docs() -> impl IntoResponse {
         "service": "koux-api",
         "version": "0.1.0",
         "ui_routes": [
-            "/ui/dashboard", "/ui/stock", "/ui/stock/reconciliar-preview",
-            "/ui/talleres", "/ui/auditoria", "/ui/ventas", "/ui/competencia",
-            "/ui/competencia/explorar", "/ui/notificaciones",
-            "/ui/notificaciones/configuracion", "/ui/pedidos", "/ui/proveedores",
-            "/ui/ml", "/ui/fiscal", "/ui/costos", "/ui/login"
+            "/dashboard", "/stock", "/stock/reconciliar-preview",
+            "/talleres", "/auditoria", "/ventas", "/competencia",
+            "/competencia/explorar", "/notificaciones",
+            "/notificaciones/configuracion", "/pedidos", "/proveedores",
+            "/ml", "/fiscal", "/costos", "/login"
         ],
         "mcp_tools_count": 79
     }))
@@ -4466,7 +4467,7 @@ async fn ui_ventas_clientes_post(
         f.es_mayorista.is_some(),
     )
     .await?;
-    Ok(axum::response::Redirect::to("/ui/ventas/clientes"))
+    Ok(axum::response::Redirect::to("/ventas/clientes"))
 }
 
 
@@ -4875,9 +4876,9 @@ async fn ui_fiscal_vencimientos(
             "ARCA / SIFERE"
         };
         let url_accion = if lower.contains("iibb") || lower.contains("sifere") || lower.contains("agip") || lower.contains("arba") {
-            Some(format!("/ui/fiscal/sifere?periodo={}", pf))
+            Some(format!("/fiscal/sifere?periodo={}", pf))
         } else if lower.contains("iva") {
-            Some(format!("/ui/fiscal/libro-iva?periodo={}", pf))
+            Some(format!("/fiscal/libro-iva?periodo={}", pf))
         } else {
             None
         };
@@ -5612,7 +5613,7 @@ async fn ui_fiscal_comprobante_compra_crear_get(
             app_name => "Koux Flexible",
             username => "Koux",
             form_title => "Nuevo Comprobante de Compra",
-            action_url => "/ui/fiscal/comprobantes-compra/crear",
+            action_url => "/fiscal/comprobantes-compra/crear",
             comp => serde_json::json!({
                 "tipo": 1, "punto_venta": 1, "numero": 1,
                 "fecha_emision": today, "fecha_contable": today,
@@ -5635,7 +5636,7 @@ async fn ui_fiscal_comprobante_compra_crear_post(
 ) -> Result<axum::response::Redirect, ApiError> {
     let input: koux_db::ComprobanteCompraInput = f.into();
     koux_db::fiscal_crear_comprobante_compra(&st.pool, &input, Some(sess.user_id)).await?;
-    Ok(axum::response::Redirect::to("/ui/fiscal/comprobantes-compra"))
+    Ok(axum::response::Redirect::to("/fiscal/comprobantes-compra"))
 }
 
 async fn ui_fiscal_comprobante_compra_editar_get(
@@ -5651,7 +5652,7 @@ async fn ui_fiscal_comprobante_compra_editar_get(
             app_name => "Koux Flexible",
             username => "Koux",
             form_title => format!("Editar Comprobante Compra #{}", id),
-            action_url => format!("/ui/fiscal/comprobantes-compra/{id}/editar"),
+            action_url => format!("/fiscal/comprobantes-compra/{id}/editar"),
             comp => c,
         ))
         .map_err(anyhow::Error::from)?;
@@ -5665,7 +5666,7 @@ async fn ui_fiscal_comprobante_compra_editar_post(
 ) -> Result<axum::response::Redirect, ApiError> {
     let input: koux_db::ComprobanteCompraInput = f.into();
     koux_db::fiscal_actualizar_comprobante_compra(&st.pool, id, &input).await?;
-    Ok(axum::response::Redirect::to("/ui/fiscal/comprobantes-compra"))
+    Ok(axum::response::Redirect::to("/fiscal/comprobantes-compra"))
 }
 
 async fn ui_fiscal_comprobante_compra_eliminar_post(
@@ -5786,7 +5787,7 @@ async fn ui_fiscal_retencion_crear_get(
             app_name => "Koux Flexible",
             username => "Koux",
             form_title => "Nueva Retención Sufrida",
-            action_url => "/ui/fiscal/retenciones/crear",
+            action_url => "/fiscal/retenciones/crear",
             jurisdicciones => jurisdicciones,
             ret => serde_json::json!({
                 "fecha": today, "tipo_impuesto": "IIBB", "tipo_operacion": "RET",
@@ -5805,7 +5806,7 @@ async fn ui_fiscal_retencion_crear_post(
 ) -> Result<axum::response::Redirect, ApiError> {
     let input: koux_db::RetencionSufridaInput = f.into();
     koux_db::fiscal_crear_retencion(&st.pool, &input).await?;
-    Ok(axum::response::Redirect::to("/ui/fiscal/retenciones"))
+    Ok(axum::response::Redirect::to("/fiscal/retenciones"))
 }
 
 async fn ui_fiscal_retencion_editar_get(
@@ -5822,7 +5823,7 @@ async fn ui_fiscal_retencion_editar_get(
             app_name => "Koux Flexible",
             username => "Koux",
             form_title => format!("Editar Retención #{}", id),
-            action_url => format!("/ui/fiscal/retenciones/{id}/editar"),
+            action_url => format!("/fiscal/retenciones/{id}/editar"),
             jurisdicciones => jurisdicciones,
             ret => ret,
         ))
@@ -5837,7 +5838,7 @@ async fn ui_fiscal_retencion_editar_post(
 ) -> Result<axum::response::Redirect, ApiError> {
     let input: koux_db::RetencionSufridaInput = f.into();
     koux_db::fiscal_actualizar_retencion(&st.pool, id, &input).await?;
-    Ok(axum::response::Redirect::to("/ui/fiscal/retenciones"))
+    Ok(axum::response::Redirect::to("/fiscal/retenciones"))
 }
 
 async fn ui_fiscal_retencion_eliminar_post(
@@ -6688,7 +6689,7 @@ async fn ui_logout() -> Response {
                 axum::http::header::SET_COOKIE,
                 "koux_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0".to_string(),
             ),
-            (axum::http::header::LOCATION, "/ui/login".to_string()),
+            (axum::http::header::LOCATION, "/login".to_string()),
         ],
         "",
     )
@@ -7612,7 +7613,7 @@ async fn ui_talleres_post(
                 .bind(uid).execute(&st.pool).await?;
         }
     }
-    Ok(axum::response::Redirect::to("/ui/talleres").into_response())
+    Ok(axum::response::Redirect::to("/talleres").into_response())
 }
 
 async fn ui_partials_talleres_menu(State(st): State<AppState>) -> Result<Html<String>, ApiError> {
@@ -7633,7 +7634,7 @@ async fn ui_partials_talleres_menu(State(st): State<AppState>) -> Result<Html<St
             _ => "bg-indigo-400",
         };
         out.push_str(&format!(
-            "<a href=\"/ui/talleres/{id}\" class=\"group flex items-center gap-2 px-3 py-2 text-[13px] rounded-r-lg transition-all duration-150 -ml-[2px] border-l-2 border-transparent text-slate-500 hover:border-indigo-400/50 hover:bg-slate-800 hover:text-white\"><span class=\"w-1.5 h-1.5 rounded-full shrink-0 {dot}\"></span><span class=\"truncate\">{nombre}</span></a>"
+            "<a href=\"/talleres/{id}\" class=\"group flex items-center gap-2 px-3 py-2 text-[13px] rounded-r-lg transition-all duration-150 -ml-[2px] border-l-2 border-transparent text-slate-500 hover:border-indigo-400/50 hover:bg-slate-800 hover:text-white\"><span class=\"w-1.5 h-1.5 rounded-full shrink-0 {dot}\"></span><span class=\"truncate\">{nombre}</span></a>"
         ));
     }
     Ok(Html(out))
@@ -8003,7 +8004,7 @@ async fn ui_taller_detail_post(
                 .bind(tid).bind(std_f).bind(uid).execute(&st.pool).await?;
         }
     }
-    Ok(axum::response::Redirect::to(&format!("/ui/talleres/{id}")).into_response())
+    Ok(axum::response::Redirect::to(&format!("/talleres/{id}")).into_response())
 }
 
 async fn ui_taller_detail_accion_post(
@@ -9315,7 +9316,7 @@ async fn ui_competencia_importar_post(
     let records: Vec<koux_db::CompetitorImportRecord> = serde_json::from_str(&records_json)?;
     koux_db::competencia_import_records(&st.pool, &records, &fuente, "Importado vía web Rust", false)
         .await?;
-    Ok(axum::response::Redirect::to("/ui/competencia").into_response())
+    Ok(axum::response::Redirect::to("/competencia").into_response())
 }
 
 #[derive(Deserialize)]
@@ -9516,14 +9517,14 @@ async fn ui_notificaciones_leer_post(
         .bind(f.id)
         .execute(&st.pool)
         .await?;
-    Ok(axum::response::Redirect::to("/ui/notificaciones").into_response())
+    Ok(axum::response::Redirect::to("/notificaciones").into_response())
 }
 
 async fn ui_notificaciones_leer_todas_post(State(st): State<AppState>) -> Result<Response, ApiError> {
     sqlx::query("UPDATE notificaciones_notificacion SET leida = 1 WHERE leida = 0")
         .execute(&st.pool)
         .await?;
-    Ok(axum::response::Redirect::to("/ui/notificaciones").into_response())
+    Ok(axum::response::Redirect::to("/notificaciones").into_response())
 }
 
 #[derive(Deserialize)]
@@ -10897,7 +10898,7 @@ async fn ui_pedidos_detalle_post(
     }
 
     tx.commit().await?;
-    Ok(axum::response::Redirect::to(&format!("/ui/pedidos/{id}")).into_response())
+    Ok(axum::response::Redirect::to(&format!("/pedidos/{id}")).into_response())
 }
 
 async fn ui_pedidos_entregar_post(
@@ -10916,7 +10917,7 @@ async fn ui_pedidos_entregar_post(
             .execute(&st.pool)
             .await?;
     }
-    Ok(axum::response::Redirect::to(&format!("/ui/pedidos/{id}")).into_response())
+    Ok(axum::response::Redirect::to(&format!("/pedidos/{id}")).into_response())
 }
 
 async fn ui_pedidos_pago_add_post(
@@ -10951,7 +10952,7 @@ async fn ui_pedidos_pago_add_post(
         .execute(&st.pool)
         .await?;
     }
-    Ok(axum::response::Redirect::to(&format!("/ui/pedidos/{id}")).into_response())
+    Ok(axum::response::Redirect::to(&format!("/pedidos/{id}")).into_response())
 }
 
 async fn ui_pedidos_pago_del_post(
@@ -10963,7 +10964,7 @@ async fn ui_pedidos_pago_del_post(
         .bind(id)
         .execute(&st.pool)
         .await?;
-    Ok(axum::response::Redirect::to(&format!("/ui/pedidos/{id}")).into_response())
+    Ok(axum::response::Redirect::to(&format!("/pedidos/{id}")).into_response())
 }
 
 async fn ui_pedidos_img_del_post(
@@ -10975,7 +10976,7 @@ async fn ui_pedidos_img_del_post(
         .bind(id)
         .execute(&st.pool)
         .await?;
-    Ok(axum::response::Redirect::to(&format!("/ui/pedidos/{id}")).into_response())
+    Ok(axum::response::Redirect::to(&format!("/pedidos/{id}")).into_response())
 }
 
 async fn ui_pedidos_envio_avanzar_post(
@@ -11019,7 +11020,7 @@ async fn ui_pedidos_envio_avanzar_post(
         .execute(&st.pool)
         .await?;
     }
-    Ok(axum::response::Redirect::to(&format!("/ui/pedidos/{id}")).into_response())
+    Ok(axum::response::Redirect::to(&format!("/pedidos/{id}")).into_response())
 }
 
 async fn ui_detalle_eliminar_json_post(
@@ -11043,16 +11044,16 @@ async fn ui_detalle_accion_redirect_post(
         .await?
         .unwrap_or(0);
     if pedido_id > 0 {
-        Ok(axum::response::Redirect::to(&format!("/ui/pedidos/{pedido_id}")).into_response())
+        Ok(axum::response::Redirect::to(&format!("/pedidos/{pedido_id}")).into_response())
     } else {
-        Ok(axum::response::Redirect::to("/ui/pedidos").into_response())
+        Ok(axum::response::Redirect::to("/pedidos").into_response())
     }
 }
 
 async fn ui_pedido_redirect_self_post(
     axum::extract::Path(id): axum::extract::Path<i64>,
 ) -> Response {
-    axum::response::Redirect::to(&format!("/ui/pedidos/{id}")).into_response()
+    axum::response::Redirect::to(&format!("/pedidos/{id}")).into_response()
 }
 
 async fn ui_pedido_desvincular_ext_post(
@@ -11064,7 +11065,7 @@ async fn ui_pedido_desvincular_ext_post(
         .bind(id)
         .execute(&st.pool)
         .await?;
-    Ok(axum::response::Redirect::to(&format!("/ui/pedidos/{id}")).into_response())
+    Ok(axum::response::Redirect::to(&format!("/pedidos/{id}")).into_response())
 }
 
 #[derive(Deserialize)]
@@ -12178,7 +12179,7 @@ async fn ui_admin_configuracion_fiscal_post(
             .await?;
     }
 
-    Ok(axum::response::Redirect::to("/ui/admin/configuracion-fiscal"))
+    Ok(axum::response::Redirect::to("/admin/configuracion-fiscal"))
 }
 
 
@@ -12535,7 +12536,7 @@ async fn ui_ventas_nuevo_pedido_post(
         let pid =
             koux_db::ventas_crear_pedido_multi_item(&st.pool, &input, Some(sess.user_id)).await?;
         return Ok(Html(format!(
-            "<div class=\"alert alert-success text-xs\"><span>Pedido <strong>#{pid}</strong> creado para {} (${total}) — <a href=\"/ui/pedidos/{pid}\" class=\"underline font-bold\">Ver Ficha</a></span></div>",
+            "<div class=\"alert alert-success text-xs\"><span>Pedido <strong>#{pid}</strong> creado para {} (${total}) — <a href=\"/pedidos/{pid}\" class=\"underline font-bold\">Ver Ficha</a></span></div>",
             f.nombre_comprador
         ))
         .into_response());
@@ -12913,7 +12914,7 @@ async fn ui_ventas_nuevo_pedido_post(
     }
 
     tx.commit().await?;
-    Ok(axum::response::Redirect::to(&format!("/ui/pedidos/{pedido_id}")).into_response())
+    Ok(axum::response::Redirect::to(&format!("/pedidos/{pedido_id}")).into_response())
 }
 
 #[derive(Deserialize)]
@@ -13200,7 +13201,7 @@ async fn ui_admin_modelo_ficha(
     }
 
     let titulo = format!("Editar {}", nombre);
-    let form_action = format!("/ui/admin/modelos/{}/editar", id);
+    let form_action = format!("/admin/modelos/{}/editar", id);
     let tmpl = st.tpl.get_template("produccion/modelo_ficha.html").map_err(anyhow::Error::from)?;
     let html = tmpl
         .render(minijinja::context!(
@@ -13244,7 +13245,7 @@ async fn ui_admin_modelo_nuevo_get(
             username => "Koux",
             titulo => "Nuevo Modelo",
             is_edit => false,
-            form_action => "/ui/admin/modelos/crear",
+            form_action => "/admin/modelos/crear",
             modelo => Option::<serde_json::Value>::None,
         ))
         .map_err(anyhow::Error::from)?;
@@ -13348,7 +13349,7 @@ async fn ui_admin_modelo_editar_post(
     .execute(&st.pool)
     .await;
 
-    Ok(axum::response::Redirect::to(&format!("/ui/admin/modelos/{}", id)))
+    Ok(axum::response::Redirect::to(&format!("/admin/modelos/{}", id)))
 }
 
 async fn ui_admin_modelo_agregar_color_post(
@@ -13358,7 +13359,7 @@ async fn ui_admin_modelo_agregar_color_post(
 ) -> Result<axum::response::Redirect, ApiError> {
     let nuevo_color = form.get("nuevo_color").map(|s| s.trim().to_string()).unwrap_or_default();
     if nuevo_color.is_empty() {
-        return Ok(axum::response::Redirect::to(&format!("/ui/admin/modelos/{}", id)));
+        return Ok(axum::response::Redirect::to(&format!("/admin/modelos/{}", id)));
     }
     let res = sqlx::query(
         "INSERT INTO produccion_modelo \
@@ -13375,7 +13376,7 @@ async fn ui_admin_modelo_agregar_color_post(
     .execute(&st.pool)
     .await?;
     let new_id = res.last_insert_id();
-    Ok(axum::response::Redirect::to(&format!("/ui/admin/modelos/{}", new_id)))
+    Ok(axum::response::Redirect::to(&format!("/admin/modelos/{}", new_id)))
 }
 
 async fn ui_admin_modelo_eliminar_confirm_get(
@@ -13396,7 +13397,7 @@ async fn ui_admin_modelo_eliminar_confirm_get(
             username => "Koux",
             tipo => "Modelo",
             objeto => format!("{} — {}", nombre, color),
-            cancel_url => format!("/ui/admin/modelos/{}", id),
+            cancel_url => format!("/admin/modelos/{}", id),
         ))
         .map_err(anyhow::Error::from)?;
     Ok(Html(html))
@@ -13556,7 +13557,7 @@ async fn ui_admin_modelo_duplicar_post(
     .await?;
     let new_id = res.last_insert_id();
     Ok(Html(format!(
-        "<span class=\"text-emerald-600 font-semibold\">Variante creada: <a href=\"/ui/admin/modelos/{new_id}\" class=\"underline\">Modelo #{new_id}</a> ({} {}).</span>",
+        "<span class=\"text-emerald-600 font-semibold\">Variante creada: <a href=\"/admin/modelos/{new_id}\" class=\"underline\">Modelo #{new_id}</a> ({} {}).</span>",
         f.talle.trim(), f.color.trim()
     )).into_response())
 }
@@ -13572,7 +13573,7 @@ async fn ui_admin_modelo_eliminar_post(
         .execute(&st.pool)
         .await?;
     Ok((
-        [(axum::http::header::HeaderName::from_static("hx-redirect"), "/ui/admin/modelos")],
+        [(axum::http::header::HeaderName::from_static("hx-redirect"), "/admin/modelos")],
         Html("<span class=\"text-amber-600\">Modelo eliminado</span>".to_string()),
     ).into_response())
 }
@@ -14483,7 +14484,7 @@ async fn ui_importaciones_ml_bulk_post(
             }
         }
     }
-    Ok(axum::response::Redirect::to("/ui/importaciones/mercadolibre"))
+    Ok(axum::response::Redirect::to("/importaciones/mercadolibre"))
 }
 
 async fn ui_importaciones_woo_bulk_post(
@@ -14511,7 +14512,7 @@ async fn ui_importaciones_woo_bulk_post(
             }
         }
     }
-    Ok(axum::response::Redirect::to("/ui/importaciones/woocommerce"))
+    Ok(axum::response::Redirect::to("/importaciones/woocommerce"))
 }
 
 async fn ui_unidad_nueva_get(State(st): State<AppState>) -> Result<Html<String>, ApiError> {
@@ -14564,7 +14565,7 @@ async fn ui_unidad_nueva_post(
     .bind(est)
     .execute(&st.pool)
     .await?;
-    Ok(axum::response::Redirect::to("/ui/stock/unidades"))
+    Ok(axum::response::Redirect::to("/stock/unidades"))
 }
 
 async fn ui_unidad_editar_get(
@@ -14671,7 +14672,7 @@ async fn ui_unidad_editar_post(
     .bind(id)
     .execute(&st.pool)
     .await?;
-    Ok(axum::response::Redirect::to("/ui/stock/unidades"))
+    Ok(axum::response::Redirect::to("/stock/unidades"))
 }
 
 async fn ui_enviar_a_corte_get(State(st): State<AppState>) -> Result<Html<String>, ApiError> {
@@ -14802,7 +14803,7 @@ async fn ui_enviar_a_corte_post(
             }
         }
     }
-    Ok(axum::response::Redirect::to("/ui/talleres"))
+    Ok(axum::response::Redirect::to("/talleres"))
 }
 
 async fn ui_enviar_a_confeccion_get(State(st): State<AppState>) -> Result<Html<String>, ApiError> {
@@ -14894,7 +14895,7 @@ async fn ui_enviar_a_confeccion_post(
         .execute(&st.pool)
         .await?;
     }
-    Ok(axum::response::Redirect::to("/ui/talleres"))
+    Ok(axum::response::Redirect::to("/talleres"))
 }
 
 #[derive(Deserialize)]
@@ -14962,7 +14963,7 @@ async fn ui_insumos_nuevo_post(
     .bind(prov_id)
     .execute(&st.pool)
     .await?;
-    Ok(axum::response::Redirect::to("/ui/insumos").into_response())
+    Ok(axum::response::Redirect::to("/insumos").into_response())
 }
 
 async fn ui_insumos_editar_get(
@@ -15008,7 +15009,7 @@ async fn ui_insumos_editar_post(
 ) -> Result<axum::response::Response, ApiError> {
     let nom = f.nombre.trim();
     if nom.is_empty() {
-        return Ok(axum::response::Redirect::to(&format!("/ui/insumos/{}/editar", id)).into_response());
+        return Ok(axum::response::Redirect::to(&format!("/insumos/{}/editar", id)).into_response());
     }
     let desc = f.descripcion.as_deref().unwrap_or("").trim();
     let um = f.unidad_medida.trim();
@@ -15035,7 +15036,7 @@ async fn ui_insumos_editar_post(
     .bind(id)
     .execute(&st.pool)
     .await?;
-    Ok(axum::response::Redirect::to("/ui/insumos").into_response())
+    Ok(axum::response::Redirect::to("/insumos").into_response())
 }
 
 async fn ui_insumos_eliminar_get(
@@ -15056,7 +15057,7 @@ async fn ui_insumos_eliminar_get(
             username => "Koux",
             tipo => "Insumo",
             objeto => nombre,
-            cancel_url => "/ui/insumos",
+            cancel_url => "/insumos",
         ))
         .map_err(anyhow::Error::from)?;
     Ok(Html(html))
@@ -15070,7 +15071,7 @@ async fn ui_insumos_eliminar_post(
         .bind(id)
         .execute(&st.pool)
         .await?;
-    Ok(axum::response::Redirect::to("/ui/insumos"))
+    Ok(axum::response::Redirect::to("/insumos"))
 }
 
 async fn ui_insumos_precio_post(
@@ -15248,7 +15249,7 @@ async fn ui_ventas_costos_envio_post(
             .await;
         }
     }
-    Ok(axum::response::Redirect::to("/ui/ventas/costos-envio"))
+    Ok(axum::response::Redirect::to("/ventas/costos-envio"))
 }
 
 async fn ui_importaciones_ml(State(st): State<AppState>) -> Result<Html<String>, ApiError> {
@@ -15916,7 +15917,7 @@ async fn pwa_manifest() -> impl IntoResponse {
     axum::Json(serde_json::json!({
         "name": "Koux Flexible",
         "short_name": "Koux",
-        "start_url": "/ui/ventas",
+        "start_url": "/ventas",
         "display": "standalone",
         "background_color": "#0f172a",
         "theme_color": "#4f46e5",
@@ -16449,7 +16450,7 @@ async fn ui_pedidos_eliminar_post(
         .execute(&st.pool)
         .await?;
     Ok((
-        [(axum::http::header::HeaderName::from_static("hx-redirect"), "/ui/pedidos")],
+        [(axum::http::header::HeaderName::from_static("hx-redirect"), "/pedidos")],
         Html(format!("<span class=\"text-amber-600\">Pedido #{id} enviado a papelera.</span>")),
     ).into_response())
 }
@@ -16536,7 +16537,7 @@ async fn ui_ventas_remito_mayorista_crear_post(
             .await?;
     }
     Ok((
-        [(axum::http::header::HeaderName::from_static("hx-redirect"), format!("/ui/ventas/remitos/{remito_id}"))],
+        [(axum::http::header::HeaderName::from_static("hx-redirect"), format!("/ventas/remitos/{remito_id}"))],
         Html(format!("<span class=\"text-emerald-600 font-semibold\">Remito #{remito_id} creado.</span>")),
     ).into_response())
 }
@@ -16904,7 +16905,7 @@ async fn ui_ventas_reportes_mes_detalle(
             "costo_total": costo_total,
             "ganancia": ganancia,
             "unidades": units,
-            "url": format!("/ui/pedidos/{}", pid),
+            "url": format!("/pedidos/{}", pid),
         }));
     }
 
@@ -17250,7 +17251,7 @@ async fn ui_admin_tipo_cambio_post(
             .execute(&st.pool)
             .await?;
     }
-    Ok(axum::response::Redirect::to("/ui/admin/tipo-cambio"))
+    Ok(axum::response::Redirect::to("/admin/tipo-cambio"))
 }
 
 async fn ui_admin_tipo_cambio_crear_get(
@@ -17340,7 +17341,7 @@ async fn ui_admin_tipo_cambio_editar_post(
     .bind(id)
     .execute(&st.pool)
     .await?;
-    Ok(axum::response::Redirect::to("/ui/admin/tipo-cambio"))
+    Ok(axum::response::Redirect::to("/admin/tipo-cambio"))
 }
 
 async fn ui_admin_tipo_cambio_eliminar_get(
@@ -17370,7 +17371,7 @@ async fn ui_admin_tipo_cambio_eliminar_get(
             username => "Koux",
             tipo => "Tipo de Cambio",
             objeto => objeto,
-            cancel_url => "/ui/admin/tipo-cambio",
+            cancel_url => "/admin/tipo-cambio",
         ))
         .map_err(anyhow::Error::from)?;
     Ok(Html(html))
@@ -17384,7 +17385,7 @@ async fn ui_admin_tipo_cambio_eliminar(
         .bind(id)
         .execute(&st.pool)
         .await?;
-    Ok(axum::response::Redirect::to("/ui/admin/tipo-cambio"))
+    Ok(axum::response::Redirect::to("/admin/tipo-cambio"))
 }
 
 async fn ui_admin_costos_masivos_get(
@@ -17664,7 +17665,7 @@ async fn ui_admin_costos_masivos_post(
         }
     }
 
-    Ok(axum::response::Redirect::to("/ui/admin/costos-masivos"))
+    Ok(axum::response::Redirect::to("/admin/costos-masivos"))
 }
 
 #[tokio::main]
@@ -17758,7 +17759,7 @@ async fn main() -> Result<()> {
         .route("/api/fiscal/retenciones", get(fiscal_retenciones))
         .route("/api/fiscal/conciliacion-retenciones", get(fiscal_conciliacion_retenciones))
         .route("/api/fiscal/emitir-preview", get(fiscal_emitir_preview))
-        .route("/ui/dashboard", get(ui_dashboard))
+        .route("/dashboard", get(ui_dashboard))
         .route("/api/prod/talleres", get(prod_talleres))
         .route("/api/prod/insumos-criticos", get(prod_insumos_criticos))
         .route("/api/prod/pipeline", get(prod_pipeline))
@@ -17797,140 +17798,140 @@ async fn main() -> Result<()> {
         .route("/api/chat/leer", get(chat_leer))
         .route("/api/mkt/inactivos", get(mkt_inactivos))
         .route("/api/ventas/devoluciones", get(ventas_devoluciones))
-        .route("/ui/stock", get(ui_stock))
-        .route("/ui/depositos", get(ui_depositos))
-        .route("/ui/depositos/{id}", get(ui_deposito_detail))
+        .route("/stock", get(ui_stock))
+        .route("/depositos", get(ui_depositos))
+        .route("/depositos/{id}", get(ui_deposito_detail))
         .route("/produccion/depositos/{id}", get(ui_deposito_detail))
         .route("/produccion/depositos/{id}/", get(ui_deposito_detail))
-        .route("/ui/depositos/crear", post(ui_deposito_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_deposito"), require_perm_mw)))
-        .route("/ui/depositos/transferir", post(ui_deposito_transferir_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_unidadfisica"), require_perm_mw)))
-        .route("/ui/unidades/{id}/imprimir-corte", get(ui_unidad_imprimir_corte))
+        .route("/depositos/crear", post(ui_deposito_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_deposito"), require_perm_mw)))
+        .route("/depositos/transferir", post(ui_deposito_transferir_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_unidadfisica"), require_perm_mw)))
+        .route("/unidades/{id}/imprimir-corte", get(ui_unidad_imprimir_corte))
         .route("/produccion/unidades/{id}/imprimir-corte/", get(ui_unidad_imprimir_corte))
-        .route("/ui/talleres/pagos/{id}/comprobante", get(ui_taller_pago_comprobante))
+        .route("/talleres/pagos/{id}/comprobante", get(ui_taller_pago_comprobante))
         .route("/produccion/pagos/{id}/comprobante/", get(ui_taller_pago_comprobante))
-        .route("/ui/talleres", get(ui_talleres).post(ui_talleres_post))
-        .route("/ui/partials/talleres-menu", get(ui_partials_talleres_menu))
-        .route("/ui/talleres/{id}", get(ui_taller_detail).post(ui_taller_detail_post))
-        .route("/ui/talleres/{id}/accion", post(ui_taller_detail_accion_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_unidadfisica"), require_perm_mw)))
+        .route("/talleres", get(ui_talleres).post(ui_talleres_post))
+        .route("/partials/talleres-menu", get(ui_partials_talleres_menu))
+        .route("/talleres/{id}", get(ui_taller_detail).post(ui_taller_detail_post))
+        .route("/talleres/{id}/accion", post(ui_taller_detail_accion_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_unidadfisica"), require_perm_mw)))
         .route("/produccion/talleres/{id}", get(ui_taller_detail))
         .route("/produccion/talleres/{id}/", get(ui_taller_detail))
-        .route("/ui/talleres/crear", post(ui_talleres_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_taller"), require_perm_mw)))
-        .route("/ui/talleres/asignar", post(ui_talleres_asignar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_unidadfisica"), require_perm_mw)))
-        .route("/ui/talleres/asignar-lote", post(ui_talleres_asignar_lote_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_unidadfisica"), require_perm_mw)))
-        .route("/ui/talleres/remitos", get(ui_talleres_remitos).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_remitotaller"), require_perm_mw)))
-        .route("/ui/talleres/remitos/{id}", get(ui_taller_remito_ver).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_remitotaller"), require_perm_mw)))
+        .route("/talleres/crear", post(ui_talleres_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_taller"), require_perm_mw)))
+        .route("/talleres/asignar", post(ui_talleres_asignar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_unidadfisica"), require_perm_mw)))
+        .route("/talleres/asignar-lote", post(ui_talleres_asignar_lote_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_unidadfisica"), require_perm_mw)))
+        .route("/talleres/remitos", get(ui_talleres_remitos).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_remitotaller"), require_perm_mw)))
+        .route("/talleres/remitos/{id}", get(ui_taller_remito_ver).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_remitotaller"), require_perm_mw)))
         .route("/produccion/talleres/remitos/{id}/ver/", get(ui_taller_remito_ver).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_remitotaller"), require_perm_mw)))
-        .route("/ui/talleres/remitos/{id}/eliminar", post(ui_taller_remito_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_remitotaller"), require_perm_mw)))
-        .route("/ui/talleres/remitos/generar", post(ui_talleres_remitos_generar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_remitotaller"), require_perm_mw)))
-        .route("/ui/talleres/pago", post(ui_talleres_pago_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_pagotaller"), require_perm_mw)))
-        .route("/ui/talleres/pago/{id}/eliminar", post(ui_talleres_pago_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_pagotaller"), require_perm_mw)))
-        .route("/ui/talleres/configuracion", get(ui_talleres_configuracion_get))
+        .route("/talleres/remitos/{id}/eliminar", post(ui_taller_remito_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_remitotaller"), require_perm_mw)))
+        .route("/talleres/remitos/generar", post(ui_talleres_remitos_generar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_remitotaller"), require_perm_mw)))
+        .route("/talleres/pago", post(ui_talleres_pago_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_pagotaller"), require_perm_mw)))
+        .route("/talleres/pago/{id}/eliminar", post(ui_talleres_pago_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_pagotaller"), require_perm_mw)))
+        .route("/talleres/configuracion", get(ui_talleres_configuracion_get))
         .route("/produccion/talleres/configuracion/", get(ui_talleres_configuracion_get))
-        .route("/ui/talleres/configuracion/{id}", post(ui_talleres_configuracion_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_taller"), require_perm_mw)))
-        .route("/ui/auditoria", get(ui_auditoria))
-        .route("/ui/auditoria/exportar", get(ui_auditoria_exportar))
+        .route("/talleres/configuracion/{id}", post(ui_talleres_configuracion_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_taller"), require_perm_mw)))
+        .route("/auditoria", get(ui_auditoria))
+        .route("/auditoria/exportar", get(ui_auditoria_exportar))
         .route("/auditoria/exportar/", get(ui_auditoria_exportar))
-        .route("/ui/auditoria/detalle", get(ui_auditoria_detalle))
-        .route("/ui/ventas", get(ui_ventas))
-        .route("/ui/competencia", get(ui_competencia))
-        .route("/ui/competencia/exportar", get(ui_competencia_exportar))
+        .route("/auditoria/detalle", get(ui_auditoria_detalle))
+        .route("/ventas", get(ui_ventas))
+        .route("/competencia", get(ui_competencia))
+        .route("/competencia/exportar", get(ui_competencia_exportar))
         .route("/reportes/competencia/exportar-excel/", get(ui_competencia_exportar))
-        .route("/ui/produccion/etiqueta-custom", get(ui_produccion_etiqueta_custom))
+        .route("/produccion/etiqueta-custom", get(ui_produccion_etiqueta_custom))
         .route("/produccion/etiqueta-custom/", get(ui_produccion_etiqueta_custom))
-        .route("/ui/notificaciones", get(ui_notificaciones))
-        .route("/ui/pedidos", get(ui_pedidos))
-        .route("/ui/pedidos/{id}", get(ui_pedidos_detalle).post(ui_pedidos_detalle_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/{id}/entregar", post(ui_pedidos_entregar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/{id}/pagos/agregar", post(ui_pedidos_pago_add_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/{id}/pagos/{pago_id}/eliminar", post(ui_pedidos_pago_del_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/{id}/imagenes", post(ui_pedidos_imagenes_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/{id}/imagenes/{img_id}/eliminar", post(ui_pedidos_img_del_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/{id}/envio-avanzar", post(ui_pedidos_envio_avanzar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/{id}/vincular-externo", post(ui_pedido_redirect_self_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/{id}/desvincular-externo/{vid}", post(ui_pedido_desvincular_ext_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/{id}/convertir-a-arreglo", post(ui_pedido_redirect_self_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/detalles/{detalle_id}/eliminar", post(ui_detalle_eliminar_json_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/detalles/{detalle_id}/arreglo", post(ui_detalle_accion_redirect_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/detalles/{detalle_id}/enviar-a-corte", post(ui_detalle_accion_redirect_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/detalles/{detalle_id}/reasignar-taller-arreglo", post(ui_detalle_accion_redirect_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/item-arreglo", post(ui_pedidos_item_arreglo_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/{id}/eliminar", post(ui_pedidos_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.delete_pedido"), require_perm_mw)))
-        .route("/ui/ventas/clientes/{id}/remito/nuevo", get(ui_ventas_remito_mayorista_crear_get).post(ui_ventas_remito_mayorista_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.add_remitomayorista"), require_perm_mw)))
+        .route("/notificaciones", get(ui_notificaciones))
+        .route("/pedidos", get(ui_pedidos))
+        .route("/pedidos/{id}", get(ui_pedidos_detalle).post(ui_pedidos_detalle_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_pedido"), require_perm_mw)))
+        .route("/pedidos/{id}/entregar", post(ui_pedidos_entregar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/{id}/pagos/agregar", post(ui_pedidos_pago_add_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/{id}/pagos/{pago_id}/eliminar", post(ui_pedidos_pago_del_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/{id}/imagenes", post(ui_pedidos_imagenes_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/{id}/imagenes/{img_id}/eliminar", post(ui_pedidos_img_del_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/{id}/envio-avanzar", post(ui_pedidos_envio_avanzar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/{id}/vincular-externo", post(ui_pedido_redirect_self_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/{id}/desvincular-externo/{vid}", post(ui_pedido_desvincular_ext_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/{id}/convertir-a-arreglo", post(ui_pedido_redirect_self_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/detalles/{detalle_id}/eliminar", post(ui_detalle_eliminar_json_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/detalles/{detalle_id}/arreglo", post(ui_detalle_accion_redirect_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/detalles/{detalle_id}/enviar-a-corte", post(ui_detalle_accion_redirect_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/detalles/{detalle_id}/reasignar-taller-arreglo", post(ui_detalle_accion_redirect_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/item-arreglo", post(ui_pedidos_item_arreglo_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/{id}/eliminar", post(ui_pedidos_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.delete_pedido"), require_perm_mw)))
+        .route("/ventas/clientes/{id}/remito/nuevo", get(ui_ventas_remito_mayorista_crear_get).post(ui_ventas_remito_mayorista_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.add_remitomayorista"), require_perm_mw)))
         .route("/ventas/clientes/{id}/remito/nuevo/", get(ui_ventas_remito_mayorista_crear_get).post(ui_ventas_remito_mayorista_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.add_remitomayorista"), require_perm_mw)))
-        .route("/ui/proveedores", get(ui_proveedores))
-        .route("/ui/proveedores/{id}", get(ui_proveedor_detail))
+        .route("/proveedores", get(ui_proveedores))
+        .route("/proveedores/{id}", get(ui_proveedor_detail))
         .route("/produccion/proveedores/{id}/", get(ui_proveedor_detail))
-        .route("/ui/proveedores/{id}/compra", post(ui_proveedor_compra_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_compraproveedor"), require_perm_mw)))
-        .route("/ui/proveedores/compra/{id}/anular", post(ui_proveedor_compra_anular_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_compraproveedor"), require_perm_mw)))
-        .route("/ui/proveedores/pago/{id}/eliminar", post(ui_proveedor_pago_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_pagoproveedor"), require_perm_mw)))
-        .route("/ui/insumos", get(ui_insumos))
+        .route("/proveedores/{id}/compra", post(ui_proveedor_compra_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_compraproveedor"), require_perm_mw)))
+        .route("/proveedores/compra/{id}/anular", post(ui_proveedor_compra_anular_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_compraproveedor"), require_perm_mw)))
+        .route("/proveedores/pago/{id}/eliminar", post(ui_proveedor_pago_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_pagoproveedor"), require_perm_mw)))
+        .route("/insumos", get(ui_insumos))
         .route("/produccion/insumos/", get(ui_insumos))
-        .route("/ui/insumos/exportar", get(ui_insumos_exportar_csv))
+        .route("/insumos/exportar", get(ui_insumos_exportar_csv))
         .route("/produccion/insumos/exportar/", get(ui_insumos_exportar_csv))
-        .route("/ui/insumos/nuevo", get(ui_insumos_nuevo_get).post(ui_insumos_nuevo_post))
+        .route("/insumos/nuevo", get(ui_insumos_nuevo_get).post(ui_insumos_nuevo_post))
         .route("/produccion/insumos/nuevo/", get(ui_insumos_nuevo_get).post(ui_insumos_nuevo_post))
-        .route("/ui/insumos/{id}/editar", get(ui_insumos_editar_get).post(ui_insumos_editar_post))
+        .route("/insumos/{id}/editar", get(ui_insumos_editar_get).post(ui_insumos_editar_post))
         .route("/produccion/insumos/{id}/editar/", get(ui_insumos_editar_get).post(ui_insumos_editar_post))
-        .route("/ui/insumos/{id}/eliminar", get(ui_insumos_eliminar_get).post(ui_insumos_eliminar_post))
+        .route("/insumos/{id}/eliminar", get(ui_insumos_eliminar_get).post(ui_insumos_eliminar_post))
         .route("/produccion/insumos/{id}/eliminar/", get(ui_insumos_eliminar_get).post(ui_insumos_eliminar_post))
-        .route("/ui/enviar-a-corte", get(ui_enviar_a_corte_get).post(ui_enviar_a_corte_post))
+        .route("/enviar-a-corte", get(ui_enviar_a_corte_get).post(ui_enviar_a_corte_post))
         .route("/produccion/enviar-a-corte/", get(ui_enviar_a_corte_get).post(ui_enviar_a_corte_post))
-        .route("/ui/enviar-a-confeccion", get(ui_enviar_a_confeccion_get).post(ui_enviar_a_confeccion_post))
+        .route("/enviar-a-confeccion", get(ui_enviar_a_confeccion_get).post(ui_enviar_a_confeccion_post))
         .route("/produccion/enviar-a-confeccion/", get(ui_enviar_a_confeccion_get).post(ui_enviar_a_confeccion_post))
-        .route("/ui/unidades/nueva", get(ui_unidad_nueva_get).post(ui_unidad_nueva_post))
+        .route("/unidades/nueva", get(ui_unidad_nueva_get).post(ui_unidad_nueva_post))
         .route("/produccion/unidades/nueva/", get(ui_unidad_nueva_get).post(ui_unidad_nueva_post))
-        .route("/ui/unidades/{id}/editar", get(ui_unidad_editar_get).post(ui_unidad_editar_post))
+        .route("/unidades/{id}/editar", get(ui_unidad_editar_get).post(ui_unidad_editar_post))
         .route("/produccion/unidades/{id}/editar/", get(ui_unidad_editar_get).post(ui_unidad_editar_post))
-        .route("/ui/pedidos/exportar", get(ui_pedidos_exportar_csv))
+        .route("/pedidos/exportar", get(ui_pedidos_exportar_csv))
         .route("/ventas/pedidos/exportar/", get(ui_pedidos_exportar_csv))
-        .route("/ui/insumos/crear", post(ui_insumos_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_insumo"), require_perm_mw)))
-        .route("/ui/insumos/{id}/precio", post(ui_insumos_precio_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_insumo"), require_perm_mw)))
-        .route("/ui/importaciones", get(ui_importaciones_hub))
+        .route("/insumos/crear", post(ui_insumos_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_insumo"), require_perm_mw)))
+        .route("/insumos/{id}/precio", post(ui_insumos_precio_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_insumo"), require_perm_mw)))
+        .route("/importaciones", get(ui_importaciones_hub))
         .route("/ventas/importaciones/", get(ui_importaciones_hub))
-        .route("/ui/importaciones/mercadolibre", get(ui_importaciones_ml))
-        .route("/ui/ventas/importaciones/mercadolibre", get(ui_importaciones_ml))
+        .route("/importaciones/mercadolibre", get(ui_importaciones_ml))
+        .route("/ventas/importaciones/mercadolibre", get(ui_importaciones_ml))
         .route("/ventas/importaciones/mercadolibre/", get(ui_importaciones_ml))
-        .route("/ui/importaciones/mercadolibre/pull", post(ui_importaciones_ml_pull_post))
-        .route("/ui/importaciones/mercadolibre/bulk", post(ui_importaciones_ml_bulk_post))
+        .route("/importaciones/mercadolibre/pull", post(ui_importaciones_ml_pull_post))
+        .route("/importaciones/mercadolibre/bulk", post(ui_importaciones_ml_bulk_post))
         .route("/ventas/importaciones/mercadolibre/bulk/", post(ui_importaciones_ml_bulk_post))
-        .route("/ui/importaciones/mercadolibre/pending-items", get(|| async { axum::response::Redirect::to("/ui/ml/pendientes") }))
-        .route("/ventas/importaciones/mercadolibre/pending-items/", get(|| async { axum::response::Redirect::to("/ui/ml/pendientes") }))
-        .route("/ui/importaciones/woocommerce", get(ui_importaciones_woo))
-        .route("/ui/ventas/importaciones/woocommerce", get(ui_importaciones_woo))
+        .route("/importaciones/mercadolibre/pending-items", get(|| async { axum::response::Redirect::to("/ml/pendientes") }))
+        .route("/ventas/importaciones/mercadolibre/pending-items/", get(|| async { axum::response::Redirect::to("/ml/pendientes") }))
+        .route("/importaciones/woocommerce", get(ui_importaciones_woo))
+        .route("/ventas/importaciones/woocommerce", get(ui_importaciones_woo))
         .route("/ventas/importaciones/woocommerce/", get(ui_importaciones_woo))
-        .route("/ui/importaciones/woocommerce/pull", post(ui_importaciones_woo_pull_post))
-        .route("/ui/importaciones/woocommerce/bulk", post(ui_importaciones_woo_bulk_post))
+        .route("/importaciones/woocommerce/pull", post(ui_importaciones_woo_pull_post))
+        .route("/importaciones/woocommerce/bulk", post(ui_importaciones_woo_bulk_post))
         .route("/ventas/importaciones/woocommerce/bulk/", post(ui_importaciones_woo_bulk_post))
-        .route("/ui/ventas/canales", get(ui_admin_canales_metodos).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/ventas/canales", get(ui_admin_canales_metodos).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
         .route("/ventas/canales/", get(ui_admin_canales_metodos).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/ventas/estados", get(ui_ventas_estados))
+        .route("/ventas/estados", get(ui_ventas_estados))
         .route("/ventas/estados/", get(ui_ventas_estados))
-        .route("/ui/ventas/costos-envio", get(ui_ventas_costos_envio_get).post(ui_ventas_costos_envio_post))
+        .route("/ventas/costos-envio", get(ui_ventas_costos_envio_get).post(ui_ventas_costos_envio_post))
         .route("/ventas/costos-envio/", get(ui_ventas_costos_envio_get).post(ui_ventas_costos_envio_post))
         .route("/ventas/envios/costos/", get(ui_ventas_costos_envio_get).post(ui_ventas_costos_envio_post))
-        .route("/ui/proveedores/insumo", post(ui_proveedores_insumo_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_movimientoinsumo"), require_perm_mw)))
-        .route("/ui/proveedores/pago", post(ui_proveedores_pago_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_pagoproveedor"), require_perm_mw)))
-        .route("/ui/ml", get(ui_ml))
-        .route("/ui/fiscal", get(ui_fiscal))
-        .route("/ui/costos", get(ui_costos))
-        .route("/ui/costos/fijos", get(ui_costos_fijos).post(ui_costos_fijos_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_costofijo"), require_perm_mw)))
-        .route("/ui/costos/fijos/{id}/toggle", post(ui_costos_fijos_toggle_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_costofijo"), require_perm_mw)))
-        .route("/ui/admin/ajustes", get(ui_admin_ajustes))
+        .route("/proveedores/insumo", post(ui_proveedores_insumo_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_movimientoinsumo"), require_perm_mw)))
+        .route("/proveedores/pago", post(ui_proveedores_pago_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_pagoproveedor"), require_perm_mw)))
+        .route("/ml", get(ui_ml))
+        .route("/fiscal", get(ui_fiscal))
+        .route("/costos", get(ui_costos))
+        .route("/costos/fijos", get(ui_costos_fijos).post(ui_costos_fijos_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_costofijo"), require_perm_mw)))
+        .route("/costos/fijos/{id}/toggle", post(ui_costos_fijos_toggle_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_costofijo"), require_perm_mw)))
+        .route("/admin/ajustes", get(ui_admin_ajustes))
         .route("/produccion/ajustes/", get(ui_admin_ajustes))
-        .route("/ui/admin/integraciones", get(ui_admin_ajustes).post(ui_admin_integraciones_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/stock/reconciliar-preview", get(ui_stock_reconciliar_preview))
-        .route("/ui/stock/reconciliar-apply", post(ui_stock_reconciliar_apply_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_unidadfisica"), require_perm_mw)))
-        .route("/ui/stock/unidades", get(ui_stock_unidades).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_unidadfisica"), require_perm_mw)))
-        .route("/ui/stock/lote", post(ui_stock_lote_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_unidadfisica"), require_perm_mw)))
-        .route("/ui/stock/transicion", post(ui_stock_transicion_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_unidadfisica"), require_perm_mw)))
-        .route("/ui/pedidos/estado", post(ui_pedidos_estado_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/asignar-unidad", post(ui_pedidos_asignar_unidad_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/pago", post(ui_pedidos_pago_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/pago-eliminar", post(ui_pedidos_pago_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/agregar-item", post(ui_pedidos_agregar_item_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/item-precio", post(ui_pedidos_item_precio_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/item-eliminar", post(ui_pedidos_item_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/pedidos/{id}/remito", get(ui_pedidos_remito).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_pedido"), require_perm_mw)))
+        .route("/admin/integraciones", get(ui_admin_ajustes).post(ui_admin_integraciones_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/stock/reconciliar-preview", get(ui_stock_reconciliar_preview))
+        .route("/stock/reconciliar-apply", post(ui_stock_reconciliar_apply_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_unidadfisica"), require_perm_mw)))
+        .route("/stock/unidades", get(ui_stock_unidades).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_unidadfisica"), require_perm_mw)))
+        .route("/stock/lote", post(ui_stock_lote_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_unidadfisica"), require_perm_mw)))
+        .route("/stock/transicion", post(ui_stock_transicion_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_unidadfisica"), require_perm_mw)))
+        .route("/pedidos/estado", post(ui_pedidos_estado_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/asignar-unidad", post(ui_pedidos_asignar_unidad_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/pago", post(ui_pedidos_pago_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/pago-eliminar", post(ui_pedidos_pago_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/agregar-item", post(ui_pedidos_agregar_item_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/item-precio", post(ui_pedidos_item_precio_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/item-eliminar", post(ui_pedidos_item_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/{id}/remito", get(ui_pedidos_remito).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_pedido"), require_perm_mw)))
         .route("/ventas/pedidos/{id}/remito/", get(ui_pedidos_remito).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_pedido"), require_perm_mw)))
         .route("/api/fiscal/factura-typst", get(fiscal_factura_typst))
         .route("/api/ventas/remito-mayorista-typst", get(ventas_remito_mayorista_typst))
@@ -17938,19 +17939,19 @@ async fn main() -> Result<()> {
         .route("/api/fiscal/libro-iva-zip", get(api_fiscal_libro_iva_zip))
         .route("/api/fiscal/sifere-txt", get(api_fiscal_sifere_txt))
         .route("/api/fiscal/comprobante-pdf", get(api_fiscal_comprobante_pdf))
-        .route("/ui/competencia/explorar", get(ui_competencia_explorar))
-        .route("/ui/competencia/cambios", get(ui_competencia_cambios))
+        .route("/competencia/explorar", get(ui_competencia_explorar))
+        .route("/competencia/cambios", get(ui_competencia_cambios))
         .route("/api/competencia/exportar-csv", get(api_competencia_exportar_csv))
-        .route("/ui/notificaciones/configuracion", get(ui_notificaciones_configuracion).post(ui_notificaciones_configuracion_post))
-        .route("/ui/notificaciones/badge", get(ui_notificaciones_badge))
-        .route("/ui/chat/unread-badge", get(ui_chat_unread_badge))
-        .route("/ui/notificaciones/generar", post(ui_notificaciones_generar_post))
-        .route("/ui/auditoria/precios", get(ui_auditoria_precios))
-        .route("/ui/produccion/pipeline", get(ui_produccion_pipeline))
-        .route("/ui/produccion/insumos-criticos", get(ui_produccion_insumos_criticos))
-        .route("/ui/logistica", get(ui_logistica))
-        .route("/ui/logistica/movimiento", post(ui_logistica_movimiento_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/chat", get(ui_chat))
+        .route("/notificaciones/configuracion", get(ui_notificaciones_configuracion).post(ui_notificaciones_configuracion_post))
+        .route("/notificaciones/badge", get(ui_notificaciones_badge))
+        .route("/chat/unread-badge", get(ui_chat_unread_badge))
+        .route("/notificaciones/generar", post(ui_notificaciones_generar_post))
+        .route("/auditoria/precios", get(ui_auditoria_precios))
+        .route("/produccion/pipeline", get(ui_produccion_pipeline))
+        .route("/produccion/insumos-criticos", get(ui_produccion_insumos_criticos))
+        .route("/logistica", get(ui_logistica))
+        .route("/logistica/movimiento", post(ui_logistica_movimiento_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/chat", get(ui_chat))
         .route("/chat/api/conversaciones/", get(api_chat_conversaciones))
         .route("/chat/api/conversaciones/{id}/mensajes/", get(api_chat_mensajes))
         .route("/chat/api/conversaciones/{id}/enviar/", post(parity_routes::api_chat_enviar_post))
@@ -17964,192 +17965,81 @@ async fn main() -> Result<()> {
         .route("/chat/api/auto-reply-rules", get(chat2_routes::api_chat_autoreply_rules_get).post(chat2_routes::api_chat_autoreply_rules_post))
         .route("/chat/api/stream", get(chat2_routes::api_chat_stream))
         .route("/chat/api/widget-state", get(chat2_routes::api_chat_widget_state))
-        .route("/ui/admin/ajustes/chat-bubbles", post(chat2_routes::ui_admin_ajustes_chat_bubbles_post))
-        .route("/ui/admin/ajustes/home-default", post(chat2_routes::ui_admin_ajustes_home_default_post))
+        .route("/admin/ajustes/chat-bubbles", post(chat2_routes::ui_admin_ajustes_chat_bubbles_post))
+        .route("/admin/ajustes/home-default", post(chat2_routes::ui_admin_ajustes_home_default_post))
         .route("/api/header/integrations-pending", get(chat2_routes::api_header_integrations_pending))
         .route("/api/cache/stats", get(chat2_routes::api_cache_stats_get))
         .route("/api/cache/invalidate-all", post(chat2_routes::api_cache_invalidate_all_post))
         .route("/chat/api/sincronizar-ml/", post(parity_routes::api_chat_sincronizar_ml_post))
-        .route("/ui/meta", get(meta_routes::ui_meta_hub))
-        .route("/ui/meta/publicaciones", get(meta_routes::ui_meta_publicaciones))
-        .route("/ui/meta/publicaciones/nueva", get(meta_routes::ui_meta_publicacion_nueva_get).post(meta_routes::ui_meta_publicacion_nueva_post))
-        .route("/ui/meta/publicaciones/{id}/publicar", post(meta_routes::ui_meta_publicacion_publicar_post))
-        .route("/ui/meta/publicaciones/{id}/eliminar", post(meta_routes::ui_meta_publicacion_eliminar_post))
-        .route("/ui/meta/ads", get(meta_routes::ui_meta_ads))
-        .route("/ui/meta/ads/sync", post(meta_routes::ui_meta_ads_sync_post))
-        .route("/ui/meta/ads/vincular-modelo", post(meta_routes::ui_meta_ads_vincular_modelo_post))
-        .route("/ui/meta/ads/campanas/{id}/estado", post(meta_routes::ui_meta_ads_campana_estado_post))
-        .route("/ui/meta/configuracion", get(meta_routes::ui_meta_configuracion_get).post(meta_routes::ui_meta_configuracion_post))
+        .route("/meta", get(meta_routes::ui_meta_hub))
+        .route("/meta/publicaciones", get(meta_routes::ui_meta_publicaciones))
+        .route("/meta/publicaciones/nueva", get(meta_routes::ui_meta_publicacion_nueva_get).post(meta_routes::ui_meta_publicacion_nueva_post))
+        .route("/meta/publicaciones/{id}/publicar", post(meta_routes::ui_meta_publicacion_publicar_post))
+        .route("/meta/publicaciones/{id}/eliminar", post(meta_routes::ui_meta_publicacion_eliminar_post))
+        .route("/meta/ads", get(meta_routes::ui_meta_ads))
+        .route("/meta/ads/sync", post(meta_routes::ui_meta_ads_sync_post))
+        .route("/meta/ads/vincular-modelo", post(meta_routes::ui_meta_ads_vincular_modelo_post))
+        .route("/meta/ads/campanas/{id}/estado", post(meta_routes::ui_meta_ads_campana_estado_post))
+        .route("/meta/configuracion", get(meta_routes::ui_meta_configuracion_get).post(meta_routes::ui_meta_configuracion_post))
         .route("/api/meta/insights", get(meta_routes::api_meta_insights))
         .route("/api/meta/publicaciones", get(meta_routes::api_meta_publicaciones))
-        .route("/ui/importaciones/mercadolibre/{order_id}/prefill", get(parity_routes::ui_ml_order_prefill))
-        .route("/ui/importaciones/woocommerce/{order_id}/prefill", get(parity_routes::ui_woo_order_prefill))
-        .route("/ui/importaciones/woocommerce/pull-live", post(parity_routes::ui_woo_pull_live_post))
-        .route("/ui/ml/ordenes/{shipment_id}/etiqueta", get(parity_routes::ui_ml_etiqueta_get))
-        .route("/ui/ml/publicaciones/push-precios", post(parity_routes::ui_ml_push_precios_post))
-        .route("/ui/woo/push-precios", post(parity_routes::ui_woo_push_precios_post))
-        .route("/ui/chat/meta", get(ui_chat_meta_get).post(ui_chat_meta_post).route_layer(middleware::from_fn_with_state((state.clone(), "chat_center.change_conversacionchat"), require_perm_mw)))
+        .route("/importaciones/mercadolibre/{order_id}/prefill", get(parity_routes::ui_ml_order_prefill))
+        .route("/importaciones/woocommerce/{order_id}/prefill", get(parity_routes::ui_woo_order_prefill))
+        .route("/importaciones/woocommerce/pull-live", post(parity_routes::ui_woo_pull_live_post))
+        .route("/ml/ordenes/{shipment_id}/etiqueta", get(parity_routes::ui_ml_etiqueta_get))
+        .route("/ml/publicaciones/push-precios", post(parity_routes::ui_ml_push_precios_post))
+        .route("/woo/push-precios", post(parity_routes::ui_woo_push_precios_post))
+        .route("/chat/meta", get(ui_chat_meta_get).post(ui_chat_meta_post).route_layer(middleware::from_fn_with_state((state.clone(), "chat_center.change_conversacionchat"), require_perm_mw)))
         .route("/chat/ajustes/meta/", get(ui_chat_meta_get).post(ui_chat_meta_post).route_layer(middleware::from_fn_with_state((state.clone(), "chat_center.change_conversacionchat"), require_perm_mw)))
-        .route("/ui/chat/hilo", get(ui_chat_hilo))
-        .route("/ui/chat/responder", post(ui_chat_responder_post).route_layer(middleware::from_fn_with_state((state.clone(), "chat_center.change_conversacionchat"), require_perm_mw)))
-        .route("/ui/marketing", get(ui_marketing))
-        .route("/ui/ventas/reportes", get(ui_ventas_reportes))
-        .route("/ui/ventas/reportes/comparacion", get(ui_ventas_reportes_comparacion))
-        .route("/reportes/comparacion/", get(ui_ventas_reportes_comparacion))
-        .route("/ui/ventas/reportes/mes-detalle", get(ui_ventas_reportes_mes_detalle))
-        .route("/reportes/mes-detalle/", get(ui_ventas_reportes_mes_detalle))
-        .route("/ui/ventas/reportes/modelo-talles", get(ui_ventas_reportes_modelo_talles))
-        .route("/reportes/modelo-talles/", get(ui_ventas_reportes_modelo_talles))
-        .route("/ui/ventas/reportes/exportar", get(ui_ventas_reportes_exportar))
-        .route("/reportes/exportar/", get(ui_ventas_reportes_exportar))
-        .route("/ui/ventas/prontera", get(ui_ventas_prontera).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/ventas/prontera/backup", post(ui_ventas_prontera_backup_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/ventas/prontera/ajuste", post(ui_ventas_prontera_ajuste_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/ventas/devoluciones", get(ui_ventas_devoluciones))
-        .route("/ui/ventas/devoluciones/registrar", post(ui_ventas_devoluciones_registrar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/ventas/mayoristas", get(ui_ventas_mayoristas))
-        .route("/ui/ventas/remitos/{id}", get(ui_ventas_remito_ver))
-        .route("/ventas/remitos/{id}/", get(ui_ventas_remito_ver))
-        .route("/ui/ventas/clientes", get(ui_ventas_clientes).post(ui_ventas_clientes_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_cliente"), require_perm_mw)))
-        .route("/ui/ventas/clientes/exportar", get(ui_ventas_clientes_exportar))
-        .route("/ventas/clientes/exportar/", get(ui_ventas_clientes_exportar))
-        .route("/ui/ventas/clientes/{id}", get(ui_ventas_cliente_detail).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_cliente"), require_perm_mw)))
-        .route("/ventas/clientes/{id}/", get(ui_ventas_cliente_detail).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_cliente"), require_perm_mw)))
-        .route("/ui/ventas/clientes/{id}/editar", post(ui_ventas_cliente_editar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_cliente"), require_perm_mw)))
-        .route("/ui/papelera", get(ui_papelera))
-        .route("/ventas/papelera/", get(ui_papelera))
-        .route("/produccion/papelera/", get(ui_papelera))
-        .route("/ui/papelera/restaurar", post(ui_papelera_restaurar_post))
-        .route("/ui/ml/reclamos", get(ui_ml_reclamos))
-        .route("/ui/ml/pendientes", get(ui_ml_pendientes).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_modelomercadolibre"), require_perm_mw)))
-        .route("/ui/ml/pendientes/vincular", post(ui_ml_pendientes_vincular_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_modelomercadolibre"), require_perm_mw)))
-        .route("/ui/ml/pendientes/descartar", post(ui_ml_pendientes_descartar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_modelomercadolibre"), require_perm_mw)))
-        .route("/ui/ml/preguntas/responder", post(ui_ml_preguntas_responder_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
-        .route("/ui/ml/precios", get(ui_ml_precios))
-        .route("/ui/costos/equilibrio", get(ui_costos_equilibrio))
-        .route("/ui/fiscal/posicion-iva", get(ui_fiscal_posicion_iva))
-        .route("/ui/fiscal/importar-retenciones", post(ui_fiscal_importar_retenciones_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
-        .route("/ui/fiscal/compra", post(ui_fiscal_compra_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_comprobantecompra"), require_perm_mw)))
-        .route("/ui/fiscal/sifere", get(ui_fiscal_sifere))
-        .route("/ui/fiscal/vencimientos", get(ui_fiscal_vencimientos))
-        .route("/ui/fiscal/comprobantes-venta", get(ui_fiscal_comprobantes_venta).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
-        .route("/ui/fiscal/comprobantes-venta/{id}/imprimir", get(ui_fiscal_imprimir_factura).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
-        .route("/fiscal/comprobantes-venta/{id}/imprimir/", get(ui_fiscal_imprimir_factura).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
-        .route("/ui/fiscal/facturar/{id}", get(ui_fiscal_facturar_pedido).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_comprobanteventa"), require_perm_mw)))
-        .route("/fiscal/facturar/{id}/", get(ui_fiscal_facturar_pedido).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_comprobanteventa"), require_perm_mw)))
-        .route("/ui/fiscal/manual", get(ui_fiscal_manual))
-        .route("/fiscal/manual/", get(ui_fiscal_manual))
-        .route("/ui/fiscal/comprobantes-venta/{id}/nota-credito", get(ui_fiscal_nota_credito).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
-        .route("/ui/fiscal/facturar-manual", get(ui_fiscal_facturar_manual).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_comprobanteventa"), require_perm_mw)))
-        .route("/ui/fiscal/facturar-manual/emitir", post(ui_fiscal_facturar_manual_emitir).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_comprobanteventa"), require_perm_mw)))
-        .route("/ui/fiscal/test-conexion", get(ui_fiscal_test_conexion).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
-        .route("/ui/fiscal/comprobantes-compra", get(ui_fiscal_comprobantes_compra).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobantecompra"), require_perm_mw)))
-        .route("/ui/fiscal/comprobantes-compra/crear", get(ui_fiscal_comprobante_compra_crear_get).post(ui_fiscal_comprobante_compra_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_comprobantecompra"), require_perm_mw)))
-        .route("/ui/fiscal/comprobantes-compra/{id}/editar", get(ui_fiscal_comprobante_compra_editar_get).post(ui_fiscal_comprobante_compra_editar_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.change_comprobantecompra"), require_perm_mw)))
-        .route("/ui/fiscal/comprobantes-compra/{id}/eliminar", post(ui_fiscal_comprobante_compra_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.delete_comprobantecompra"), require_perm_mw)))
-        .route("/ui/fiscal/retenciones", get(ui_fiscal_retenciones).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_retencionsufrida"), require_perm_mw)))
-        .route("/ui/fiscal/retenciones/crear", get(ui_fiscal_retencion_crear_get).post(ui_fiscal_retencion_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_retencionsufrida"), require_perm_mw)))
-        .route("/ui/fiscal/retenciones/{id}/editar", get(ui_fiscal_retencion_editar_get).post(ui_fiscal_retencion_editar_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.change_retencionsufrida"), require_perm_mw)))
-        .route("/ui/fiscal/retenciones/{id}/eliminar", post(ui_fiscal_retencion_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.delete_retencionsufrida"), require_perm_mw)))
-        .route("/ui/fiscal/conciliar", post(ui_fiscal_conciliar_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.change_retencionsufrida"), require_perm_mw)))
-        .route("/ui/fiscal/marcar-aplicadas", post(ui_fiscal_marcar_aplicadas_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.change_retencionsufrida"), require_perm_mw)))
-        .route("/ui/fiscal/libro-iva", get(ui_fiscal_libro_iva).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
-        .route("/ui/fiscal/topes-monotributo", get(ui_fiscal_topes_monotributo).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
-        .route("/ui/fiscal/jurisdicciones", get(ui_fiscal_jurisdicciones).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_jurisdiccion"), require_perm_mw)))
-        .route("/ui/fiscal/jurisdicciones/{id}", post(ui_fiscal_jurisdiccion_update_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.change_jurisdiccion"), require_perm_mw)))
-        .route("/ui/fiscal/alicuotas", get(ui_fiscal_alicuotas).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_alicuotaiva"), require_perm_mw)))
-        .route("/ui/fiscal/alicuotas/{id}/toggle", post(ui_fiscal_alicuota_toggle_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.change_alicuotaiva"), require_perm_mw)))
-        .route("/ui/costos/estado-resultados", get(ui_costos_pnl))
-        .route("/ui/costos/devaluacion", get(ui_costos_devaluacion))
-        .route("/ui/mkt/precio-objetivo", get(ui_mkt_precio_objetivo))
-        .route("/ui/competencia/simular", get(ui_competencia_simular))
-        .route("/ui/costos/margen-canal", get(ui_costos_margen_canal))
-        .route("/ui/costos/be-roas", get(ui_costos_be_roas))
-        .route("/ui/ml/simular-push", get(ui_ml_simular_push))
-        .route("/ui/admin/modelos", get(ui_admin_modelos).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/admin/modelos/{id}/quick-add", post(ui_admin_modelo_quick_add_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_unidadfisica"), require_perm_mw)))
-        .route("/ui/admin/modelos/{id}", get(ui_admin_modelo_ficha).post(ui_admin_modelo_editar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_modelo"), require_perm_mw)))
-        .route("/ui/admin/modelos/{id}/editar", post(ui_admin_modelo_editar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/admin/modelos/{id}/agregar-color", post(ui_admin_modelo_agregar_color_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
-        .route("/ui/admin/modelos/{id}/duplicar", post(ui_admin_modelo_duplicar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
-        .route("/ui/admin/modelos/{id}/eliminar-confirm", get(ui_admin_modelo_eliminar_confirm_get).post(ui_admin_modelo_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_modelo"), require_perm_mw)))
-        .route("/ui/admin/modelos/{id}/eliminar", post(ui_admin_modelo_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_modelo"), require_perm_mw)))
-        .route("/ui/admin/modelos/{id}/insumos-json", get(ui_admin_modelo_insumos_json).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_modelo"), require_perm_mw)))
-        .route("/ui/admin/modelos/{nombre}/unidades", get(ui_admin_modelo_unidades).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_modelo"), require_perm_mw)))
-        .route("/ui/admin/modelos/nuevo", get(ui_admin_modelo_nuevo_get).post(ui_admin_modelos_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
-        .route("/ui/admin/modelos/crear", get(ui_admin_modelo_nuevo_get).post(ui_admin_modelos_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
-        .route("/ui/admin/modelos/precio", get(ui_admin_modelos_precio_get).post(ui_admin_modelos_precio_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/admin/edicion-masiva-precios", get(ui_admin_edicion_masiva_precios).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/produccion/ajustes/edicion-masiva-precios/", get(ui_admin_edicion_masiva_precios).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/admin/edicion-masiva-precios/guardar", post(ui_admin_edicion_masiva_guardar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/admin/canales-metodos", get(ui_admin_canales_metodos).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/produccion/ajustes/canales-metodos/", get(ui_admin_canales_metodos).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/admin/canales-metodos/canal", post(ui_admin_canales_metodos_canal_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/admin/canales-metodos/esquema", post(ui_admin_canales_metodos_esquema_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/admin/canales-metodos/anular", post(ui_admin_canales_metodos_anular_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/admin/precios-categorias", get(ui_admin_precios_categorias).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_preciocategoria"), require_perm_mw)))
-        .route("/ui/admin/precios-categorias/{id}", post(ui_admin_precios_categoria_update_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_preciocategoria"), require_perm_mw)))
-        .route("/ui/admin/precios-masivos", post(ui_admin_precios_masivos_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/admin/tipo-cambio", get(ui_admin_tipo_cambio).post(ui_admin_tipo_cambio_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_tipocambio"), require_perm_mw)))
-        .route("/ui/admin/tipo-cambio/crear", get(ui_admin_tipo_cambio_crear_get).post(ui_admin_tipo_cambio_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_tipocambio"), require_perm_mw)))
-        .route("/ui/admin/tipo-cambio/{id}/editar", get(ui_admin_tipo_cambio_editar_get).post(ui_admin_tipo_cambio_editar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_tipocambio"), require_perm_mw)))
-        .route("/ui/admin/tipo-cambio/{id}/eliminar", get(ui_admin_tipo_cambio_eliminar_get).post(ui_admin_tipo_cambio_eliminar).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_tipocambio"), require_perm_mw)))
-        .route("/ui/admin/costos-masivos", get(ui_admin_costos_masivos_get).post(ui_admin_costos_masivos_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/produccion/ajustes/costos-masivos/", get(ui_admin_costos_masivos_get).post(ui_admin_costos_masivos_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/ventas/nuevo-pedido", get(ui_ventas_nuevo_pedido_get).post(ui_ventas_nuevo_pedido_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.add_pedido"), require_perm_mw)))
-        .route("/ui/admin/configuracion-fiscal", get(ui_admin_configuracion_fiscal).post(ui_admin_configuracion_fiscal_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
-        .route("/fiscal/configuracion/", get(ui_admin_configuracion_fiscal).post(ui_admin_configuracion_fiscal_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
-        .route("/ui/admin/talleres", get(ui_admin_talleres).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/ui/usuarios", get(ui_usuarios).route_layer(middleware::from_fn_with_state((state.clone(), "auth.view_user"), require_perm_mw)))
-        .route("/ui/usuarios/roles", get(ui_usuarios_roles).route_layer(middleware::from_fn_with_state((state.clone(), "auth.view_user"), require_perm_mw)))
-        .route("/usuarios/roles/", get(ui_usuarios_roles).route_layer(middleware::from_fn_with_state((state.clone(), "auth.view_user"), require_perm_mw)))
-        .route("/ui/usuarios/roles/crear", post(ui_usuarios_roles_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "auth.add_user"), require_perm_mw)))
-        .route("/ui/usuarios/crear", post(ui_usuarios_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "auth.add_user"), require_perm_mw)))
-        .route("/ui/usuarios/toggle", post(ui_usuarios_toggle_post).route_layer(middleware::from_fn_with_state((state.clone(), "auth.change_user"), require_perm_mw)))
-        .route("/ui/perfil", get(ui_perfil))
-        .route("/usuarios/mi-perfil/", get(ui_perfil))
-        .route("/ui/perfil/password", post(ui_perfil_password_post))
-        .route("/ui/notificaciones/leer", post(ui_notificaciones_leer_post))
-        .route("/ui/notificaciones/leer-todas", post(ui_notificaciones_leer_todas_post))
-        .route("/ui/competencia/importar", get(parity_routes::ui_competencia_importar_get).post(ui_competencia_importar_post).route_layer(middleware::from_fn_with_state((state.clone(), "competencia.add_loteimportacioncompetencia"), require_perm_mw)))
-        .route("/reportes/competencia/publicacion/{id}/actualizar/", post(parity_routes::ui_competencia_pub_actualizar_post))
-        .route("/api/media/upload", post(api_media_upload))
-        // --- Fase F: Rutas originales Django (cutover-ready, manteniendo /ui/* intacto) ---
-        // Auditoria
-        .route("/auditoria", get(ui_auditoria))
-        .route("/auditoria/", get(ui_auditoria))
-        .route("/auditoria/detalle", get(ui_auditoria_detalle))
-        .route("/auditoria/precios", get(ui_auditoria_precios))
-        // Notificaciones
-        .route("/notificaciones", get(ui_notificaciones))
-        .route("/notificaciones/", get(ui_notificaciones))
-        .route("/notificaciones/badge", get(ui_notificaciones_badge))
-        .route("/notificaciones/leer", post(ui_notificaciones_leer_post))
-        .route("/notificaciones/leer-todas", post(ui_notificaciones_leer_todas_post))
-        .route("/notificaciones/configuracion", get(ui_notificaciones_configuracion).post(ui_notificaciones_configuracion_post))
-        .route("/notificaciones/generar", post(ui_notificaciones_generar_post))
-        // Competencia (/reportes/competencia/)
-        .route("/reportes/competencia", get(ui_competencia))
-        .route("/reportes/competencia/", get(ui_competencia))
-        .route("/reportes/competencia/explorar", get(ui_competencia_explorar))
-        .route("/reportes/competencia/cambios", get(ui_competencia_cambios))
-        .route("/reportes/competencia/simular", get(ui_competencia_simular))
-        .route("/reportes/competencia/importar", get(parity_routes::ui_competencia_importar_get).post(ui_competencia_importar_post).route_layer(middleware::from_fn_with_state((state.clone(), "competencia.add_loteimportacioncompetencia"), require_perm_mw)))
-        .route("/reportes/competencia/publicacion/{id}/historial/", get(ui_competencia_pub_historial))
-        // Chat Center (/chat/)
-        .route("/chat", get(ui_chat))
-        .route("/chat/", get(ui_chat))
         .route("/chat/hilo", get(ui_chat_hilo))
         .route("/chat/responder", post(ui_chat_responder_post).route_layer(middleware::from_fn_with_state((state.clone(), "chat_center.change_conversacionchat"), require_perm_mw)))
-        // Fiscal (/fiscal/)
-        .route("/fiscal", get(ui_fiscal))
-        .route("/fiscal/", get(ui_fiscal))
+        .route("/marketing", get(ui_marketing))
+        .route("/ventas/reportes", get(ui_ventas_reportes))
+        .route("/ventas/reportes/comparacion", get(ui_ventas_reportes_comparacion))
+        .route("/reportes/comparacion/", get(ui_ventas_reportes_comparacion))
+        .route("/ventas/reportes/mes-detalle", get(ui_ventas_reportes_mes_detalle))
+        .route("/reportes/mes-detalle/", get(ui_ventas_reportes_mes_detalle))
+        .route("/ventas/reportes/modelo-talles", get(ui_ventas_reportes_modelo_talles))
+        .route("/reportes/modelo-talles/", get(ui_ventas_reportes_modelo_talles))
+        .route("/ventas/reportes/exportar", get(ui_ventas_reportes_exportar))
+        .route("/reportes/exportar/", get(ui_ventas_reportes_exportar))
+        .route("/ventas/prontera", get(ui_ventas_prontera).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/ventas/prontera/backup", post(ui_ventas_prontera_backup_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/ventas/prontera/ajuste", post(ui_ventas_prontera_ajuste_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/ventas/devoluciones", get(ui_ventas_devoluciones))
+        .route("/ventas/devoluciones/registrar", post(ui_ventas_devoluciones_registrar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/ventas/mayoristas", get(ui_ventas_mayoristas))
+        .route("/ventas/remitos/{id}", get(ui_ventas_remito_ver))
+        .route("/ventas/remitos/{id}/", get(ui_ventas_remito_ver))
+        .route("/ventas/clientes", get(ui_ventas_clientes).post(ui_ventas_clientes_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_cliente"), require_perm_mw)))
+        .route("/ventas/clientes/exportar", get(ui_ventas_clientes_exportar))
+        .route("/ventas/clientes/exportar/", get(ui_ventas_clientes_exportar))
+        .route("/ventas/clientes/{id}", get(ui_ventas_cliente_detail).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_cliente"), require_perm_mw)))
+        .route("/ventas/clientes/{id}/", get(ui_ventas_cliente_detail).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_cliente"), require_perm_mw)))
+        .route("/ventas/clientes/{id}/editar", post(ui_ventas_cliente_editar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_cliente"), require_perm_mw)))
+        .route("/papelera", get(ui_papelera))
+        .route("/ventas/papelera/", get(ui_papelera))
+        .route("/produccion/papelera/", get(ui_papelera))
+        .route("/papelera/restaurar", post(ui_papelera_restaurar_post))
+        .route("/ml/reclamos", get(ui_ml_reclamos))
+        .route("/ml/pendientes", get(ui_ml_pendientes).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_modelomercadolibre"), require_perm_mw)))
+        .route("/ml/pendientes/vincular", post(ui_ml_pendientes_vincular_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_modelomercadolibre"), require_perm_mw)))
+        .route("/ml/pendientes/descartar", post(ui_ml_pendientes_descartar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_modelomercadolibre"), require_perm_mw)))
+        .route("/ml/preguntas/responder", post(ui_ml_preguntas_responder_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/ml/precios", get(ui_ml_precios))
+        .route("/costos/equilibrio", get(ui_costos_equilibrio))
         .route("/fiscal/posicion-iva", get(ui_fiscal_posicion_iva))
         .route("/fiscal/importar-retenciones", post(ui_fiscal_importar_retenciones_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
         .route("/fiscal/compra", post(ui_fiscal_compra_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_comprobantecompra"), require_perm_mw)))
         .route("/fiscal/sifere", get(ui_fiscal_sifere))
         .route("/fiscal/vencimientos", get(ui_fiscal_vencimientos))
         .route("/fiscal/comprobantes-venta", get(ui_fiscal_comprobantes_venta).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
+        .route("/fiscal/comprobantes-venta/{id}/imprimir", get(ui_fiscal_imprimir_factura).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
+        .route("/fiscal/comprobantes-venta/{id}/imprimir/", get(ui_fiscal_imprimir_factura).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
+        .route("/fiscal/facturar/{id}", get(ui_fiscal_facturar_pedido).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_comprobanteventa"), require_perm_mw)))
+        .route("/fiscal/facturar/{id}/", get(ui_fiscal_facturar_pedido).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_comprobanteventa"), require_perm_mw)))
+        .route("/fiscal/manual", get(ui_fiscal_manual))
+        .route("/fiscal/manual/", get(ui_fiscal_manual))
         .route("/fiscal/comprobantes-venta/{id}/nota-credito", get(ui_fiscal_nota_credito).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
         .route("/fiscal/facturar-manual", get(ui_fiscal_facturar_manual).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_comprobanteventa"), require_perm_mw)))
         .route("/fiscal/facturar-manual/emitir", post(ui_fiscal_facturar_manual_emitir).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_comprobanteventa"), require_perm_mw)))
@@ -18170,8 +18060,79 @@ async fn main() -> Result<()> {
         .route("/fiscal/jurisdicciones/{id}", post(ui_fiscal_jurisdiccion_update_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.change_jurisdiccion"), require_perm_mw)))
         .route("/fiscal/alicuotas", get(ui_fiscal_alicuotas).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_alicuotaiva"), require_perm_mw)))
         .route("/fiscal/alicuotas/{id}/toggle", post(ui_fiscal_alicuota_toggle_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.change_alicuotaiva"), require_perm_mw)))
+        .route("/costos/estado-resultados", get(ui_costos_pnl))
+        .route("/costos/devaluacion", get(ui_costos_devaluacion))
+        .route("/mkt/precio-objetivo", get(ui_mkt_precio_objetivo))
+        .route("/competencia/simular", get(ui_competencia_simular))
+        .route("/costos/margen-canal", get(ui_costos_margen_canal))
+        .route("/costos/be-roas", get(ui_costos_be_roas))
+        .route("/ml/simular-push", get(ui_ml_simular_push))
+        .route("/admin/modelos", get(ui_admin_modelos).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/admin/modelos/{id}/quick-add", post(ui_admin_modelo_quick_add_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_unidadfisica"), require_perm_mw)))
+        .route("/admin/modelos/{id}", get(ui_admin_modelo_ficha).post(ui_admin_modelo_editar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_modelo"), require_perm_mw)))
+        .route("/admin/modelos/{id}/editar", post(ui_admin_modelo_editar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/admin/modelos/{id}/agregar-color", post(ui_admin_modelo_agregar_color_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
+        .route("/admin/modelos/{id}/duplicar", post(ui_admin_modelo_duplicar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
+        .route("/admin/modelos/{id}/eliminar-confirm", get(ui_admin_modelo_eliminar_confirm_get).post(ui_admin_modelo_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_modelo"), require_perm_mw)))
+        .route("/admin/modelos/{id}/eliminar", post(ui_admin_modelo_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_modelo"), require_perm_mw)))
+        .route("/admin/modelos/{id}/insumos-json", get(ui_admin_modelo_insumos_json).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_modelo"), require_perm_mw)))
+        .route("/admin/modelos/{nombre}/unidades", get(ui_admin_modelo_unidades).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_modelo"), require_perm_mw)))
+        .route("/admin/modelos/nuevo", get(ui_admin_modelo_nuevo_get).post(ui_admin_modelos_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
+        .route("/admin/modelos/crear", get(ui_admin_modelo_nuevo_get).post(ui_admin_modelos_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
+        .route("/admin/modelos/precio", get(ui_admin_modelos_precio_get).post(ui_admin_modelos_precio_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/admin/edicion-masiva-precios", get(ui_admin_edicion_masiva_precios).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/produccion/ajustes/edicion-masiva-precios/", get(ui_admin_edicion_masiva_precios).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/admin/edicion-masiva-precios/guardar", post(ui_admin_edicion_masiva_guardar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/admin/canales-metodos", get(ui_admin_canales_metodos).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/produccion/ajustes/canales-metodos/", get(ui_admin_canales_metodos).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/admin/canales-metodos/canal", post(ui_admin_canales_metodos_canal_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/admin/canales-metodos/esquema", post(ui_admin_canales_metodos_esquema_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/admin/canales-metodos/anular", post(ui_admin_canales_metodos_anular_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/admin/precios-categorias", get(ui_admin_precios_categorias).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_preciocategoria"), require_perm_mw)))
+        .route("/admin/precios-categorias/{id}", post(ui_admin_precios_categoria_update_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_preciocategoria"), require_perm_mw)))
+        .route("/admin/precios-masivos", post(ui_admin_precios_masivos_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/admin/tipo-cambio", get(ui_admin_tipo_cambio).post(ui_admin_tipo_cambio_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_tipocambio"), require_perm_mw)))
+        .route("/admin/tipo-cambio/crear", get(ui_admin_tipo_cambio_crear_get).post(ui_admin_tipo_cambio_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_tipocambio"), require_perm_mw)))
+        .route("/admin/tipo-cambio/{id}/editar", get(ui_admin_tipo_cambio_editar_get).post(ui_admin_tipo_cambio_editar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_tipocambio"), require_perm_mw)))
+        .route("/admin/tipo-cambio/{id}/eliminar", get(ui_admin_tipo_cambio_eliminar_get).post(ui_admin_tipo_cambio_eliminar).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_tipocambio"), require_perm_mw)))
+        .route("/admin/costos-masivos", get(ui_admin_costos_masivos_get).post(ui_admin_costos_masivos_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/produccion/ajustes/costos-masivos/", get(ui_admin_costos_masivos_get).post(ui_admin_costos_masivos_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/ventas/nuevo-pedido", get(ui_ventas_nuevo_pedido_get).post(ui_ventas_nuevo_pedido_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.add_pedido"), require_perm_mw)))
+        .route("/admin/configuracion-fiscal", get(ui_admin_configuracion_fiscal).post(ui_admin_configuracion_fiscal_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
+        .route("/fiscal/configuracion/", get(ui_admin_configuracion_fiscal).post(ui_admin_configuracion_fiscal_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
+        .route("/admin/talleres", get(ui_admin_talleres).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/usuarios", get(ui_usuarios).route_layer(middleware::from_fn_with_state((state.clone(), "auth.view_user"), require_perm_mw)))
+        .route("/usuarios/roles", get(ui_usuarios_roles).route_layer(middleware::from_fn_with_state((state.clone(), "auth.view_user"), require_perm_mw)))
+        .route("/usuarios/roles/", get(ui_usuarios_roles).route_layer(middleware::from_fn_with_state((state.clone(), "auth.view_user"), require_perm_mw)))
+        .route("/usuarios/roles/crear", post(ui_usuarios_roles_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "auth.add_user"), require_perm_mw)))
+        .route("/usuarios/crear", post(ui_usuarios_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "auth.add_user"), require_perm_mw)))
+        .route("/usuarios/toggle", post(ui_usuarios_toggle_post).route_layer(middleware::from_fn_with_state((state.clone(), "auth.change_user"), require_perm_mw)))
+        .route("/perfil", get(ui_perfil))
+        .route("/usuarios/mi-perfil/", get(ui_perfil))
+        .route("/perfil/password", post(ui_perfil_password_post))
+        .route("/notificaciones/leer", post(ui_notificaciones_leer_post))
+        .route("/notificaciones/leer-todas", post(ui_notificaciones_leer_todas_post))
+        .route("/competencia/importar", get(parity_routes::ui_competencia_importar_get).post(ui_competencia_importar_post).route_layer(middleware::from_fn_with_state((state.clone(), "competencia.add_loteimportacioncompetencia"), require_perm_mw)))
+        .route("/reportes/competencia/publicacion/{id}/actualizar/", post(parity_routes::ui_competencia_pub_actualizar_post))
+        .route("/api/media/upload", post(api_media_upload))
+        // --- Fase F: Rutas originales Django (cutover-ready, manteniendo /* intacto) ---
+        // Auditoria
+        .route("/auditoria/", get(ui_auditoria))
+        // Notificaciones
+        .route("/notificaciones/", get(ui_notificaciones))
+        // Competencia (/reportes/competencia/)
+        .route("/reportes/competencia", get(ui_competencia))
+        .route("/reportes/competencia/", get(ui_competencia))
+        .route("/reportes/competencia/explorar", get(ui_competencia_explorar))
+        .route("/reportes/competencia/cambios", get(ui_competencia_cambios))
+        .route("/reportes/competencia/simular", get(ui_competencia_simular))
+        .route("/reportes/competencia/importar", get(parity_routes::ui_competencia_importar_get).post(ui_competencia_importar_post).route_layer(middleware::from_fn_with_state((state.clone(), "competencia.add_loteimportacioncompetencia"), require_perm_mw)))
+        .route("/reportes/competencia/publicacion/{id}/historial/", get(ui_competencia_pub_historial))
+        // Chat Center (/chat/)
+        .route("/chat/", get(ui_chat))
+        // Fiscal (/fiscal/)
+        .route("/fiscal/", get(ui_fiscal))
         // Ventas (/ventas/) & Reportes (/reportes/)
-        .route("/ventas", get(ui_ventas))
         .route("/ventas/", get(ui_ventas))
         .route("/ventas/pedidos", get(ui_pedidos))
         .route("/ventas/pedidos/", get(ui_pedidos))
@@ -18179,7 +18140,6 @@ async fn main() -> Result<()> {
         .route("/ventas/pedidos/nuevo/", get(ui_ventas_nuevo_pedido_get).post(ui_ventas_nuevo_pedido_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.add_pedido"), require_perm_mw)))
         .route("/ventas/pedidos/{id}", get(ui_pedidos_detalle).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_pedido"), require_perm_mw)))
         .route("/ventas/pedidos/{id}/", get(ui_pedidos_detalle).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_pedido"), require_perm_mw)))
-        .route("/ventas/clientes", get(ui_ventas_clientes).post(ui_ventas_clientes_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_cliente"), require_perm_mw)))
         .route("/ventas/clientes/", get(ui_ventas_clientes).post(ui_ventas_clientes_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_cliente"), require_perm_mw)))
         .route("/ventas/venta-rapida", get(ui_ventas_nuevo_pedido_get).post(ui_ventas_nuevo_pedido_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.add_pedido"), require_perm_mw)))
         .route("/ventas/venta-rapida/", get(ui_ventas_nuevo_pedido_get).post(ui_ventas_nuevo_pedido_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.add_pedido"), require_perm_mw)))
@@ -18188,7 +18148,6 @@ async fn main() -> Result<()> {
         // Produccion (/produccion/)
         .route("/produccion", get(ui_produccion_pipeline))
         .route("/produccion/", get(ui_produccion_pipeline))
-        .route("/produccion/pipeline", get(ui_produccion_pipeline))
         .route("/produccion/pipeline/", get(ui_produccion_pipeline))
         .route("/produccion/talleres", get(ui_talleres))
         .route("/produccion/talleres/", get(ui_talleres))
@@ -18225,13 +18184,14 @@ async fn main() -> Result<()> {
         .nest_service("/static", tower_http::services::ServeDir::new(&static_dir))
         .nest_service("/media", tower_http::services::ServeDir::new(&media_dir))
         .route("/", get(chat2_routes::ui_home_redirect))
-        .route("/ui", get(chat2_routes::ui_home_redirect))
-        .route("/ui/", get(chat2_routes::ui_home_redirect))
+        .route("/ui", get(|| async { axum::response::Redirect::permanent("/") }))
+        .route("/ui/", get(|| async { axum::response::Redirect::permanent("/") }))
+        .route("/ui/{*rest}", get(|axum::extract::Path(rest): axum::extract::Path<String>| async move { axum::response::Redirect::permanent(&format!("/{rest}")) }))
         .route("/health", get(health))
         .route("/api/auth/login", post(auth_login))
         .route("/api/docs", get(api_docs))
-        .route("/ui/login", get(ui_login).post(ui_login_post))
-        .route("/ui/logout", get(ui_logout))
+        .route("/login", get(ui_login).post(ui_login_post))
+        .route("/logout", get(ui_logout))
         .route("/accounts/login/", get(ui_login).post(ui_login_post))
         .route("/accounts/logout/", get(ui_logout))
         .route("/offline/", get(ui_offline))

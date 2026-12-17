@@ -250,12 +250,12 @@
         {% if q or estado_envio_filter or canales_filter or year_filter or month_filter %}
         <p class="text-slate-800 dark:text-slate-100 font-bold text-base">No se encontraron ventas</p>
         <p class="text-slate-500 dark:text-slate-400 text-xs mt-1">No hay pedidos que coincidan con los filtros seleccionados.</p>
-        <a href="/ui/ventas" class="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition active:scale-95">
+        <a href="/ventas" class="inline-flex items-center gap-2 mt-4 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold transition active:scale-95">
             <i class="fas fa-times-circle text-indigo-500"></i> Limpiar filtros
         </a>
         {% else %}
         <p class="text-slate-500 dark:text-slate-400 font-medium">Sin ventas registradas aún</p>
-        <a href="/ui/ventas/nuevo-pedido?limpiar_prefill=1" class="inline-flex items-center gap-2 mt-3 text-sm text-indigo-600 hover:text-indigo-800 font-semibold"><i class="fas fa-bolt"></i> Crear primera venta</a>
+        <a href="/ventas/nuevo-pedido?limpiar_prefill=1" class="inline-flex items-center gap-2 mt-3 text-sm text-indigo-600 hover:text-indigo-800 font-semibold"><i class="fas fa-bolt"></i> Crear primera venta</a>
 
         {% endif %}
     </div>
@@ -271,7 +271,7 @@
             <!-- Search box -->
             <div class="relative flex-1 min-w-0">
                 <input type="text" name="q" value="{{ q }}" placeholder="Buscar cliente, artículo, notas, #pedido..."
-                       hx-get="/ui/ventas"
+                       hx-get="/ventas"
                        hx-trigger="keyup changed delay:250ms, search"
                        hx-target="#main-content"
                        hx-select="#main-content"
@@ -288,7 +288,7 @@
                 <div class="flex items-center gap-1.5 sm:gap-2">
                     <!-- Year filter -->
                     <select name="year"
-                            hx-get="/ui/ventas"
+                            hx-get="/ventas"
                             hx-trigger="change"
                             hx-target="#main-content"
                             hx-select="#main-content"
@@ -304,7 +304,7 @@
                     <!-- Month filter (only if year selected) -->
                     {% if year_filter %}
                     <select name="month"
-                            hx-get="/ui/ventas"
+                            hx-get="/ventas"
                             hx-trigger="change"
                             hx-target="#main-content"
                             hx-select="#main-content"
@@ -395,7 +395,7 @@
                     <p class="text-xs text-slate-500 dark:text-slate-400">{{ total_pedidos }} pedidos · ${{ monto_total|pesos }}</p>
                 </div>
             </div>
-            <a href="/ui/pedidos" class="text-sm text-indigo-600 hover:text-indigo-800 font-semibold">Ver todos <i class="fas fa-arrow-right ml-1"></i></a>
+            <a href="/pedidos" class="text-sm text-indigo-600 hover:text-indigo-800 font-semibold">Ver todos <i class="fas fa-arrow-right ml-1"></i></a>
         </div>
     </div>
 </div>
@@ -527,7 +527,7 @@
 </div>
 
 <div class="mt-10 pt-6 border-t border-slate-200 dark:border-slate-800 flex justify-center sm:justify-start">
-    <a href="/ui/ventas/importaciones" class="inline-flex items-center gap-2 font-semibold text-indigo-600 hover:text-indigo-800 text-sm">
+    <a href="/ventas/importaciones" class="inline-flex items-center gap-2 font-semibold text-indigo-600 hover:text-indigo-800 text-sm">
         <i class="fas fa-cloud-download-alt"></i> Importar WooCommerce / Mercado Libre
     </a>
 </div>
@@ -537,7 +537,7 @@
 {% block floating_buttons %}
 {% if is_admin|default(true) %}
 <!-- Floating Action Button Móvil: Nueva Venta (mismo diseño que arriba a la derecha) -->
-<a href="/ui/ventas/nuevo-pedido?limpiar_prefill=1"
+<a href="/ventas/nuevo-pedido?limpiar_prefill=1"
    class="sm:hidden fixed right-3 z-40 flex items-center gap-1.5 px-3 py-2 bg-indigo-600 text-white text-xs font-bold rounded-lg hover:bg-indigo-700 transition shadow-lg shrink-0 whitespace-nowrap active:scale-95 touch-target-sm"
    style="bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));">
     <i class="fas fa-bolt text-xs"></i>
@@ -878,7 +878,7 @@ kouxReady(function() {
                             html += '<form method="post" action="/ventas/pedidos/' + pk + '/envio/avanzar/" onclick="event.stopPropagation()" class="rounded-lg border p-3 transition ' + borderCls + '">';
                             html += '<input type="hidden" name="csrfmiddlewaretoken" value="' + getCsrf() + '">';
                             html += '<input type="hidden" name="nuevo_estado" value="' + t.key + '">';
-                            html += '<input type="hidden" name="next" value="/ui/ventas">';
+                            html += '<input type="hidden" name="next" value="/ventas">';
                             html += '<div class="flex items-center gap-2 mb-2">';
                             html += '<i class="fas ' + envioIcon(t.key) + ' text-xs" style="color:' + actionIconColor(t.key) + '"></i>';
                             html += '<span class="text-xs font-bold text-slate-700 dark:text-slate-200">' + t.label + '</span></div>';

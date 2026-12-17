@@ -4,8 +4,8 @@
 {% block page_title %}Ventas / Importar / Mercado Libre{% endblock %}
 {% block breadcrumb %}
 <i class="fas fa-handshake mr-2 text-yellow-500"></i>
-<a href="/ui/ventas" class="hover:text-slate-700 dark:hover:text-slate-200">Ventas</a> /
-<a href="/ui/importaciones" class="hover:text-slate-700 dark:hover:text-slate-200">Importar</a> / Mercado Libre
+<a href="/ventas" class="hover:text-slate-700 dark:hover:text-slate-200">Ventas</a> /
+<a href="/importaciones" class="hover:text-slate-700 dark:hover:text-slate-200">Importar</a> / Mercado Libre
 {% endblock %}
 
 {% block content %}
@@ -56,12 +56,12 @@
                 </button>
             </div>
             <div class="inline-flex items-center gap-1.5 flex-wrap">
-                <form method="post" action="/ui/ml/publicaciones/push-precios" class="inline">
+                <form method="post" action="/ml/publicaciones/push-precios" class="inline">
                     <button type="submit" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition inline-flex items-center gap-1 cursor-pointer" title="Empujar precios desde Koux a publicaciones de Mercado Libre">
                         <i class="fas fa-tags text-[10px]"></i> Push Precios ML
                     </button>
                 </form>
-                <a href="/ui/ml/pendientes" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition inline-flex items-center gap-1">
+                <a href="/ml/pendientes" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition inline-flex items-center gap-1">
                     <i class="fas fa-link text-[10px]"></i> Vincular ítems
                 </a>
             </div>
@@ -128,15 +128,15 @@
                             <td class="px-3 py-1.5 text-left whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5">
                                     {% if o.already_imported and o.pedido_id %}
-                                    <a href="/ui/pedidos/{{ o.pedido_id }}" class="text-[11px] text-emerald-600 font-semibold hover:underline">
+                                    <a href="/pedidos/{{ o.pedido_id }}" class="text-[11px] text-emerald-600 font-semibold hover:underline">
                                         <i class="fas fa-check-circle mr-0.5"></i>Pedido #{{ o.pedido_id }}
                                     </a>
                                     {% else %}
-                                    <a href="/ui/importaciones/mercadolibre/{{ o.id }}/prefill" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-md shadow-xs transition" title="Importar con datos pre-cargados">
+                                    <a href="/importaciones/mercadolibre/{{ o.id }}/prefill" class="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-md shadow-xs transition" title="Importar con datos pre-cargados">
                                         <i class="fas fa-bolt text-[10px]"></i>Importar
                                     </a>
                                     {% endif %}
-                                    <a href="/ui/ml/ordenes/{{ o.id }}/etiqueta" target="_blank" hx-boost="false" class="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-amber-900/40 rounded border border-slate-200 dark:border-slate-700 transition" title="Descargar etiqueta de envío PDF">
+                                    <a href="/ml/ordenes/{{ o.id }}/etiqueta" target="_blank" hx-boost="false" class="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-amber-100 dark:hover:bg-amber-900/40 rounded border border-slate-200 dark:border-slate-700 transition" title="Descargar etiqueta de envío PDF">
                                         <i class="fas fa-print"></i>
                                     </a>
                                 </div>
@@ -164,7 +164,7 @@
                                     <i class="fas fa-tshirt text-[10px]"></i> {{ o.modelo_linkeado }}
                                 </span>
                                 {% else %}
-                                <a href="/ui/ml/pendientes" class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-md">
+                                <a href="/ml/pendientes" class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-md">
                                     <i class="fas fa-link text-[9px]"></i> Sin linkear
                                 </a>
                                 {% endif %}
@@ -189,7 +189,7 @@
     <!-- PANEL 2: PUBLICACIONES -->
     <div id="ml-panel-publicaciones" class="ml-tab-panel hidden">
         <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 text-center text-xs text-slate-500">
-            <a href="/ui/ml/precios" class="inline-flex items-center gap-2 btn-action-indigo px-4 py-2 rounded-xl font-bold">
+            <a href="/ml/precios" class="inline-flex items-center gap-2 btn-action-indigo px-4 py-2 rounded-xl font-bold">
                 <i class="fas fa-boxes"></i> Ver Publicaciones Vinculadas
             </a>
         </div>
@@ -222,14 +222,14 @@
                         {% for c in claims %}
                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                             <td class="px-3 py-1.5 whitespace-nowrap">
-                                {% if c.pedido_id %}<a href="/ui/pedidos/{{ c.pedido_id }}" class="font-bold text-indigo-600 hover:underline">#{{ c.pedido_id }}</a>{% else %}—{% endif %}
+                                {% if c.pedido_id %}<a href="/pedidos/{{ c.pedido_id }}" class="font-bold text-indigo-600 hover:underline">#{{ c.pedido_id }}</a>{% else %}—{% endif %}
                             </td>
                             <td class="px-3 py-1.5 font-mono text-[11px] text-slate-700 dark:text-slate-200 whitespace-nowrap">#{{ c.ml_claim_id }} · Ord #{{ c.ml_order_id }}</td>
                             <td class="px-3 py-1.5 text-center whitespace-nowrap"><span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-slate-100 text-slate-700">{{ c.claim_type|default("Reclamo") }}</span></td>
                             <td class="px-3 py-1.5 text-center whitespace-nowrap"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-50 text-rose-700 border border-rose-200">{{ c.status }}</span></td>
                             <td class="px-3 py-1.5 text-slate-500 whitespace-nowrap">{{ c.date_created|default("—") }}</td>
                             <td class="px-3 py-1.5 text-right whitespace-nowrap">
-                                {% if c.pedido_id %}<a href="/ui/pedidos/{{ c.pedido_id }}" class="font-bold text-indigo-600 hover:text-indigo-800"><i class="fas fa-eye"></i> Ver</a>{% else %}—{% endif %}
+                                {% if c.pedido_id %}<a href="/pedidos/{{ c.pedido_id }}" class="font-bold text-indigo-600 hover:text-indigo-800"><i class="fas fa-eye"></i> Ver</a>{% else %}—{% endif %}
                             </td>
                         </tr>
                         {% endfor %}
@@ -267,7 +267,7 @@
                         {% for m in messages %}
                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                             <td class="px-3 py-1.5 whitespace-nowrap">
-                                {% if m.pedido_id %}<a href="/ui/pedidos/{{ m.pedido_id }}" class="font-bold text-indigo-600 hover:underline">#{{ m.pedido_id }}</a>{% else %}—{% endif %}
+                                {% if m.pedido_id %}<a href="/pedidos/{{ m.pedido_id }}" class="font-bold text-indigo-600 hover:underline">#{{ m.pedido_id }}</a>{% else %}—{% endif %}
                             </td>
                             <td class="px-3 py-1.5 whitespace-nowrap"><span class="font-semibold">{{ m.sender_name|default("Comprador") }}</span></td>
                             <td class="px-3 py-1.5 text-slate-600 dark:text-slate-300 max-w-sm truncate">{{ m.message_text }}</td>
@@ -315,10 +315,10 @@
 
     <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
         <div class="flex flex-wrap gap-2">
-            <a href="/ui/ml/pendientes" class="inline-flex items-center gap-1.5 text-xs font-bold text-red-700 dark:text-red-300 border border-red-300 rounded-lg px-2.5 py-1 bg-white dark:bg-slate-900 hover:bg-red-50 transition">
+            <a href="/ml/pendientes" class="inline-flex items-center gap-1.5 text-xs font-bold text-red-700 dark:text-red-300 border border-red-300 rounded-lg px-2.5 py-1 bg-white dark:bg-slate-900 hover:bg-red-50 transition">
                 <i class="fas fa-link"></i> Items pendientes de vínculo
             </a>
-            <a href="/ui/importaciones" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 bg-white dark:bg-slate-900 hover:bg-slate-50 transition">
+            <a href="/importaciones" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 bg-white dark:bg-slate-900 hover:bg-slate-50 transition">
                 <i class="fas fa-arrow-left"></i> Volver al Hub
             </a>
         </div>

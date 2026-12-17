@@ -214,10 +214,10 @@ function toggleSugerenciasPanel() {
             <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-corte h-5 w-5 mt-0.5 rounded border-slate-300 dark:border-slate-700 text-amber-600 focus:ring-amber-500 cursor-pointer shrink-0">
             <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-1 mb-1">
-                    <a href="/ui/unidades/{{ unidad.pk }}" class="font-mono font-bold text-xs {% if unidad.es_arreglo %}text-rose-600{% elif unidad.pedido %}text-indigo-600{% else %}text-slate-700{% endif %}" onclick="event.stopPropagation();">
+                    <a href="/unidades/{{ unidad.pk }}" class="font-mono font-bold text-xs {% if unidad.es_arreglo %}text-rose-600{% elif unidad.pedido %}text-indigo-600{% else %}text-slate-700{% endif %}" onclick="event.stopPropagation();">
                         #{{ unidad.pk }}
                     </a>
-                    <a href="/ui/unidades/{{ unidad.pk }}/imprimir-corte" target="_blank"
+                    <a href="/unidades/{{ unidad.pk }}/imprimir-corte" target="_blank"
                        class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-400 dark:text-slate-500 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/40 transition"
                        title="Imprimir etiqueta" onclick="event.stopPropagation();">
                         <i class="fas fa-print text-sm"></i>
@@ -235,7 +235,7 @@ function toggleSugerenciasPanel() {
                 </div>
                 {% if unidad.pedido %}
                 <div class="text-xs text-indigo-600 font-semibold mt-1">
-                    <a href="/ui/pedidos/{{ unidad.pedido.pk }}" class="hover:underline" onclick="event.stopPropagation();">
+                    <a href="/pedidos/{{ unidad.pedido.pk }}" class="hover:underline" onclick="event.stopPropagation();">
                         Pedido #{{ unidad.pedido.pk }}
                     </a>
                     {% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %}
@@ -274,11 +274,11 @@ function toggleSugerenciasPanel() {
                     <td class="px-4 py-3 text-left">
                         <div class="flex items-center gap-1.5 whitespace-nowrap">
                             <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-corte h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-amber-600 focus:ring-amber-500 cursor-pointer">
-                            <a href="/ui/unidades/{{ unidad.pk }}" class="font-mono font-bold {% if unidad.es_arreglo %}text-rose-600 hover:text-rose-800{% elif unidad.pedido %}text-indigo-600 hover:text-indigo-800{% else %}text-slate-700 hover:text-slate-900{% endif %} hover:underline cursor-pointer" title="Ver especificaciones de la unidad" onclick="event.stopPropagation();">#{{ unidad.pk }}</a>
+                            <a href="/unidades/{{ unidad.pk }}" class="font-mono font-bold {% if unidad.es_arreglo %}text-rose-600 hover:text-rose-800{% elif unidad.pedido %}text-indigo-600 hover:text-indigo-800{% else %}text-slate-700 hover:text-slate-900{% endif %} hover:underline cursor-pointer" title="Ver especificaciones de la unidad" onclick="event.stopPropagation();">#{{ unidad.pk }}</a>
                         </div>
                         {% if unidad.pedido %}
                         <div class="text-[11px] {% if unidad.es_arreglo %}text-rose-600{% else %}text-indigo-600{% endif %} font-medium mt-0.5 whitespace-nowrap">
-                            <a href="/ui/pedidos/{{ unidad.pedido.pk }}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold {% if unidad.es_arreglo %}text-rose-700 hover:text-rose-900{% else %}text-indigo-700 hover:text-indigo-900{% endif %} hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre if unidad.pedido.cliente else unidad.pedido.nombre_comprador }}{% endif %}
+                            <a href="/pedidos/{{ unidad.pedido.pk }}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold {% if unidad.es_arreglo %}text-rose-700 hover:text-rose-900{% else %}text-indigo-700 hover:text-indigo-900{% endif %} hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre if unidad.pedido.cliente else unidad.pedido.nombre_comprador }}{% endif %}
                         </div>
                         {% endif %}
                     </td>
@@ -306,7 +306,7 @@ function toggleSugerenciasPanel() {
                     </td>
                     <td class="px-4 py-3 text-center whitespace-nowrap">
                         <div class="flex flex-col items-center justify-center">
-                            <a href="/ui/unidades/{{ unidad.pk }}/imprimir-corte" target="_blank"
+                            <a href="/unidades/{{ unidad.pk }}/imprimir-corte" target="_blank"
                                 class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 dark:text-slate-500 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/40 transition"
                                 title="Imprimir etiqueta" onclick="event.stopPropagation();">
                                 <i class="fas fa-print text-sm"></i>
@@ -392,12 +392,12 @@ document.getElementById('select-all-corte').addEventListener('change', function(
             <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-en-corte h-5 w-5 mt-0.5 rounded border-slate-300 dark:border-slate-700 text-amber-600 focus:ring-amber-500 cursor-pointer shrink-0">
             <div class="flex-1 min-w-0">
                 <div class="flex items-center justify-between gap-1 mb-1">
-                    <a href="/ui/unidades/{{ unidad.pk }}" class="font-mono font-bold text-xs {% if unidad.es_arreglo %}text-rose-600{% elif unidad.pedido %}text-indigo-600{% else %}text-slate-700{% endif %}" onclick="event.stopPropagation();">
+                    <a href="/unidades/{{ unidad.pk }}" class="font-mono font-bold text-xs {% if unidad.es_arreglo %}text-rose-600{% elif unidad.pedido %}text-indigo-600{% else %}text-slate-700{% endif %}" onclick="event.stopPropagation();">
                         #{{ unidad.pk }}
                     </a>
                     <div class="flex items-center gap-1.5">
                         <span class="text-xs font-bold text-emerald-600">${{ unidad.costo_corte_real }}</span>
-                        <a href="/ui/unidades/{{ unidad.pk }}/imprimir-corte" target="_blank"
+                        <a href="/unidades/{{ unidad.pk }}/imprimir-corte" target="_blank"
                            class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 dark:text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition"
                            title="Imprimir etiqueta" onclick="event.stopPropagation();">
                             <i class="fas fa-print text-xs"></i>
@@ -420,7 +420,7 @@ document.getElementById('select-all-corte').addEventListener('change', function(
                         {% if unidad.taller_corte %}{{ unidad.taller_corte.nombre }}{% else %}<span class="italic text-slate-400 dark:text-slate-500">Sin taller</span>{% endif %}
                     </span>
                     {% if unidad.pedido %}
-                    <a href="/ui/pedidos/{{ unidad.pedido.pk }}" class="text-indigo-600 font-semibold hover:underline" onclick="event.stopPropagation();">
+                    <a href="/pedidos/{{ unidad.pedido.pk }}" class="text-indigo-600 font-semibold hover:underline" onclick="event.stopPropagation();">
                         Ped #{{ unidad.pedido.pk }}
                     </a>
                     {% endif %}
@@ -453,11 +453,11 @@ document.getElementById('select-all-corte').addEventListener('change', function(
                     <td class="px-4 py-3 text-left">
                         <div class="flex items-center gap-1.5 whitespace-nowrap">
                             <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-en-corte h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-amber-600 focus:ring-amber-500 cursor-pointer">
-                            <a href="/ui/unidades/{{ unidad.pk }}" class="font-mono font-bold {% if unidad.es_arreglo %}text-rose-600 hover:text-rose-800{% elif unidad.pedido %}text-indigo-600 hover:text-indigo-800{% else %}text-slate-700 hover:text-slate-900{% endif %} hover:underline cursor-pointer" title="Ver especificaciones de la unidad" onclick="event.stopPropagation();">#{{ unidad.pk }}</a>
+                            <a href="/unidades/{{ unidad.pk }}" class="font-mono font-bold {% if unidad.es_arreglo %}text-rose-600 hover:text-rose-800{% elif unidad.pedido %}text-indigo-600 hover:text-indigo-800{% else %}text-slate-700 hover:text-slate-900{% endif %} hover:underline cursor-pointer" title="Ver especificaciones de la unidad" onclick="event.stopPropagation();">#{{ unidad.pk }}</a>
                         </div>
                         {% if unidad.pedido %}
                         <div class="text-[11px] {% if unidad.es_arreglo %}text-rose-600{% else %}text-indigo-600{% endif %} font-medium mt-0.5 whitespace-nowrap">
-                            <a href="/ui/pedidos/{{ unidad.pedido.pk }}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold {% if unidad.es_arreglo %}text-rose-700 hover:text-rose-900{% else %}text-indigo-700 hover:text-indigo-900{% endif %} hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre if unidad.pedido.cliente else unidad.pedido.nombre_comprador }}{% endif %}
+                            <a href="/pedidos/{{ unidad.pedido.pk }}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold {% if unidad.es_arreglo %}text-rose-700 hover:text-rose-900{% else %}text-indigo-700 hover:text-indigo-900{% endif %} hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre if unidad.pedido.cliente else unidad.pedido.nombre_comprador }}{% endif %}
                         </div>
                         {% endif %}
                     </td>
@@ -485,7 +485,7 @@ document.getElementById('select-all-corte').addEventListener('change', function(
                     </td>
                     <td class="px-4 py-3">
                         {% if unidad.taller_corte %}
-                        <a href="/ui/talleres/{{ unidad.taller_corte.pk }}" class="text-indigo-600 hover:text-indigo-800 font-semibold">
+                        <a href="/talleres/{{ unidad.taller_corte.pk }}" class="text-indigo-600 hover:text-indigo-800 font-semibold">
                             {{ unidad.taller_corte.nombre }}
                         </a>
                         {% else %}
@@ -497,7 +497,7 @@ document.getElementById('select-all-corte').addEventListener('change', function(
                     </td>
                     <td class="px-4 py-3 text-center whitespace-nowrap">
                         <div class="flex flex-col items-center justify-center">
-                            <a href="/ui/unidades/{{ unidad.pk }}/imprimir-corte" target="_blank"
+                            <a href="/unidades/{{ unidad.pk }}/imprimir-corte" target="_blank"
                                class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 dark:text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition"
                                title="Imprimir etiqueta" onclick="event.stopPropagation();">
                                 <i class="fas fa-print text-sm"></i>
@@ -604,11 +604,11 @@ if (document.getElementById('select-all-en-corte')) {
                     <td class="px-4 py-3 text-left">
                         <div class="flex items-center gap-1.5 whitespace-nowrap">
                             <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-corte-listo h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-green-600 focus:ring-green-500 cursor-pointer">
-                            <a href="/ui/unidades/{{ unidad.pk }}" class="font-mono font-bold {% if unidad.es_arreglo %}text-rose-600 hover:text-rose-800{% elif unidad.pedido %}text-indigo-600 hover:text-indigo-800{% else %}text-slate-700 hover:text-slate-900{% endif %} hover:underline cursor-pointer" title="Ver especificaciones de la unidad" onclick="event.stopPropagation();">#{{ unidad.pk }}</a>
+                            <a href="/unidades/{{ unidad.pk }}" class="font-mono font-bold {% if unidad.es_arreglo %}text-rose-600 hover:text-rose-800{% elif unidad.pedido %}text-indigo-600 hover:text-indigo-800{% else %}text-slate-700 hover:text-slate-900{% endif %} hover:underline cursor-pointer" title="Ver especificaciones de la unidad" onclick="event.stopPropagation();">#{{ unidad.pk }}</a>
                         </div>
                         {% if unidad.pedido %}
                         <div class="text-[11px] {% if unidad.es_arreglo %}text-rose-600{% else %}text-indigo-600{% endif %} font-medium mt-0.5 whitespace-nowrap">
-                            <a href="/ui/pedidos/{{ unidad.pedido.pk }}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold {% if unidad.es_arreglo %}text-rose-700 hover:text-rose-900{% else %}text-indigo-700 hover:text-indigo-900{% endif %} hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre if unidad.pedido.cliente else unidad.pedido.nombre_comprador }}{% endif %}
+                            <a href="/pedidos/{{ unidad.pedido.pk }}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold {% if unidad.es_arreglo %}text-rose-700 hover:text-rose-900{% else %}text-indigo-700 hover:text-indigo-900{% endif %} hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre if unidad.pedido.cliente else unidad.pedido.nombre_comprador }}{% endif %}
                         </div>
                         {% endif %}
                     </td>
@@ -636,7 +636,7 @@ if (document.getElementById('select-all-en-corte')) {
                     </td>
                     <td class="px-4 py-3">
                         {% if unidad.taller_corte %}
-                        <a href="/ui/talleres/{{ unidad.taller_corte.pk }}" class="text-indigo-600 hover:text-indigo-800 font-semibold">
+                        <a href="/talleres/{{ unidad.taller_corte.pk }}" class="text-indigo-600 hover:text-indigo-800 font-semibold">
                             {{ unidad.taller_corte.nombre }}
                         </a>
                         {% else %}
@@ -667,7 +667,7 @@ if (document.getElementById('select-all-en-corte')) {
                     <td class="px-4 py-3 text-center whitespace-nowrap">
                         <div class="flex flex-col items-center justify-center">
                             {% if unidad.estado_produccion != 'STOCK' and unidad.estado_produccion != 'VENDIDO' %}
-                            <a href="/ui/unidades/{{ unidad.pk }}/imprimir-corte" target="_blank"
+                            <a href="/unidades/{{ unidad.pk }}/imprimir-corte" target="_blank"
                                class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 dark:text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition"
                                title="Imprimir etiqueta" onclick="event.stopPropagation();">
                                 <i class="fas fa-print text-sm"></i>
@@ -768,11 +768,11 @@ if (document.getElementById('select-all-corte-listo')) {
                     <td class="px-4 py-3 text-left">
                         <div class="flex items-center gap-1.5 whitespace-nowrap">
                             <input type="checkbox" name="unidad_ids" value="{{ unidad.pk }}" class="cb-confeccion h-4 w-4 rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500 cursor-pointer">
-                            <a href="/ui/unidades/{{ unidad.pk }}" class="font-mono font-bold {% if unidad.es_arreglo %}text-rose-600 hover:text-rose-800{% elif unidad.pedido %}text-indigo-600 hover:text-indigo-800{% else %}text-slate-700 hover:text-slate-900{% endif %} hover:underline cursor-pointer" title="Ver especificaciones de la unidad" onclick="event.stopPropagation();">#{{ unidad.pk }}</a>
+                            <a href="/unidades/{{ unidad.pk }}" class="font-mono font-bold {% if unidad.es_arreglo %}text-rose-600 hover:text-rose-800{% elif unidad.pedido %}text-indigo-600 hover:text-indigo-800{% else %}text-slate-700 hover:text-slate-900{% endif %} hover:underline cursor-pointer" title="Ver especificaciones de la unidad" onclick="event.stopPropagation();">#{{ unidad.pk }}</a>
                         </div>
                         {% if unidad.pedido %}
                         <div class="text-[11px] {% if unidad.es_arreglo %}text-rose-600{% else %}text-indigo-600{% endif %} font-medium mt-0.5 whitespace-nowrap">
-                            <a href="/ui/pedidos/{{ unidad.pedido.pk }}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold {% if unidad.es_arreglo %}text-rose-700 hover:text-rose-900{% else %}text-indigo-700 hover:text-indigo-900{% endif %} hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre if unidad.pedido.cliente else unidad.pedido.nombre_comprador }}{% endif %}
+                            <a href="/pedidos/{{ unidad.pedido.pk }}" data-pedido-id="{{ unidad.pedido.pk }}" class="pedido-link font-bold {% if unidad.es_arreglo %}text-rose-700 hover:text-rose-900{% else %}text-indigo-700 hover:text-indigo-900{% endif %} hover:underline" onclick="event.stopPropagation();">Pedido #{{ unidad.pedido.pk }}</a>{% if unidad.pedido.cliente.nombre or unidad.pedido.nombre_comprador %} - {{ unidad.pedido.cliente.nombre if unidad.pedido.cliente else unidad.pedido.nombre_comprador }}{% endif %}
                         </div>
                         {% endif %}
                     </td>
@@ -800,7 +800,7 @@ if (document.getElementById('select-all-corte-listo')) {
                     </td>
                     <td class="px-4 py-3">
                         {% if unidad.taller_confeccion %}
-                        <a href="/ui/talleres/{{ unidad.taller_confeccion.pk }}" class="text-indigo-600 hover:text-indigo-800 font-semibold">
+                        <a href="/talleres/{{ unidad.taller_confeccion.pk }}" class="text-indigo-600 hover:text-indigo-800 font-semibold">
                             {{ unidad.taller_confeccion.nombre }}
                         </a>
                         {% else %}
@@ -822,7 +822,7 @@ if (document.getElementById('select-all-corte-listo')) {
                     <td class="px-4 py-3 text-center whitespace-nowrap">
                         <div class="flex flex-col items-center justify-center">
                             {% if unidad.estado_produccion != 'STOCK' and unidad.estado_produccion != 'VENDIDO' %}
-                            <a href="/ui/unidades/{{ unidad.pk }}/imprimir-corte" target="_blank"
+                            <a href="/unidades/{{ unidad.pk }}/imprimir-corte" target="_blank"
                                class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-slate-400 dark:text-slate-500 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition"
                                title="Imprimir etiqueta" onclick="event.stopPropagation();">
                                 <i class="fas fa-print text-sm"></i>
@@ -885,18 +885,18 @@ if (document.getElementById('select-all-confeccion')) {
             alert('Seleccioná un taller para generar el remito.');
             return;
         }
-        form.action = '/ui/talleres/0/remitos/nuevo'.replace('/0/', '/' + tid + '/');
+        form.action = '/talleres/0/remitos/nuevo'.replace('/0/', '/' + tid + '/');
     });
 })();
 </script>
 
 <!-- Gestión de Talleres -->
 <div class="flex items-center gap-3 mt-8 justify-between flex-wrap">
-    <a href="/ui/produccion/etiqueta-custom" target="_blank"
+    <a href="/produccion/etiqueta-custom" target="_blank"
        class="flex items-center gap-2 border border-purple-300 text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 font-semibold px-4 py-2.5 rounded-xl hover:bg-purple-100 transition text-sm">
         <i class="fas fa-tag"></i> Crear etiqueta custom
     </a>
-    <a href="/ui/talleres/configuracion" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
+    <a href="/talleres/configuracion" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
         <i class="fas fa-cog"></i> Configurar Talleres
     </a>
 </div>

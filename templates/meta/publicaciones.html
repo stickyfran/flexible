@@ -6,10 +6,10 @@
 <div class="space-y-5">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap gap-2">
-            <a href="/ui/meta" class="px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">← Resumen Meta</a>
-            <a href="/ui/meta/publicaciones/nueva" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700">+ Nueva Publicación</a>
+            <a href="/meta" class="px-4 py-2 rounded-xl text-xs font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">← Resumen Meta</a>
+            <a href="/meta/publicaciones/nueva" class="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700">+ Nueva Publicación</a>
         </div>
-        <form method="get" action="/ui/meta/publicaciones" class="flex flex-wrap gap-2 text-xs">
+        <form method="get" action="/meta/publicaciones" class="flex flex-wrap gap-2 text-xs">
             <select name="plataforma" onchange="this.form.submit()" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
                 <option value="todas" {% if filtro_plataforma == 'todas' %}selected{% endif %}>Todas las plataformas</option>
                 <option value="instagram" {% if filtro_plataforma == 'instagram' %}selected{% endif %}>Instagram</option>
@@ -54,11 +54,11 @@
                     <td class="px-4 py-3 text-right whitespace-nowrap">{{ p.alcance }} alc · {{ p.likes }} likes · {{ p.guardados }} guard</td>
                     <td class="px-4 py-3 text-right whitespace-nowrap space-x-1">
                         {% if p.estado != 'publicada' %}
-                        <form method="post" action="/ui/meta/publicaciones/{{ p.id }}/publicar" class="inline">
+                        <form method="post" action="/meta/publicaciones/{{ p.id }}/publicar" class="inline">
                             <button type="submit" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold hover:bg-indigo-700">Publicar</button>
                         </form>
                         {% endif %}
-                        <form method="post" action="/ui/meta/publicaciones/{{ p.id }}/eliminar" class="inline">
+                        <form method="post" action="/meta/publicaciones/{{ p.id }}/eliminar" class="inline">
                             <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 font-bold hover:bg-rose-200">Eliminar</button>
                         </form>
                     </td>

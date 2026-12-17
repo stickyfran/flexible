@@ -4,7 +4,7 @@
 {% block content %}
 <div class="space-y-6">
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
-        <form hx-get="/ui/costos/margen-canal" hx-target="body" hx-swap="outerHTML" class="flex flex-wrap items-end gap-3">
+        <form hx-get="/costos/margen-canal" hx-target="body" hx-swap="outerHTML" class="flex flex-wrap items-end gap-3">
             <div>
                 <label class="block text-xs uppercase text-slate-500 font-semibold mb-1">Modelo / ID</label>
                 <input type="text" name="modelo" value="{{ modelo_query }}"

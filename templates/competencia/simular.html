@@ -4,14 +4,14 @@
 {% block content %}
 <div class="space-y-6 max-w-3xl">
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
-        <form hx-get="/ui/competencia/simular" hx-target="body" hx-swap="outerHTML" class="flex flex-wrap items-end gap-3">
+        <form hx-get="/competencia/simular" hx-target="body" hx-swap="outerHTML" class="flex flex-wrap items-end gap-3">
             <div>
                 <label class="block text-xs uppercase text-slate-500 font-semibold mb-1">Precio Propuesto ARS</label>
                 <input type="number" step="100" name="precio" value="{{ precio_propuesto_ars }}"
                        class="border border-slate-300 dark:border-slate-700 dark:bg-slate-800 rounded-xl px-3 py-2 text-sm font-mono">
             </div>
             <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold cursor-pointer">Simular</button>
-            <a href="/ui/competencia" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">Volver</a>
+            <a href="/competencia" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">Volver</a>
         </form>
     </div>
     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">

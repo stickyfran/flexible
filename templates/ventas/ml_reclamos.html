@@ -4,7 +4,7 @@
 {% block content %}
 <div class="space-y-6">
     <div class="flex justify-end gap-2">
-        <a href="/ui/ml" class="btn btn-xs btn-outline">Volver a ML</a>
+        <a href="/ml" class="btn btn-xs btn-outline">Volver a ML</a>
     </div>
 
     <div id="res-ml-q" class="text-xs"></div>
@@ -28,7 +28,7 @@
                         <td><span class="font-mono text-slate-400">{{ q.ml_item_id }}</span> {{ q.ml_item_title }}</td>
                         <td><span class="badge badge-xs {% if q.status == 'UNANSWERED' %}badge-warning{% else %}badge-success{% endif %}">{{ q.status }}</span></td>
                         <td>
-                            <form hx-post="/ui/ml/preguntas/responder" hx-target="#res-ml-q" hx-swap="innerHTML" class="flex items-center gap-1">
+                            <form hx-post="/ml/preguntas/responder" hx-target="#res-ml-q" hx-swap="innerHTML" class="flex items-center gap-1">
                                 <input type="hidden" name="question_id" value="{{ q.id }}" />
                                 <input type="text" name="answer_text" placeholder="Escribir respuesta..." required class="input input-bordered input-xs w-56" />
                                 <button type="submit" class="btn btn-xs btn-primary">Responder</button>

@@ -11,7 +11,7 @@
             
             <!-- Línea 1 Izquierda: #pedido - fecha Hora (+ Estado si is_procesando) -->
             <div class="flex items-center gap-1.5 min-w-0 text-xs font-mono">
-                <a href="/ui/pedidos/{{ p.pk }}"
+                <a href="/pedidos/{{ p.pk }}"
                    onclick="event.stopPropagation()"
                    class="font-black text-indigo-600 dark:text-indigo-400 hover:underline shrink-0 py-0.5"
                    title="Ver pedido #{{ p.pk }}">#{{ p.pk }}</a>
@@ -102,7 +102,7 @@
 
         <!-- Etiqueta Mercado Libre si aplica -->
         {% if p.canal.nombre == 'MercadoLibre' and p.requiere_envio %}
-        <a href="/ui/pedidos/{{ p.pk }}/etiqueta-ml" target="_blank" class="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all touch-target-sm">
+        <a href="/pedidos/{{ p.pk }}/etiqueta-ml" target="_blank" class="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all touch-target-sm">
             <i class="fas fa-print"></i> Imprimir Etiqueta Mercado Libre
         </a>
         {% endif %}
@@ -116,7 +116,7 @@
                 <form method="post" action="/ventas/pedidos/{{ p.pk }}/envio/avanzar/" class="rounded-xl border border-slate-200 dark:border-slate-700 p-2.5 bg-slate-50/70 dark:bg-slate-800/50 space-y-1.5">
                     
                     <input type="hidden" name="nuevo_estado" value="{{ t.key }}">
-                    <input type="hidden" name="next" value="/ui/ventas">
+                    <input type="hidden" name="next" value="/ventas">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">{{ t.label }}</span>
                         <button type="submit" class="btn-action-indigo px-3 py-1.5 rounded-lg text-xs font-bold text-white shadow-xs flex items-center gap-1 active:scale-95 transition-all shrink-0">
@@ -134,11 +134,11 @@
 
         <!-- Acción de Entrega de Pedido -->
         {% if p.accion_entregar %}
-        <form method="post" action="/ui/pedidos/{{ p.pk }}/entregar"
+        <form method="post" action="/pedidos/{{ p.pk }}/entregar"
               onsubmit="return confirm('{% if not p.esta_abonado %}¿Confirmar entrega? Se registrará un pago automático de ${{ p.saldo_pendiente|pesos }} por el saldo restante, el cual se marcará como abonado.{% else %}¿Confirmar entrega?{% endif %}');"
               class="w-full">
             
-            <input type="hidden" name="next" value="/ui/ventas">
+            <input type="hidden" name="next" value="/ventas">
             <button type="submit" class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-all touch-target-sm">
                 <i class="fas fa-check-circle text-sm"></i>
                 <span>{% if p.esta_abonado %}Marcar como Entregado{% else %}Entregar y Pagado (${{ p.saldo_pendiente|pesos }}){% endif %}</span>
@@ -186,7 +186,7 @@
             
 
             <div class="flex items-center gap-1.5">
-                <a href="/ui/pedidos/{{ p.pk }}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition-all touch-target-sm">
+                <a href="/pedidos/{{ p.pk }}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs hover:bg-slate-200 dark:hover:bg-slate-700 active:scale-95 transition-all touch-target-sm">
                     <span>Ver Pedido</span> <i class="fas fa-arrow-right text-[10px]"></i>
                 </a>
             </div>

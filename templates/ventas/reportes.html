@@ -22,13 +22,13 @@
                 <a href="/reportes/competencia" class="btn-action-indigo px-2.5 py-1.5 text-xs flex items-center gap-1.5 rounded-xl shadow-2xs" title="Inteligencia de Competencia">
                     <i class="fas fa-binoculars text-[11px]"></i><span>Competencia</span>
                 </a>
-                <a href="/ui/ventas/reportes/comparacion" class="btn-action-indigo px-2.5 py-1.5 text-xs flex items-center gap-1.5 rounded-xl shadow-2xs">
+                <a href="/ventas/reportes/comparacion" class="btn-action-indigo px-2.5 py-1.5 text-xs flex items-center gap-1.5 rounded-xl shadow-2xs">
                     <i class="fas fa-scale-balanced text-[11px]"></i><span class="hidden sm:inline">Comparar</span><span class="sm:hidden">Años</span>
                 </a>
-                <a href="/ui/ventas/reportes/exportar" class="btn-action-slate px-2.5 py-1.5 text-xs flex items-center gap-1.5 rounded-xl shadow-2xs">
+                <a href="/ventas/reportes/exportar" class="btn-action-slate px-2.5 py-1.5 text-xs flex items-center gap-1.5 rounded-xl shadow-2xs">
                     <i class="fas fa-file-csv text-[11px]"></i> CSV
                 </a>
-                <a href="/ui/ventas/reportes/exportar" class="btn-action-emerald px-2.5 py-1.5 text-xs flex items-center gap-1.5 rounded-xl shadow-2xs">
+                <a href="/ventas/reportes/exportar" class="btn-action-emerald px-2.5 py-1.5 text-xs flex items-center gap-1.5 rounded-xl shadow-2xs">
                     <i class="fas fa-file-excel text-[11px]"></i> Excel
                 </a>
             </div>
@@ -1359,7 +1359,7 @@
         showDetailSection();
 
         try {
-            const url = "/ui/ventas/reportes/mes-detalle" + "?year=" + encodeURIComponent(selectedYear) + "&month=" + encodeURIComponent(monthNumber) + "&cur=" + encodeURIComponent(currencyMode);
+            const url = "/ventas/reportes/mes-detalle" + "?year=" + encodeURIComponent(selectedYear) + "&month=" + encodeURIComponent(monthNumber) + "&cur=" + encodeURIComponent(currencyMode);
             const resp = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
             const data = await resp.json();
@@ -1624,7 +1624,7 @@
         // Fetch AJAX
         detailContent.innerHTML = '<span class="text-slate-400 dark:text-slate-500"><i class="fas fa-spinner fa-spin mr-1"></i>Cargando talles...</span>';
 
-        var url = "/ui/ventas/reportes/modelo-talles" + "?nombre=" + encodeURIComponent(nombre);
+        var url = "/ventas/reportes/modelo-talles" + "?nombre=" + encodeURIComponent(nombre);
         fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (r) {
                 if (!r.ok) throw new Error('HTTP ' + r.status);

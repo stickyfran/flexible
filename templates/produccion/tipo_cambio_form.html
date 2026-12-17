@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ titulo }} — {{ app_name }}{% endblock %}
-{% block breadcrumb %}<i class="fas fa-dollar-sign mr-2"></i> <a href="/ui/admin/tipo-cambio" class="hover:text-slate-700 dark:hover:text-slate-200">Tipo de Cambio</a> / {{ titulo }}{% endblock %}
+{% block breadcrumb %}<i class="fas fa-dollar-sign mr-2"></i> <a href="/admin/tipo-cambio" class="hover:text-slate-700 dark:hover:text-slate-200">Tipo de Cambio</a> / {{ titulo }}{% endblock %}
 
 {% block content %}
 <div class="max-w-2xl mx-auto">
@@ -84,7 +84,7 @@
         </div>
 
         <div class="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800">
-            <a href="/ui/admin/tipo-cambio" class="border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-5 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition font-semibold text-sm">
+            <a href="/admin/tipo-cambio" class="border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-5 py-2.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition font-semibold text-sm">
                 <i class="fas fa-times mr-1"></i> Cancelar
             </a>
             <button type="submit" class="btn-action-emerald flex items-center gap-2 font-bold px-6 py-2.5 rounded-xl transition shadow-sm">

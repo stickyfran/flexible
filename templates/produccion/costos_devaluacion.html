@@ -4,7 +4,7 @@
 {% block content %}
 <div class="space-y-6">
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
-        <form hx-get="/ui/costos/devaluacion" hx-target="body" hx-swap="outerHTML" class="flex flex-wrap items-end gap-3">
+        <form hx-get="/costos/devaluacion" hx-target="body" hx-swap="outerHTML" class="flex flex-wrap items-end gap-3">
             <div>
                 <label class="block text-xs uppercase text-slate-500 font-semibold mb-1">Dólar Proyectado ARS</label>
                 <input type="number" step="0.01" name="nuevo_dolar" value="{{ dolar_proyectado }}"

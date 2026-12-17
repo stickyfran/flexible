@@ -10,10 +10,10 @@
         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Base de datos de clientes</p>
     </div>
     <div class="flex items-center gap-3 mt-3 sm:mt-0">
-        <a href="/ui/ventas/clientes/exportar" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
+        <a href="/ventas/clientes/exportar" class="flex items-center gap-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold px-4 py-2.5 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800/50 transition text-sm">
             <i class="fas fa-file-csv"></i> CSV
         </a>
-        <a href="/ui/ventas/clientes" class="flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
+        <a href="/ventas/clientes" class="flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
             <i class="fas fa-plus"></i> Nuevo Cliente
         </a>
     </div>
@@ -24,7 +24,7 @@
     <div class="relative max-w-md">
         <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-sm"></i>
         <input type="text" name="q" value="{{ q }}" placeholder="Buscar por nombre, teléfono o email..."
-               hx-get="/ui/ventas/clientes"
+               hx-get="/ventas/clientes"
                hx-trigger="keyup changed delay:250ms, search"
                hx-target="#tabla-clientes-container"
                hx-push-url="true"
@@ -39,7 +39,7 @@
     <div class="sm:hidden divide-y divide-slate-100 dark:divide-slate-800">
         {% for c in clientes %}
         <div class="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
-            <a href="/ui/ventas/clientes/{{ c.pk }}" class="flex items-center gap-3 min-w-0 flex-1">
+            <a href="/ventas/clientes/{{ c.pk }}" class="flex items-center gap-3 min-w-0 flex-1">
                 <div class="w-10 h-10 rounded-xl {% if c.es_mayorista %}bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400{% else %}bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400{% endif %} flex items-center justify-center text-sm font-bold shrink-0">
                     {% if c.es_mayorista %}<i class="fas fa-building text-sm"></i>{% else %}{{ c.nombre[:1]|upper }}{% endif %}
                 </div>
@@ -57,10 +57,10 @@
                 </div>
             </a>
             <div class="flex items-center gap-2 shrink-0">
-                <a href="/ui/ventas/clientes/{{ c.pk }}" class="p-2 text-slate-400 hover:text-indigo-600 transition" title="Editar">
+                <a href="/ventas/clientes/{{ c.pk }}" class="p-2 text-slate-400 hover:text-indigo-600 transition" title="Editar">
                     <i class="fas fa-pen text-xs"></i>
                 </a>
-                <a href="/ui/ventas/clientes/{{ c.pk }}" class="p-2 text-slate-400 hover:text-indigo-600 transition">
+                <a href="/ventas/clientes/{{ c.pk }}" class="p-2 text-slate-400 hover:text-indigo-600 transition">
                     <i class="fas fa-chevron-right text-xs"></i>
                 </a>
             </div>
@@ -85,7 +85,7 @@
                 {% for c in clientes %}
                 <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
                     <td class="px-6 py-3 font-semibold text-slate-800 dark:text-slate-100">
-                        <a href="/ui/ventas/clientes/{{ c.pk }}" class="flex items-center gap-3 hover:text-indigo-600 dark:hover:text-indigo-400 transition">
+                        <a href="/ventas/clientes/{{ c.pk }}" class="flex items-center gap-3 hover:text-indigo-600 dark:hover:text-indigo-400 transition">
                             <div class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 flex items-center justify-center text-xs font-bold">
                                 {{ c.nombre[:1]|upper }}
                             </div>
@@ -102,8 +102,8 @@
                     </td>
                     <td class="px-6 py-3 text-slate-500 dark:text-slate-400 text-xs">{{ c.fecha_creacion }}</td>
                     <td class="px-6 py-3 text-right space-x-2">
-                        <a href="/ui/ventas/clientes/{{ c.pk }}" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold text-xs"><i class="fas fa-pen mr-1"></i>Editar</a>
-                        <a href="/ui/ventas/clientes/{{ c.pk }}" class="text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 font-semibold text-xs"><i class="fas fa-trash mr-1"></i>Eliminar</a>
+                        <a href="/ventas/clientes/{{ c.pk }}" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold text-xs"><i class="fas fa-pen mr-1"></i>Editar</a>
+                        <a href="/ventas/clientes/{{ c.pk }}" class="text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 font-semibold text-xs"><i class="fas fa-trash mr-1"></i>Eliminar</a>
                     </td>
                 </tr>
                 {% endfor %}
@@ -120,7 +120,7 @@
     <h3 class="text-lg font-semibold text-slate-800 dark:text-slate-100">Sin clientes</h3>
     <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">{% if q %}No se encontraron clientes para "{{ q }}".{% else %}Empezá agregando tu primer cliente.{% endif %}</p>
     {% if not q %}
-    <a href="/ui/ventas/clientes" class="mt-4 inline-flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
+    <a href="/ventas/clientes" class="mt-4 inline-flex items-center gap-2 btn-action-indigo font-bold px-5 py-2.5 rounded-xl transition">
         <i class="fas fa-plus"></i> Nuevo Cliente
     </a>
     {% endif %}

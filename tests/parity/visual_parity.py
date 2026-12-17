@@ -230,7 +230,7 @@ def run_spa_hx_boost_test(context: BrowserContext) -> dict[str, Any]:
 
     steps_res = []
     try:
-        page.goto(f"{RUST_URL}/ui/ventas", wait_until="networkidle", timeout=20000)
+        page.goto(f"{RUST_URL}/ventas", wait_until="networkidle", timeout=20000)
         page.wait_for_timeout(400)
         # Stamp DOM sentinel on sidebar <aside>
         stamped = page.evaluate("""() => {
@@ -241,15 +241,15 @@ def run_spa_hx_boost_test(context: BrowserContext) -> dict[str, Any]:
             return true;
         }""")
         nav_targets = [
-            "/ui/pedidos",
-            "/ui/admin/modelos",
-            "/ui/talleres",
-            "/ui/fiscal",
-            "/ui/ventas/reportes",
-            "/ui/competencia",
-            "/ui/chat",
-            "/ui/auditoria",
-            "/ui/ventas",
+            "/pedidos",
+            "/admin/modelos",
+            "/talleres",
+            "/fiscal",
+            "/ventas/reportes",
+            "/competencia",
+            "/chat",
+            "/auditoria",
+            "/ventas",
         ]
         for target in nav_targets:
             link = page.locator(f'aside a[href="{target}"]').first
@@ -304,10 +304,10 @@ def run_interactive_flows(context: BrowserContext, sample_ids: dict[str, int]) -
         p.on("response", lambda r: h_err.append(f"{r.status} {r.url}") if r.status >= 400 else None)
         return p, c_err, p_err, h_err
 
-    # 1. Nueva Venta (/ui/ventas/nuevo-pedido)
+    # 1. Nueva Venta (/ventas/nuevo-pedido)
     p, ce, pe, he = new_tracked_page()
     try:
-        resp = p.goto(f"{RUST_URL}/ui/ventas/nuevo-pedido", wait_until="networkidle", timeout=20000)
+        resp = p.goto(f"{RUST_URL}/ventas/nuevo-pedido", wait_until="networkidle", timeout=20000)
         p.wait_for_timeout(400)
         info = p.evaluate("""() => ({
             forms: document.querySelectorAll('form').length,
@@ -317,7 +317,7 @@ def run_interactive_flows(context: BrowserContext, sample_ids: dict[str, int]) -
             h1: (document.querySelector('h1')||{}).innerText || '',
         })""")
         results.append({
-            "flow": "Nueva Venta (/ui/ventas/nuevo-pedido)",
+            "flow": "Nueva Venta (/ventas/nuevo-pedido)",
             "status": resp.status if resp else 0,
             "ok": (resp and resp.status == 200 and info["forms"] >= 1 and info["hasSubmit"] and not pe and not ce and not he),
             "details": info,
@@ -330,7 +330,7 @@ def run_interactive_flows(context: BrowserContext, sample_ids: dict[str, int]) -
     pid = sample_ids.get("pedido_id", 1)
     p, ce, pe, he = new_tracked_page()
     try:
-        resp = p.goto(f"{RUST_URL}/ui/pedidos/{pid}", wait_until="networkidle", timeout=20000)
+        resp = p.goto(f"{RUST_URL}/pedidos/{pid}", wait_until="networkidle", timeout=20000)
         p.wait_for_timeout(400)
         info = p.evaluate("""() => ({
             h1: (document.querySelector('h1')||{}).innerText || '',
@@ -339,7 +339,7 @@ def run_interactive_flows(context: BrowserContext, sample_ids: dict[str, int]) -
             modals: document.querySelectorAll('dialog, [id*="modal"], [id*="Modal"]').length,
         })""")
         results.append({
-            "flow": f"Detalle de Pedido (/ui/pedidos/{pid})",
+            "flow": f"Detalle de Pedido (/pedidos/{pid})",
             "status": resp.status if resp else 0,
             "ok": (resp and resp.status == 200 and info["forms"] >= 1 and not pe and not ce and not he),
             "details": info,
@@ -352,14 +352,14 @@ def run_interactive_flows(context: BrowserContext, sample_ids: dict[str, int]) -
     tid = sample_ids.get("taller_id", 1)
     p, ce, pe, he = new_tracked_page()
     try:
-        r1 = p.goto(f"{RUST_URL}/ui/talleres", wait_until="networkidle", timeout=20000)
+        r1 = p.goto(f"{RUST_URL}/talleres", wait_until="networkidle", timeout=20000)
         p.wait_for_timeout(300)
-        r_partial = p.request.get(f"{RUST_URL}/ui/partials/talleres-menu")
-        r2 = p.goto(f"{RUST_URL}/ui/talleres/{tid}", wait_until="networkidle", timeout=20000)
+        r_partial = p.request.get(f"{RUST_URL}/partials/talleres-menu")
+        r2 = p.goto(f"{RUST_URL}/talleres/{tid}", wait_until="networkidle", timeout=20000)
         p.wait_for_timeout(300)
         h1_sub = p.evaluate("() => (document.querySelector('h1')||{}).innerText || ''")
         results.append({
-            "flow": f"Talleres & Sub-taller (/ui/talleres, /ui/talleres/{tid}, /ui/partials/talleres-menu)",
+            "flow": f"Talleres & Sub-taller (/talleres, /talleres/{tid}, /partials/talleres-menu)",
             "status": r2.status if r2 else 0,
             "ok": (r1 and r1.status == 200 and r2 and r2.status == 200 and r_partial.status == 200 and not pe and not ce and not he),
             "details": {"talleres_status": r1.status if r1 else 0, "partial_status": r_partial.status, "sub_h1": h1_sub},
@@ -372,11 +372,11 @@ def run_interactive_flows(context: BrowserContext, sample_ids: dict[str, int]) -
     p, ce, pe, he = new_tracked_page()
     try:
         test_name = f"__PARITY_TEST_INSUMO_{int(time.time())}__"
-        r_new = p.goto(f"{RUST_URL}/ui/insumos/nuevo", wait_until="networkidle", timeout=20000)
+        r_new = p.goto(f"{RUST_URL}/insumos/nuevo", wait_until="networkidle", timeout=20000)
         p.wait_for_timeout(300)
         crud_details: dict[str, Any] = {"new_form_status": r_new.status if r_new else 0}
         if r_new and r_new.status == 200:
-            # Inspect inputs on /ui/insumos/nuevo
+            # Inspect inputs on /insumos/nuevo
             inputs = p.evaluate("""() => Array.from(document.querySelectorAll('form input, form select')).map(e => ({name: e.name, type: e.type, required: e.required}))""")
             crud_details["form_fields"] = inputs
             # Fill minimal fields
@@ -397,8 +397,8 @@ def run_interactive_flows(context: BrowserContext, sample_ids: dict[str, int]) -
                 p.wait_for_load_state("networkidle", timeout=15000)
                 p.wait_for_timeout(400)
                 crud_details["after_create_url"] = p.url
-                # Verify created on /ui/insumos
-                p.goto(f"{RUST_URL}/ui/insumos?q={test_name}", wait_until="networkidle", timeout=15000)
+                # Verify created on /insumos
+                p.goto(f"{RUST_URL}/insumos?q={test_name}", wait_until="networkidle", timeout=15000)
                 found_create = test_name in p.content()
                 crud_details["created_visible"] = found_create
                 # Find edit & delete links for the test insumo
@@ -418,7 +418,7 @@ def run_interactive_flows(context: BrowserContext, sample_ids: dict[str, int]) -
                         re_edit = p.goto(f"{RUST_URL}{edit_href}", wait_until="networkidle", timeout=15000)
                         crud_details["edit_status"] = re_edit.status if re_edit else 0
                         # Cleanup via delete
-                        re_del_page = p.goto(f"{RUST_URL}/ui/insumos/{ins_id}/eliminar", wait_until="networkidle", timeout=15000)
+                        re_del_page = p.goto(f"{RUST_URL}/insumos/{ins_id}/eliminar", wait_until="networkidle", timeout=15000)
                         crud_details["delete_get_status"] = re_del_page.status if re_del_page else 0
                         btn = p.locator('main form button[type="submit"], #app-main main form button[type="submit"], form[action*="eliminar"] button[type="submit"]')
                         if btn.count() > 0:
@@ -426,7 +426,7 @@ def run_interactive_flows(context: BrowserContext, sample_ids: dict[str, int]) -
                             p.wait_for_load_state("networkidle", timeout=15000)
                             crud_details["deleted_ok"] = True
         results.append({
-            "flow": "Insumos CRUD (/ui/insumos/nuevo -> editar -> eliminar)",
+            "flow": "Insumos CRUD (/insumos/nuevo -> editar -> eliminar)",
             "status": r_new.status if r_new else 0,
             "ok": bool(crud_details.get("created_visible") and crud_details.get("deleted_ok") and not pe and not ce and not he),
             "details": crud_details,
@@ -434,7 +434,7 @@ def run_interactive_flows(context: BrowserContext, sample_ids: dict[str, int]) -
         })
     except Exception as exc:
         results.append({
-            "flow": "Insumos CRUD (/ui/insumos/nuevo -> editar -> eliminar)",
+            "flow": "Insumos CRUD (/insumos/nuevo -> editar -> eliminar)",
             "status": 0,
             "ok": False,
             "details": {"exception": str(exc)},
@@ -445,9 +445,9 @@ def run_interactive_flows(context: BrowserContext, sample_ids: dict[str, int]) -
 
     # 5. Enviar a Corte & Enviar a Confección
     for label, path in [
-        ("Enviar a Corte (/ui/enviar-a-corte)", "/ui/enviar-a-corte"),
-        ("Enviar a Confección (/ui/enviar-a-confeccion)", "/ui/enviar-a-confeccion"),
-        ("Unidades Físicas (/ui/stock/unidades)", "/ui/stock/unidades"),
+        ("Enviar a Corte (/enviar-a-corte)", "/enviar-a-corte"),
+        ("Enviar a Confección (/enviar-a-confeccion)", "/enviar-a-confeccion"),
+        ("Unidades Físicas (/stock/unidades)", "/stock/unidades"),
     ]:
         p, ce, pe, he = new_tracked_page()
         try:
@@ -499,57 +499,57 @@ def main() -> int:
     print(f"Sample IDs from koux_test: {sample_ids}", flush=True)
 
     pairs = [
-        ("ventas_dashboard", "/ventas/", "/ui/ventas"),
-        ("pedidos_list", "/ventas/pedidos/", "/ui/pedidos"),
-        ("nuevo_pedido", "/ventas/pedidos/nuevo/", "/ui/ventas/nuevo-pedido"),
-        ("pedido_detalle", f"/ventas/pedidos/{sample_ids['pedido_id']}/", f"/ui/pedidos/{sample_ids['pedido_id']}"),
-        ("clientes_list", "/ventas/clientes/", "/ui/ventas/clientes"),
-        ("cliente_detalle", f"/ventas/clientes/{sample_ids['cliente_id']}/", f"/ui/ventas/clientes/{sample_ids['cliente_id']}"),
-        ("envios_logistica", "/ventas/envios/", "/ui/logistica"),
-        ("importaciones_hub", "/ventas/importaciones/", "/ui/importaciones"),
-        ("importaciones_ml", "/ventas/importaciones/mercadolibre/", "/ui/importaciones/mercadolibre"),
-        ("importaciones_woo", "/ventas/importaciones/woocommerce/", "/ui/importaciones/woocommerce"),
-        ("ml_pendientes", "/ventas/importaciones/mercadolibre/pending-items/", "/ui/ml/pendientes"),
-        ("ml_reclamos", "/ventas/importaciones/mercadolibre/reclamos/", "/ui/ml/reclamos"),
-        ("produccion_pipeline", "/produccion/pipeline/", "/ui/produccion/pipeline"),
-        ("modelos_list", "/produccion/modelos/", "/ui/admin/modelos"),
-        ("modelo_ficha", f"/produccion/modelos/{sample_ids['modelo_id']}/editar/", f"/ui/admin/modelos/{sample_ids['modelo_id']}"),
-        ("unidades_stock", "/produccion/unidades/", "/ui/stock/unidades"),
-        ("talleres_list", "/produccion/talleres/", "/ui/talleres"),
-        ("taller_detalle", f"/produccion/talleres/{sample_ids['taller_id']}/", f"/ui/talleres/{sample_ids['taller_id']}"),
-        ("enviar_a_corte", "/produccion/enviar-a-corte/", "/ui/enviar-a-corte"),
-        ("enviar_a_confeccion", "/produccion/enviar-a-confeccion/", "/ui/enviar-a-confeccion"),
-        ("depositos_list", "/produccion/depositos/", "/ui/depositos"),
-        ("insumos_list", "/produccion/insumos/", "/ui/insumos"),
-        ("proveedores_list", "/produccion/proveedores/", "/ui/proveedores"),
-        ("fiscal_dashboard", "/fiscal/", "/ui/fiscal"),
-        ("fiscal_ventas", "/fiscal/comprobantes-venta/", "/ui/fiscal/comprobantes-venta"),
-        ("fiscal_compras", "/fiscal/comprobantes-compra/", "/ui/fiscal/comprobantes-compra"),
-        ("fiscal_retenciones", "/fiscal/retenciones/", "/ui/fiscal/retenciones"),
-        ("fiscal_libro_iva", "/fiscal/libro-iva/", "/ui/fiscal/libro-iva"),
-        ("fiscal_sifere", "/fiscal/sifere/", "/ui/fiscal/sifere"),
-        ("reportes_ventas", "/reportes/", "/ui/ventas/reportes"),
-        ("auditoria", "/auditoria/", "/ui/auditoria"),
-        ("notificaciones", "/notificaciones/", "/ui/notificaciones"),
-        ("usuarios_list", "/usuarios/", "/ui/usuarios"),
-        ("usuarios_roles", "/usuarios/roles/", "/ui/usuarios/roles"),
-        ("perfil", "/usuarios/mi-perfil/", "/ui/perfil"),
-        ("ajustes", "/produccion/ajustes/", "/ui/admin/ajustes"),
-        ("edicion_masiva_precios", "/produccion/ajustes/edicion-masiva-precios/", "/ui/admin/edicion-masiva-precios"),
-        ("canales_metodos", "/produccion/ajustes/canales-metodos/", "/ui/admin/canales-metodos"),
-        ("tipo_cambio", "/produccion/tipo-cambio/", "/ui/admin/tipo-cambio"),
-        ("papelera", "/ventas/papelera/", "/ui/papelera"),
+        ("ventas_dashboard", "/ventas/", "/ventas"),
+        ("pedidos_list", "/ventas/pedidos/", "/pedidos"),
+        ("nuevo_pedido", "/ventas/pedidos/nuevo/", "/ventas/nuevo-pedido"),
+        ("pedido_detalle", f"/ventas/pedidos/{sample_ids['pedido_id']}/", f"/pedidos/{sample_ids['pedido_id']}"),
+        ("clientes_list", "/ventas/clientes/", "/ventas/clientes"),
+        ("cliente_detalle", f"/ventas/clientes/{sample_ids['cliente_id']}/", f"/ventas/clientes/{sample_ids['cliente_id']}"),
+        ("envios_logistica", "/ventas/envios/", "/logistica"),
+        ("importaciones_hub", "/ventas/importaciones/", "/importaciones"),
+        ("importaciones_ml", "/ventas/importaciones/mercadolibre/", "/importaciones/mercadolibre"),
+        ("importaciones_woo", "/ventas/importaciones/woocommerce/", "/importaciones/woocommerce"),
+        ("ml_pendientes", "/ventas/importaciones/mercadolibre/pending-items/", "/ml/pendientes"),
+        ("ml_reclamos", "/ventas/importaciones/mercadolibre/reclamos/", "/ml/reclamos"),
+        ("produccion_pipeline", "/produccion/pipeline/", "/produccion/pipeline"),
+        ("modelos_list", "/produccion/modelos/", "/admin/modelos"),
+        ("modelo_ficha", f"/produccion/modelos/{sample_ids['modelo_id']}/editar/", f"/admin/modelos/{sample_ids['modelo_id']}"),
+        ("unidades_stock", "/produccion/unidades/", "/stock/unidades"),
+        ("talleres_list", "/produccion/talleres/", "/talleres"),
+        ("taller_detalle", f"/produccion/talleres/{sample_ids['taller_id']}/", f"/talleres/{sample_ids['taller_id']}"),
+        ("enviar_a_corte", "/produccion/enviar-a-corte/", "/enviar-a-corte"),
+        ("enviar_a_confeccion", "/produccion/enviar-a-confeccion/", "/enviar-a-confeccion"),
+        ("depositos_list", "/produccion/depositos/", "/depositos"),
+        ("insumos_list", "/produccion/insumos/", "/insumos"),
+        ("proveedores_list", "/produccion/proveedores/", "/proveedores"),
+        ("fiscal_dashboard", "/fiscal/", "/fiscal"),
+        ("fiscal_ventas", "/fiscal/comprobantes-venta/", "/fiscal/comprobantes-venta"),
+        ("fiscal_compras", "/fiscal/comprobantes-compra/", "/fiscal/comprobantes-compra"),
+        ("fiscal_retenciones", "/fiscal/retenciones/", "/fiscal/retenciones"),
+        ("fiscal_libro_iva", "/fiscal/libro-iva/", "/fiscal/libro-iva"),
+        ("fiscal_sifere", "/fiscal/sifere/", "/fiscal/sifere"),
+        ("reportes_ventas", "/reportes/", "/ventas/reportes"),
+        ("auditoria", "/auditoria/", "/auditoria"),
+        ("notificaciones", "/notificaciones/", "/notificaciones"),
+        ("usuarios_list", "/usuarios/", "/usuarios"),
+        ("usuarios_roles", "/usuarios/roles/", "/usuarios/roles"),
+        ("perfil", "/usuarios/mi-perfil/", "/perfil"),
+        ("ajustes", "/produccion/ajustes/", "/admin/ajustes"),
+        ("edicion_masiva_precios", "/produccion/ajustes/edicion-masiva-precios/", "/admin/edicion-masiva-precios"),
+        ("canales_metodos", "/produccion/ajustes/canales-metodos/", "/admin/canales-metodos"),
+        ("tipo_cambio", "/produccion/tipo-cambio/", "/admin/tipo-cambio"),
+        ("papelera", "/ventas/papelera/", "/papelera"),
     ]
 
     rust_only_routes = [
-        ("chat_center", "/ui/chat"),
-        ("competencia", "/ui/competencia"),
-        ("competencia_explorar", "/ui/competencia/explorar"),
-        ("competencia_cambios", "/ui/competencia/cambios"),
-        ("competencia_simular", "/ui/competencia/simular"),
-        ("ml_precios", "/ui/ml/precios"),
-        ("marketing", "/ui/marketing"),
-        ("costos", "/ui/costos"),
+        ("chat_center", "/chat"),
+        ("competencia", "/competencia"),
+        ("competencia_explorar", "/competencia/explorar"),
+        ("competencia_cambios", "/competencia/cambios"),
+        ("competencia_simular", "/competencia/simular"),
+        ("ml_precios", "/ml/precios"),
+        ("marketing", "/marketing"),
+        ("costos", "/costos"),
     ]
 
     report: dict[str, Any] = {
@@ -575,13 +575,13 @@ def main() -> int:
 
             # Verify Rust is authenticated (via KOUX_DEV_AUTO_LOGIN=1 or fallback login)
             p_chk = rs_ctx.new_page()
-            p_chk.goto(f"{RUST_URL}/ui/ventas", wait_until="networkidle", timeout=15000)
-            if "/ui/login" in p_chk.url:
+            p_chk.goto(f"{RUST_URL}/ventas", wait_until="networkidle", timeout=15000)
+            if "/login" in p_chk.url:
                 p_chk.fill('input[name="username"]', DJANGO_USER)
                 p_chk.fill('input[name="password"]', DJANGO_PASS)
                 p_chk.click('button[type="submit"], input[type="submit"]')
                 p_chk.wait_for_load_state("networkidle", timeout=15000)
-            if "/ui/login" in p_chk.url:
+            if "/login" in p_chk.url:
                 print("ERROR: Could not authenticate against Rust!", file=sys.stderr)
                 return 3
             p_chk.close()

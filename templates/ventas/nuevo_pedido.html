@@ -2,7 +2,7 @@
 
 {% block title %}Venta Rápida{% if modelo %} — {{ modelo.nombre }} {{ modelo.talle }} {{ modelo.color }}{% elif has_venta_prefill %} — Importación{% endif %} — {{ app_name }}{% endblock %}
 {% block header_class %}koux-hide-header{% endblock %}
-{% block page_title %}<a href="/ui/ventas" class="hover:text-slate-700 dark:hover:text-slate-200 font-normal text-slate-500">Ventas</a> <span class="text-slate-400 font-normal">/</span> Venta Rápida{% endblock %}
+{% block page_title %}<a href="/ventas" class="hover:text-slate-700 dark:hover:text-slate-200 font-normal text-slate-500">Ventas</a> <span class="text-slate-400 font-normal">/</span> Venta Rápida{% endblock %}
 
 {% block content %}
 <style>
@@ -2182,7 +2182,7 @@ html.dark .vr-add-btn-arreglo:active {
 
 </style>
 
-<form method="post" action="/ui/ventas/nuevo-pedido" id="ventaRapidaForm" class="space-y-4 vr-page w-full" enctype="multipart/form-data">
+<form method="post" action="/ventas/nuevo-pedido" id="ventaRapidaForm" class="space-y-4 vr-page w-full" enctype="multipart/form-data">
   
   {% if has_venta_prefill %}
   <input type="hidden" name="prefill_source" value="{{ prefill_source }}">
@@ -2217,7 +2217,7 @@ html.dark .vr-add-btn-arreglo:active {
         <p class="text-xs text-indigo-900/70 dark:text-indigo-300/70 mt-0.5">Datos del cliente y notas precargados. Agregá los items manualmente.</p>
       </div>
       <div>
-        <a href="/ui/ventas/nuevo-pedido?limpiar_prefill=1"
+        <a href="/ventas/nuevo-pedido?limpiar_prefill=1"
            onclick="return confirm('¿Descartar los datos importados de {{ prefill_source_label }} y empezar una venta limpia?');"
            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-rose-700 dark:text-rose-300 bg-white dark:bg-rose-950/60 hover:bg-rose-50 dark:hover:bg-rose-900/40 border border-rose-300 dark:border-rose-800 rounded-lg shadow-sm transition">
           <i class="fas fa-times"></i>

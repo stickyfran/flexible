@@ -177,7 +177,7 @@ window.addEventListener('afterprint', function () {
 <div class="print-bar no-print">
     <button class="print-btn" onclick="window.print()">🖨️ Imprimir Etiqueta</button>
     {% if taller %}
-    <a href="/ui/talleres/{{ taller.pk }}" class="back-link">← Volver al taller</a>
+    <a href="/talleres/{{ taller.pk }}" class="back-link">← Volver al taller</a>
     {% else %}
     <a href="javascript:history.back()" class="back-link">← Volver atrás</a>
     {% endif %}

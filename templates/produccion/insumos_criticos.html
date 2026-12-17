@@ -4,7 +4,7 @@
 {% block content %}
 <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
     <div class="overflow-x-auto">
-        <table class="w-full text-sm text-left" hx-get="/ui/produccion/insumos-criticos" hx-trigger="every 120s" hx-swap="outerHTML">
+        <table class="w-full text-sm text-left" hx-get="/produccion/insumos-criticos" hx-trigger="every 120s" hx-swap="outerHTML">
             <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
                 <tr><th class="px-4 py-3">Insumo</th><th class="px-4 py-3">Stock</th><th class="px-4 py-3">Mínimo</th><th class="px-4 py-3">Proveedor</th></tr>
             </thead>

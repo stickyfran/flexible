@@ -191,7 +191,7 @@ pub async fn ui_meta_publicacion_nueva_post(
         let _ = publish_meta_post_by_id(&st, id).await;
     }
 
-    Ok(Redirect::to("/ui/meta/publicaciones"))
+    Ok(Redirect::to("/meta/publicaciones"))
 }
 
 async fn publish_meta_post_by_id(st: &AppState, id: i64) -> anyhow::Result<()> {
@@ -229,7 +229,7 @@ async fn publish_meta_post_by_id(st: &AppState, id: i64) -> anyhow::Result<()> {
             "",
             "",
             "",
-            "Falta access_token de Meta en /ui/meta/configuracion",
+            "Falta access_token de Meta en /meta/configuracion",
         )
         .await?;
         return Ok(());
@@ -294,7 +294,7 @@ pub async fn ui_meta_publicacion_publicar_post(
     Path(id): Path<i64>,
 ) -> Result<Redirect, ApiError> {
     publish_meta_post_by_id(&st, id).await?;
-    Ok(Redirect::to("/ui/meta/publicaciones"))
+    Ok(Redirect::to("/meta/publicaciones"))
 }
 
 pub async fn ui_meta_publicacion_eliminar_post(
@@ -305,7 +305,7 @@ pub async fn ui_meta_publicacion_eliminar_post(
         .bind(id)
         .execute(&st.pool)
         .await?;
-    Ok(Redirect::to("/ui/meta/publicaciones"))
+    Ok(Redirect::to("/meta/publicaciones"))
 }
 
 // ─── Meta Ads + Rentabilidad Real Koux ────────────────────────────────────────
@@ -350,7 +350,7 @@ pub async fn ui_meta_ads_sync_post(State(st): State<AppState>) -> Result<Redirec
     let cfg = koux_db::get_meta_config(&st.pool).await.unwrap_or_default();
     let client = build_meta_client(&st).await?;
     if !client.is_configured() {
-        return Ok(Redirect::to("/ui/meta/configuracion"));
+        return Ok(Redirect::to("/meta/configuracion"));
     }
 
     // Obtener tipo de cambio oficial si la cuenta está en USD
@@ -489,7 +489,7 @@ pub async fn ui_meta_ads_sync_post(State(st): State<AppState>) -> Result<Redirec
         }
     }
 
-    Ok(Redirect::to("/ui/meta/ads"))
+    Ok(Redirect::to("/meta/ads"))
 }
 
 #[derive(Deserialize)]
@@ -504,7 +504,7 @@ pub async fn ui_meta_ads_vincular_modelo_post(
 ) -> Result<Redirect, ApiError> {
     let mid = f.modelo_id.as_deref().and_then(|s| s.trim().parse::<i64>().ok());
     koux_db::vincular_campana_modelo(&st.pool, f.campana_id, mid).await?;
-    Ok(Redirect::to("/ui/meta/ads"))
+    Ok(Redirect::to("/meta/ads"))
 }
 
 #[derive(Deserialize)]
@@ -558,7 +558,7 @@ pub async fn ui_meta_ads_campana_estado_post(
             .execute(&st.pool)
             .await?;
     }
-    Ok(Redirect::to("/ui/meta/ads"))
+    Ok(Redirect::to("/meta/ads"))
 }
 
 // ─── Configuración Unificada Meta ─────────────────────────────────────────────
@@ -613,7 +613,7 @@ pub async fn ui_meta_configuracion_post(
         activo: f.activo.is_some(),
     };
     koux_db::upsert_meta_config(&st.pool, &cfg).await?;
-    Ok(Redirect::to("/ui/meta/configuracion"))
+    Ok(Redirect::to("/meta/configuracion"))
 }
 
 // ─── JSON APIs para Gráficos / MCP ────────────────────────────────────────────

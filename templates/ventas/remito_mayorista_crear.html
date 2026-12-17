@@ -2,12 +2,12 @@
 {% block title %}Nuevo Remito Mayorista — {{ app_name }}{% endblock %}
 {% block page_title %}Nuevo Remito Mayorista — {{ cl.nombre }}{% endblock %}
 {% block header_actions %}
-<a href="/ui/ventas/clientes/{{ cl.id }}" class="btn btn-xs btn-ghost">Volver al Cliente</a>
+<a href="/ventas/clientes/{{ cl.id }}" class="btn btn-xs btn-ghost">Volver al Cliente</a>
 {% endblock %}
 {% block content %}
 <div class="max-w-3xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
     <div id="res-rem-may" class="text-xs"></div>
-    <form hx-post="/ui/ventas/clientes/{{ cl.id }}/remito/nuevo" hx-target="#res-rem-may" hx-swap="innerHTML" class="space-y-4 text-xs">
+    <form hx-post="/ventas/clientes/{{ cl.id }}/remito/nuevo" hx-target="#res-rem-may" hx-swap="innerHTML" class="space-y-4 text-xs">
         <div>
             <label class="block text-slate-500 mb-1">Notas del Remito</label>
             <input type="text" name="notas" placeholder="Entrega mayorista..." class="input input-bordered input-xs w-full" />
