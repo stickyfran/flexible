@@ -5,11 +5,11 @@
 flexible.koux.com.ar:443 {
     tls "/etc/letsencrypt/live/flexible.koux.com.ar/fullchain.pem" "/etc/letsencrypt/live/flexible.koux.com.ar/privkey.pem"
 
-    location "/static" remove_base=#true {
-        root "/home/ubuntu/kouxinator/staticfiles"
+    location "/static/" {
+        proxy "http://127.0.0.1:8000"
     }
-    location "/media" remove_base=#true {
-        root "/home/ubuntu/kouxinator/media"
+    location "/media/" {
+        proxy "http://127.0.0.1:8000"
     }
 
     // Legacy Python/Django bajo /uipy/ para comparación
