@@ -3355,7 +3355,7 @@ async fn api_chat_mensajes(
     let conv = sqlx::query(
         "SELECT id, canal, identificador_externo, COALESCE(nombre_contacto, '') AS nombre_contacto, \
                 COALESCE(contacto_identificador, '') AS contacto_identificador, COALESCE(estado, 'abierto') AS estado, \
-                marcado_en_curso, COALESCE(notas_internas, '') AS notas_internas, cliente_id, pedido_id, \
+                marcado_en_curso, no_leido, cantidad_no_leidos, COALESCE(notas_internas, '') AS notas_internas, cliente_id, pedido_id, \
                 auto_reply_enabled \
          FROM chat_center_conversacionchat WHERE id = ?",
     )
@@ -3443,6 +3443,8 @@ async fn api_chat_mensajes(
             "contacto_identificador": conv.try_get::<String, _>("contacto_identificador").unwrap_or_default(),
             "estado": conv.try_get::<String, _>("estado").unwrap_or_else(|_| "abierto".to_string()),
             "marcado_en_curso": conv.try_get::<bool, _>("marcado_en_curso").unwrap_or(false),
+            "no_leido": conv.try_get::<bool, _>("no_leido").unwrap_or(false),
+            "cantidad_no_leidos": conv.try_get::<i32, _>("cantidad_no_leidos").unwrap_or(0),
             "notas_internas": conv.try_get::<String, _>("notas_internas").unwrap_or_default(),
             "auto_reply_enabled": conv.try_get::<i8, _>("auto_reply_enabled").unwrap_or(0) != 0,
             "cliente_id": cliente_id,
@@ -17957,6 +17959,7 @@ async fn main() -> Result<()> {
         .route("/chat/api/conversaciones/{id}/guardar-notas/", post(parity_routes::api_chat_guardar_notas_post))
         .route("/chat/api/conversaciones/{id}/vincular/", post(parity_routes::api_chat_vincular_post))
         .route("/chat/api/conversaciones/{id}/toggle-auto-reply/", post(chat2_routes::api_chat_toggle_auto_reply_post))
+        .route("/chat/api/conversaciones/{id}/marcar-visto/", post(chat2_routes::api_chat_marcar_visto_post))
         .route("/chat/api/conversaciones/{id}/sugerir-respuesta/", post(chat2_routes::api_chat_sugerir_respuesta_post))
         .route("/chat/api/auto-reply-rules", get(chat2_routes::api_chat_autoreply_rules_get).post(chat2_routes::api_chat_autoreply_rules_post))
         .route("/chat/api/stream", get(chat2_routes::api_chat_stream))

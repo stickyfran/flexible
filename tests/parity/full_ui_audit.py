@@ -107,15 +107,22 @@ def run_viewport(browser, name, viewport):
             if not (has_desk and has_mob and has_fab and has_home):
                 report["issues"].append(f"[{name}] Faltan controles en /ui/admin/ajustes")
 
-        # Punto 2: Badge móvil en #bottom-nav
+        # Punto 2: Badge móvil en #bottom-nav + Auto-visto default OFF + botón manual
         if route == "/ui/chat":
             page.wait_for_timeout(500)
             has_cache_obj = page.evaluate("() => typeof window.__kouxChatCache === 'object'")
             has_mobile_badge = page.locator("#bottom-nav-chat-badge").count() == 1
+            auto_visto_el = page.locator("#toggle-auto-visto")
+            auto_visto_off = (auto_visto_el.count() == 1) and (not auto_visto_el.is_checked())
+            has_composer_visto = page.locator("#btn-marcar-visto-composer").count() == 1
             report["checks"]["chat_cache_and_badge"] = {
                 "cache_populated": has_cache_obj,
                 "mobile_badge_in_dom": has_mobile_badge,
+                "auto_visto_default_off": auto_visto_off,
+                "composer_visto_btn": has_composer_visto,
             }
+            if not (auto_visto_off and has_composer_visto):
+                report["issues"].append(f"[{name}] Faltan controles Auto-visto / botón visto en /ui/chat")
 
         # Punto 4: Tabs de Mercado Libre
         if route == "/ui/ventas/importaciones/mercadolibre":

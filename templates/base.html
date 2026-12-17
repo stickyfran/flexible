@@ -906,7 +906,9 @@
         document.body.addEventListener('htmx:afterSettle', applyFloatingVisibility);
         async function loadDrawerMessages(id) {
             try {
-                var r = await fetch('/chat/api/conversaciones/' + id + '/mensajes/?marcar_leido=1');
+                var autoVisto = false;
+                try { autoVisto = localStorage.getItem('koux_chat_auto_visto') === '1'; } catch (e) {}
+                var r = await fetch('/chat/api/conversaciones/' + id + '/mensajes/?marcar_leido=' + (autoVisto ? '1' : '0'));
                 if (!r.ok) return;
                 var d = await r.json();
                 if (!d.ok) return;

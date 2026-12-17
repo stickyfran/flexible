@@ -176,6 +176,49 @@ pub async fn api_chat_toggle_auto_reply_post(
     })))
 }
 
+#[derive(Deserialize)]
+pub struct MarcarVistoQuery {
+    pub toggle: Option<String>,
+}
+
+/// Marca manualmente una conversación como vista/leída (o alterna si `?toggle=1`),
+/// invalida `CacheTag::ChatUnread` y emite evento SSE.
+pub async fn api_chat_marcar_visto_post(
+    State(st): State<AppState>,
+    Path(conv_id): Path<i64>,
+    axum::extract::Query(q): axum::extract::Query<MarcarVistoQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let cur: i8 = sqlx::query_scalar(
+        "SELECT no_leido FROM chat_center_conversacionchat WHERE id = ?",
+    )
+    .bind(conv_id)
+    .fetch_optional(&st.pool)
+    .await?
+    .ok_or_else(|| ApiError(anyhow::anyhow!("Conversación #{conv_id} no encontrada")))?;
+
+    let want_toggle = q.toggle.as_deref() == Some("1");
+    let next_unread: i8 = if want_toggle && cur == 0 { 1 } else { 0 };
+    let next_count: i32 = if next_unread == 1 { 1 } else { 0 };
+
+    sqlx::query(
+        "UPDATE chat_center_conversacionchat \
+         SET no_leido = ?, cantidad_no_leidos = ?, actualizado_en = NOW(6) \
+         WHERE id = ?",
+    )
+    .bind(next_unread)
+    .bind(next_count)
+    .bind(conv_id)
+    .execute(&st.pool)
+    .await?;
+
+    emit_chat_event(&st, "unread_changed", Some(conv_id), None);
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "id": conv_id,
+        "no_leido": next_unread != 0
+    })))
+}
+
 pub async fn api_chat_sugerir_respuesta_post(
     State(st): State<AppState>,
     Path(conv_id): Path<i64>,
