@@ -9,7 +9,7 @@ flexible.koux.com.ar:443 {
         proxy "http://127.0.0.1:8000"
     }
     location "/media/" {
-        proxy "http://127.0.0.1:8000"
+        proxy "http://127.0.0.1:8088"
     }
 
     // Legacy Python/Django bajo /uipy/ para comparación
