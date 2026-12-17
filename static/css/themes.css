@@ -198,20 +198,41 @@ html[data-theme="warm-leather"] {
 .koux-text-secondary { color: var(--koux-text-secondary); }
 .koux-text-muted { color: var(--koux-text-muted); }
 
-/* Header integration badges (ML & WooCommerce) */
+/* Header integration badges (ML & WooCommerce — 1:1 con Python kouxinator) */
+.btn-action-yellow {
+  background-color: #facc15;
+  color: #422006;
+  border: 1px solid #eab308;
+}
+.btn-action-yellow:hover {
+  background-color: #eab308;
+  color: #1c1917;
+}
+.btn-action-purple {
+  background-color: #7c3aed;
+  color: #ffffff;
+  border: 1px solid #6d28d9;
+}
+.btn-action-purple:hover {
+  background-color: #6d28d9;
+  color: #ffffff;
+}
+
 .koux-integ-btn {
   display: none;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.32rem 0.6rem;
-  border-radius: var(--koux-radius-control);
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.5rem;
   font-size: 0.72rem;
-  font-weight: 600;
-  border: 1px solid var(--koux-border-subtle);
-  background-color: var(--koux-bg-elevated);
-  color: var(--koux-text-secondary);
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  transition: transform 0.15s ease, background-color 0.15s ease;
   white-space: nowrap;
+  text-decoration: none;
+}
+.koux-integ-btn:hover {
+  transform: scale(1.02);
 }
 
 @media (min-width: 768px) {

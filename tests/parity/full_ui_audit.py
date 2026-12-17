@@ -65,21 +65,24 @@ def run_viewport(browser, name, viewport):
             }
             if not (ml_vis and woo_vis):
                 report["issues"].append(f"[{name}] ML/Woo header no visible en /ui/ventas")
+            if "Mercado Libre" == ml_txt.strip() or "WooCommerce" == woo_txt.strip():
+                report["issues"].append(f"[{name}] ML/Woo header no cargó mensajes dinámicos ({ml_txt!r} / {woo_txt!r})")
 
-            # Punto 3: FAB Nueva Venta visible en /ui/ventas y sin solaparse con Chat Heads
+            # Punto 3: FAB "Nueva Venta" SOLO en móvil, nunca en desktop
             fab_vis = page.locator("#koux-fab-nueva-venta").is_visible()
+            fab_txt = page.locator("#koux-fab-nueva-venta").inner_text().strip() if fab_vis else ""
             chat_vis = page.locator("#koux-ch-fab").is_visible()
-            overlap = False
-            if fab_vis and chat_vis:
-                b1 = page.locator("#koux-fab-nueva-venta").bounding_box()
-                b2 = page.locator("#koux-ch-fab").bounding_box()
-                if b1 and b2:
-                    overlap = not (b1["y"] + b1["height"] <= b2["y"] or b2["y"] + b2["height"] <= b1["y"])
-            report["checks"]["fab_on_ventas"] = {"fab_visible": fab_vis, "chat_visible": chat_vis, "overlap": overlap}
-            if not fab_vis:
-                report["issues"].append(f"[{name}] FAB Nueva Venta no visible en /ui/ventas")
-            if overlap:
-                report["issues"].append(f"[{name}] FAB Nueva Venta se solapa con Chat Heads")
+            report["checks"]["fab_on_ventas"] = {
+                "fab_visible": fab_vis,
+                "fab_text": fab_txt,
+                "chat_visible_default_off": (not chat_vis),
+            }
+            if name == "desktop" and fab_vis:
+                report["issues"].append("[desktop] FAB Nueva Venta debe estar oculto en desktop")
+            if name == "mobile" and (not fab_vis or "Nueva Venta" not in fab_txt):
+                report["issues"].append(f"[mobile] FAB Nueva Venta debe ser visible con texto 'Nueva Venta' (got {fab_txt!r})")
+            if chat_vis:
+                report["issues"].append(f"[{name}] Chat Heads debería arrancar apagado por defecto")
 
         # Punto 3: FAB oculto en /ui/ventas/nuevo-pedido
         if route == "/ui/ventas/nuevo-pedido":

@@ -273,13 +273,13 @@ pub async fn ensure_system_prefs_schema(pool: &MySqlPool) -> Result<()> {
     .await?;
     sqlx::query(
         "ALTER TABLE produccion_configuracionsistema \
-         ADD COLUMN IF NOT EXISTS chat_bubbles_desktop TINYINT(1) NOT NULL DEFAULT 1",
+         ADD COLUMN IF NOT EXISTS chat_bubbles_desktop TINYINT(1) NOT NULL DEFAULT 0",
     )
     .execute(pool)
     .await?;
     sqlx::query(
         "ALTER TABLE produccion_configuracionsistema \
-         ADD COLUMN IF NOT EXISTS chat_bubbles_mobile TINYINT(1) NOT NULL DEFAULT 1",
+         ADD COLUMN IF NOT EXISTS chat_bubbles_mobile TINYINT(1) NOT NULL DEFAULT 0",
     )
     .execute(pool)
     .await?;
@@ -302,8 +302,8 @@ pub struct UiFloatingPrefs {
 impl Default for UiFloatingPrefs {
     fn default() -> Self {
         Self {
-            chat_bubbles_desktop: true,
-            chat_bubbles_mobile: true,
+            chat_bubbles_desktop: false,
+            chat_bubbles_mobile: false,
             fab_nueva_venta_mobile: true,
         }
     }
@@ -312,8 +312,8 @@ impl Default for UiFloatingPrefs {
 pub async fn get_ui_floating_prefs(pool: &MySqlPool) -> Result<UiFloatingPrefs> {
     use sqlx::Row;
     let row = sqlx::query(
-        "SELECT COALESCE(chat_bubbles_desktop, 1) AS cbd, \
-                COALESCE(chat_bubbles_mobile, 1) AS cbm, \
+        "SELECT COALESCE(chat_bubbles_desktop, 0) AS cbd, \
+                COALESCE(chat_bubbles_mobile, 0) AS cbm, \
                 COALESCE(fab_nueva_venta_mobile, 1) AS fnvm \
          FROM produccion_configuracionsistema LIMIT 1",
     )
