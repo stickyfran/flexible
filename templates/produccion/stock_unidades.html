@@ -91,7 +91,7 @@
                 {% for u in unidades %}
                 <tr class="hover">
                     <td class="font-mono">#{{ u.id }}</td>
-                    <td class="font-semibold"><a href="/admin/modelos/{{ u.modelo_id }}" class="hover:underline">{{ u.modelo_nombre }}</a></td>
+                    <td class="font-semibold"><a href="/modelos/{{ u.modelo_id }}" class="hover:underline">{{ u.modelo_nombre }}</a></td>
                     <td class="font-mono">{{ u.talle }}</td>
                     <td>{{ u.color }}</td>
                     <td><span class="badge badge-xs badge-outline">{{ u.estado_produccion }}</span></td>

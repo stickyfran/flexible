@@ -3,7 +3,7 @@
 {% block page_title %}Actualizar Precio Lista de Modelo{% endblock %}
 {% block content %}
 <div class="max-w-lg bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
-    <form hx-post="/admin/modelos/precio" hx-target="#res-precio" hx-swap="innerHTML" class="space-y-4">
+    <form hx-post="/modelos/precio" hx-target="#res-precio" hx-swap="innerHTML" class="space-y-4">
         <div>
             <label class="block text-xs uppercase text-slate-500 font-semibold mb-1">Modelo ID</label>
             <input type="number" name="modelo_id" required
@@ -16,7 +16,7 @@
         </div>
         <div class="flex gap-2">
             <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold cursor-pointer">Actualizar Precio</button>
-            <a href="/admin/modelos" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">Volver al Catálogo</a>
+            <a href="/modelos" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-semibold">Volver al Catálogo</a>
         </div>
     </form>
     <div id="res-precio" class="text-sm"></div>

@@ -1452,6 +1452,7 @@ async fn ui_unidad_imprimir_corte(
                 u.taller_corte_id, tc.nombre AS tc_nombre, \
                 u.taller_confeccion_id, tf.nombre AS tf_nombre, \
                 m.nombre AS m_nombre, m.talle AS m_talle, m.color AS m_color, m.genero AS m_genero, \
+                COALESCE(m.imagen, '') AS m_imagen, \
                 p.id AS ped_id, p.nombre_comprador AS ped_comprador, cl.nombre AS ped_cliente \
          FROM produccion_unidadfisica u \
          LEFT JOIN produccion_modelo m ON m.id = u.modelo_id \
@@ -1494,12 +1495,36 @@ async fn ui_unidad_imprimir_corte(
         "modelo": modelo,
         "pedido": pedido,
     });
+    let ped_img: Option<String> = if let Some(ppk) = ped_id {
+        sqlx::query_scalar::<_, String>(
+            "SELECT imagen FROM ventas_pedidoimagen WHERE pedido_id = ? ORDER BY id ASC LIMIT 1",
+        )
+        .bind(ppk)
+        .fetch_optional(&st.pool)
+        .await
+        .ok()
+        .flatten()
+    } else {
+        None
+    };
+    let m_img: String = r.try_get("m_imagen").unwrap_or_default();
+    let chosen_img = ped_img.filter(|s| !s.trim().is_empty()).or_else(|| {
+        if m_img.trim().is_empty() { None } else { Some(m_img) }
+    });
+    let imagen_url = chosen_img.map(|p| {
+        if p.starts_with("http://") || p.starts_with("https://") || p.starts_with("/media/") {
+            p
+        } else {
+            format!("/media/{}", p.trim_start_matches('/'))
+        }
+    });
+
     let tmpl = st.tpl.get_template("produccion/imprimir_corte.html").map_err(anyhow::Error::from)?;
     let html = tmpl.render(minijinja::context!(
         app_name => "Koux Flexible",
         unidad => unidad,
         taller => taller,
-        imagen_url => Option::<String>::None,
+        imagen_url => imagen_url,
     )).map_err(anyhow::Error::from)?;
     Ok(Html(html))
 }
@@ -2234,7 +2259,7 @@ async fn ui_admin_ajustes(
         serde_json::json!({ "value": "/talleres", "label": "Talleres" }),
         serde_json::json!({ "value": "/chat", "label": "Chat Center" }),
         serde_json::json!({ "value": "/insumos", "label": "Insumos" }),
-        serde_json::json!({ "value": "/admin/modelos", "label": "Modelos y Stock" }),
+        serde_json::json!({ "value": "/modelos", "label": "Modelos y Stock" }),
         serde_json::json!({ "value": "/produccion/pipeline", "label": "Pipeline de Producción" }),
         serde_json::json!({ "value": "/meta", "label": "Meta Suite (IG/FB + Ads)" }),
         serde_json::json!({ "value": "/fiscal", "label": "Fiscal" }),
@@ -13201,7 +13226,7 @@ async fn ui_admin_modelo_ficha(
     }
 
     let titulo = format!("Editar {}", nombre);
-    let form_action = format!("/admin/modelos/{}/editar", id);
+    let form_action = format!("/modelos/{}/editar", id);
     let tmpl = st.tpl.get_template("produccion/modelo_ficha.html").map_err(anyhow::Error::from)?;
     let html = tmpl
         .render(minijinja::context!(
@@ -13245,7 +13270,7 @@ async fn ui_admin_modelo_nuevo_get(
             username => "Koux",
             titulo => "Nuevo Modelo",
             is_edit => false,
-            form_action => "/admin/modelos/crear",
+            form_action => "/modelos/crear",
             modelo => Option::<serde_json::Value>::None,
         ))
         .map_err(anyhow::Error::from)?;
@@ -13349,7 +13374,7 @@ async fn ui_admin_modelo_editar_post(
     .execute(&st.pool)
     .await;
 
-    Ok(axum::response::Redirect::to(&format!("/admin/modelos/{}", id)))
+    Ok(axum::response::Redirect::to(&format!("/modelos/{}", id)))
 }
 
 async fn ui_admin_modelo_agregar_color_post(
@@ -13359,7 +13384,7 @@ async fn ui_admin_modelo_agregar_color_post(
 ) -> Result<axum::response::Redirect, ApiError> {
     let nuevo_color = form.get("nuevo_color").map(|s| s.trim().to_string()).unwrap_or_default();
     if nuevo_color.is_empty() {
-        return Ok(axum::response::Redirect::to(&format!("/admin/modelos/{}", id)));
+        return Ok(axum::response::Redirect::to(&format!("/modelos/{}", id)));
     }
     let res = sqlx::query(
         "INSERT INTO produccion_modelo \
@@ -13376,7 +13401,7 @@ async fn ui_admin_modelo_agregar_color_post(
     .execute(&st.pool)
     .await?;
     let new_id = res.last_insert_id();
-    Ok(axum::response::Redirect::to(&format!("/admin/modelos/{}", new_id)))
+    Ok(axum::response::Redirect::to(&format!("/modelos/{}", new_id)))
 }
 
 async fn ui_admin_modelo_eliminar_confirm_get(
@@ -13397,7 +13422,7 @@ async fn ui_admin_modelo_eliminar_confirm_get(
             username => "Koux",
             tipo => "Modelo",
             objeto => format!("{} — {}", nombre, color),
-            cancel_url => format!("/admin/modelos/{}", id),
+            cancel_url => format!("/modelos/{}", id),
         ))
         .map_err(anyhow::Error::from)?;
     Ok(Html(html))
@@ -13557,7 +13582,7 @@ async fn ui_admin_modelo_duplicar_post(
     .await?;
     let new_id = res.last_insert_id();
     Ok(Html(format!(
-        "<span class=\"text-emerald-600 font-semibold\">Variante creada: <a href=\"/admin/modelos/{new_id}\" class=\"underline\">Modelo #{new_id}</a> ({} {}).</span>",
+        "<span class=\"text-emerald-600 font-semibold\">Variante creada: <a href=\"/modelos/{new_id}\" class=\"underline\">Modelo #{new_id}</a> ({} {}).</span>",
         f.talle.trim(), f.color.trim()
     )).into_response())
 }
@@ -13573,7 +13598,7 @@ async fn ui_admin_modelo_eliminar_post(
         .execute(&st.pool)
         .await?;
     Ok((
-        [(axum::http::header::HeaderName::from_static("hx-redirect"), "/admin/modelos")],
+        [(axum::http::header::HeaderName::from_static("hx-redirect"), "/modelos")],
         Html("<span class=\"text-amber-600\">Modelo eliminado</span>".to_string()),
     ).into_response())
 }
@@ -18067,19 +18092,23 @@ async fn main() -> Result<()> {
         .route("/costos/margen-canal", get(ui_costos_margen_canal))
         .route("/costos/be-roas", get(ui_costos_be_roas))
         .route("/ml/simular-push", get(ui_ml_simular_push))
-        .route("/admin/modelos", get(ui_admin_modelos).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/admin/modelos/{id}/quick-add", post(ui_admin_modelo_quick_add_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_unidadfisica"), require_perm_mw)))
-        .route("/admin/modelos/{id}", get(ui_admin_modelo_ficha).post(ui_admin_modelo_editar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_modelo"), require_perm_mw)))
-        .route("/admin/modelos/{id}/editar", post(ui_admin_modelo_editar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
-        .route("/admin/modelos/{id}/agregar-color", post(ui_admin_modelo_agregar_color_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
-        .route("/admin/modelos/{id}/duplicar", post(ui_admin_modelo_duplicar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
-        .route("/admin/modelos/{id}/eliminar-confirm", get(ui_admin_modelo_eliminar_confirm_get).post(ui_admin_modelo_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_modelo"), require_perm_mw)))
-        .route("/admin/modelos/{id}/eliminar", post(ui_admin_modelo_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_modelo"), require_perm_mw)))
-        .route("/admin/modelos/{id}/insumos-json", get(ui_admin_modelo_insumos_json).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_modelo"), require_perm_mw)))
-        .route("/admin/modelos/{nombre}/unidades", get(ui_admin_modelo_unidades).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_modelo"), require_perm_mw)))
-        .route("/admin/modelos/nuevo", get(ui_admin_modelo_nuevo_get).post(ui_admin_modelos_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
-        .route("/admin/modelos/crear", get(ui_admin_modelo_nuevo_get).post(ui_admin_modelos_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
-        .route("/admin/modelos/precio", get(ui_admin_modelos_precio_get).post(ui_admin_modelos_precio_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/modelos", get(ui_admin_modelos).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/modelos/", get(ui_admin_modelos).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/admin/modelos", get(|| async { axum::response::Redirect::permanent("/modelos") }))
+        .route("/admin/modelos/", get(|| async { axum::response::Redirect::permanent("/modelos/") }))
+        .route("/admin/modelos/{*rest}", get(|axum::extract::Path(rest): axum::extract::Path<String>| async move { axum::response::Redirect::permanent(&format!("/modelos/{rest}")) }))
+        .route("/modelos/{id}/quick-add", post(ui_admin_modelo_quick_add_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_unidadfisica"), require_perm_mw)))
+        .route("/modelos/{id}", get(ui_admin_modelo_ficha).post(ui_admin_modelo_editar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_modelo"), require_perm_mw)))
+        .route("/modelos/{id}/editar", post(ui_admin_modelo_editar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/modelos/{id}/agregar-color", post(ui_admin_modelo_agregar_color_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
+        .route("/modelos/{id}/duplicar", post(ui_admin_modelo_duplicar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
+        .route("/modelos/{id}/eliminar-confirm", get(ui_admin_modelo_eliminar_confirm_get).post(ui_admin_modelo_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_modelo"), require_perm_mw)))
+        .route("/modelos/{id}/eliminar", post(ui_admin_modelo_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.delete_modelo"), require_perm_mw)))
+        .route("/modelos/{id}/insumos-json", get(ui_admin_modelo_insumos_json).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_modelo"), require_perm_mw)))
+        .route("/modelos/{nombre}/unidades", get(ui_admin_modelo_unidades).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_modelo"), require_perm_mw)))
+        .route("/modelos/nuevo", get(ui_admin_modelo_nuevo_get).post(ui_admin_modelos_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
+        .route("/modelos/crear", get(ui_admin_modelo_nuevo_get).post(ui_admin_modelos_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_modelo"), require_perm_mw)))
+        .route("/modelos/precio", get(ui_admin_modelos_precio_get).post(ui_admin_modelos_precio_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
         .route("/admin/edicion-masiva-precios", get(ui_admin_edicion_masiva_precios).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
         .route("/produccion/ajustes/edicion-masiva-precios/", get(ui_admin_edicion_masiva_precios).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
         .route("/admin/edicion-masiva-precios/guardar", post(ui_admin_edicion_masiva_guardar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))

@@ -242,7 +242,7 @@ def run_spa_hx_boost_test(context: BrowserContext) -> dict[str, Any]:
         }""")
         nav_targets = [
             "/pedidos",
-            "/admin/modelos",
+            "/modelos",
             "/talleres",
             "/fiscal",
             "/ventas/reportes",
@@ -512,8 +512,8 @@ def main() -> int:
         ("ml_pendientes", "/ventas/importaciones/mercadolibre/pending-items/", "/ml/pendientes"),
         ("ml_reclamos", "/ventas/importaciones/mercadolibre/reclamos/", "/ml/reclamos"),
         ("produccion_pipeline", "/produccion/pipeline/", "/produccion/pipeline"),
-        ("modelos_list", "/produccion/modelos/", "/admin/modelos"),
-        ("modelo_ficha", f"/produccion/modelos/{sample_ids['modelo_id']}/editar/", f"/admin/modelos/{sample_ids['modelo_id']}"),
+        ("modelos_list", "/produccion/modelos/", "/modelos"),
+        ("modelo_ficha", f"/produccion/modelos/{sample_ids['modelo_id']}/editar/", f"/modelos/{sample_ids['modelo_id']}"),
         ("unidades_stock", "/produccion/unidades/", "/stock/unidades"),
         ("talleres_list", "/produccion/talleres/", "/talleres"),
         ("taller_detalle", f"/produccion/talleres/{sample_ids['taller_id']}/", f"/talleres/{sample_ids['taller_id']}"),

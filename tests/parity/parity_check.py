@@ -1370,8 +1370,8 @@ def test_api_contract():
             ("/costos/margen-canal?modelo=1", "Márgenes por Canal:"),
             ("/costos/be-roas?modelo=1", "Calculadora bE-ROAS:"),
             ("/ml/simular-push", "Simulador Push Precios ML (Dry-Run)"),
-            ("/admin/modelos", "Catálogo de Modelos"),
-            ("/admin/modelos/precio", "Actualizar Precio Lista de Modelo"),
+            ("/modelos", "Catálogo de Modelos"),
+            ("/modelos/precio", "Actualizar Precio Lista de Modelo"),
             ("/ventas/nuevo-pedido", "Nuevo Pedido"),
             ("/admin/configuracion-fiscal", "Configuración Fiscal y Jurisdicciones"),
             ("/admin/talleres", "Talleres de Producción"),
@@ -1639,7 +1639,7 @@ def test_api_contract():
                 f"--{m_boundary}\r\nContent-Disposition: form-data; name=\"imagen\"; filename=\"mod_test.png\"\r\nContent-Type: image/png\r\n\r\n"
             ).encode() + png_1x1 + f"\r\n--{m_boundary}--\r\n".encode()
             req_mc = urllib.request.Request(
-                "http://127.0.0.1:18088/admin/modelos/crear",
+                "http://127.0.0.1:18088/modelos/crear",
                 data=m_body,
                 headers={"Content-Type": f"multipart/form-data; boundary={m_boundary}"},
                 method="POST",
@@ -2118,7 +2118,7 @@ def test_api_contract():
 
         # E1: Modelo ficha + PrecioCategoria + TipoCambio + rollback
         for ep, mk in [
-            ("/admin/modelos/1", "Estructura de Costos y Rentabilidad"),
+            ("/modelos/1", "Estructura de Costos y Rentabilidad"),
             ("/admin/precios-categorias", "Categorías de Precio y Edición Masiva"),
             ("/admin/tipo-cambio", "Historial de Tipo de Cambio e IPC"),
         ]:

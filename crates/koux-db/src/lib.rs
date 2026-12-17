@@ -363,7 +363,7 @@ pub fn sanitize_home_url(raw: &str) -> String {
         "/talleres",
         "/chat",
         "/insumos",
-        "/admin/modelos",
+        "/modelos",
         "/produccion/pipeline",
         "/meta",
         "/fiscal",

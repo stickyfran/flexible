@@ -11,7 +11,7 @@ ROUTES = [
     "/talleres",
     "/insumos",
     "/depositos",
-    "/admin/modelos",
+    "/modelos",
     "/produccion/pipeline",
     "/chat",
     "/meta",
