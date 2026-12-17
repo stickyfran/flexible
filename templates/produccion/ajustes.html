@@ -883,6 +883,63 @@
         </div>
     </div>
 
+    <!-- ═══════════════════════════ BURBUJAS FLOTANTES DE CHAT (CHAT HEADS) ═══════════════════════════ -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-indigo-200 dark:border-indigo-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-comment-dots text-indigo-600 text-sm"></i>
+                <h2 class="text-xs font-bold text-indigo-800 dark:text-indigo-300 uppercase tracking-wide">Burbujas Flotantes de Chat (Global)</h2>
+            </div>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full {% if chat_bubbles_enabled %}bg-emerald-100 text-emerald-700{% else %}bg-slate-100 text-slate-600{% endif %}">
+                {% if chat_bubbles_enabled %}Activadas{% else %}Desactivadas{% endif %}
+            </span>
+        </div>
+        <div class="p-6">
+            <p class="text-sm text-slate-600 dark:text-slate-300 mb-4">
+                Muestra el botón flotante con contador de mensajes sin leer y burbujas de chats recientes en la esquina inferior derecha de todo Koux Flexible, permitiendo responder sin salir de Pedidos, Ventas o Talleres.
+            </p>
+            <form method="post" action="/ui/admin/ajustes/chat-bubbles" class="flex flex-wrap items-center gap-4">
+                <label class="inline-flex items-center gap-2.5 cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">
+                    <input type="checkbox" name="chat_bubbles_enabled" value="1" {% if chat_bubbles_enabled %}checked{% endif %} class="w-4 h-4 accent-indigo-600 rounded">
+                    <span>Activar burbujas flotantes globales en todo el sistema</span>
+                </label>
+                <button type="submit" class="inline-flex items-center gap-2 btn-action-indigo font-bold text-xs px-4 py-2 rounded-xl transition shadow-sm">
+                    <i class="fas fa-save"></i> Guardar preferencia
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ═══════════════════════════ CACHÉ INTELIGENTE REACTIVO (POR TAGS) ═══════════════════════════ -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-emerald-200 dark:border-emerald-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/40 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-bolt text-emerald-600 text-sm"></i>
+                <h2 class="text-xs font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide">Motor de Caché Reactivo (Invalidación por Eventos)</h2>
+            </div>
+            <button type="button" onclick="fetch('/api/cache/invalidate-all',{method:'POST'}).then(()=>location.reload())"
+                    class="text-[11px] font-bold px-3 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer">
+                ↻ Invalidar todo
+            </button>
+        </div>
+        <div class="p-6 space-y-4">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800"><div class="text-[11px] text-slate-500">Hits</div><div class="text-lg font-black text-emerald-600">{{ cache_stats.hits }}</div></div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800"><div class="text-[11px] text-slate-500">Misses</div><div class="text-lg font-black text-slate-700 dark:text-slate-200">{{ cache_stats.misses }}</div></div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800"><div class="text-[11px] text-slate-500">Coalesced</div><div class="text-lg font-black text-indigo-600">{{ cache_stats.coalesced }}</div></div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800"><div class="text-[11px] text-slate-500">Hit Ratio</div><div class="text-lg font-black text-emerald-600">{{ cache_stats.hit_ratio_pct }}%</div></div>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800"><div class="text-[11px] text-slate-500">Entradas RAM</div><div class="text-lg font-black text-slate-700 dark:text-slate-200">{{ cache_stats.entries_cached }}</div></div>
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-[11px]">
+                {% for t in cache_stats.tags %}
+                <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono">
+                    {{ t.tag }}: v{{ t.epoch }} <span class="text-slate-400">({{ t.invalidations }} inv)</span>
+                </span>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
     <!-- ═══════════════════════════ MODO PRIVACIDAD & DEMO (TEXTO ILEGIBLE) ═══════════════════════════ -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-amber-200 dark:border-amber-800 overflow-hidden">
         <div class="px-6 py-3 border-b border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 flex items-center justify-between">

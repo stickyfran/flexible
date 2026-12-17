@@ -104,6 +104,10 @@
                             class="px-2.5 py-1 rounded-lg font-semibold border transition shrink-0 bg-white dark:bg-slate-900 text-amber-800 border-slate-200 dark:border-slate-800 hover:border-amber-500 flex items-center gap-1">
                         <i class="fas fa-box text-amber-500"></i> ML Venta
                     </button>
+                    <button type="button" onclick="setCanal('ml_reclamo')" id="chip-canal-ml_reclamo"
+                            class="px-2.5 py-1 rounded-lg font-semibold border transition shrink-0 bg-white dark:bg-slate-900 text-rose-700 border-slate-200 dark:border-slate-800 hover:border-rose-500 flex items-center gap-1">
+                        <i class="fas fa-exclamation-triangle text-rose-500"></i> ML Reclamo
+                    </button>
                 </div>
             </div>
 
@@ -300,28 +304,46 @@
 
 {% block extra_js %}
 <script>
-    // Variables de Estado de la Aplicación
-    let filtroActual = 'default'; // OBLIGATORIO: 'default' filtra No Leídos + En Curso
+    // Variables de Estado de la Aplicación (Chat Center 2.0)
+    let filtroActual = 'default';
     let canalActual = '';
     let busquedaActual = '';
     let conversacionActivaId = null;
     let conversacionActivaData = null;
-    let pollingInterval = null;
+    let lastMessageId = 0;
+    let nextBeforeId = null;
+    let currentOrigenRespuesta = 'human';
+    let autoOpenedOnce = false;
+    let chatEventSource = null;
     let debounceTimer = null;
 
     const csrfToken = document.querySelector('input[name=csrfmiddlewaretoken]')?.value || '';
 
     kouxReady(() => {
-        cargarConversaciones();
-        // Iniciar polling silencioso cada 7 segundos para traer mensajes nuevos
-        pollingInterval = setInterval(() => {
-            cargarConversaciones(true);
-            if (conversacionActivaId) {
-                cargarMensajes(conversacionActivaId, false);
-            }
-        }, 7000);
-        window._chatPollingInterval = pollingInterval;
+        if (window._chatPollingInterval) {
+            clearInterval(window._chatPollingInterval);
+            window._chatPollingInterval = null;
+        }
+        cargarConversaciones(false, true);
+        iniciarChatSSE();
     });
+
+    function iniciarChatSSE() {
+        if (chatEventSource) {
+            try { chatEventSource.close(); } catch (e) {}
+        }
+        if (typeof EventSource === 'undefined') return;
+        chatEventSource = new EventSource('/chat/api/stream');
+        chatEventSource.addEventListener('chat', (ev) => {
+            try {
+                const payload = JSON.parse(ev.data || '{}');
+                cargarConversaciones(true, false);
+                if (conversacionActivaId && (!payload.conversacion_id || payload.conversacion_id === conversacionActivaId)) {
+                    cargarMensajes(conversacionActivaId, false, true);
+                }
+            } catch (e) {}
+        });
+    }
 
     // ── GESTIÓN DE FILTROS ──
     function setFiltro(nuevoFiltro) {
@@ -349,16 +371,16 @@
     }
 
     function actualizarChipsCanal() {
-        ['', 'whatsapp', 'instagram', 'facebook', 'ml_pregunta', 'ml_orden'].forEach(c => {
+        ['', 'whatsapp', 'instagram', 'facebook', 'ml_pregunta', 'ml_orden', 'ml_reclamo'].forEach(c => {
             const id = c ? `chip-canal-${c}` : 'chip-canal-todos';
             const btn = document.getElementById(id);
             if (!btn) return;
             if (c === canalActual) {
                 btn.classList.add('bg-slate-900', 'text-white', 'border-slate-900');
-                btn.classList.remove('bg-white dark:bg-slate-900');
+                btn.classList.remove('bg-white');
             } else {
                 btn.classList.remove('bg-slate-900', 'text-white', 'border-slate-900');
-                btn.classList.add('bg-white dark:bg-slate-900');
+                btn.classList.add('bg-white');
             }
         });
     }
@@ -371,9 +393,10 @@
         }, 300);
     }
 
-    // ── CARGAR CONVERSACIONES (API) ──
-    async function cargarConversaciones(silencioso = false) {
+    // ── CARGAR CONVERSACIONES (API incremental + apertura automática) ──
+    async function cargarConversaciones(silencioso = false, permitirAutoOpen = false) {
         const container = document.getElementById('lista-conversaciones');
+        if (!container) return;
         if (!silencioso && !container.children.length) {
             container.innerHTML = `
                 <div class="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
@@ -387,13 +410,13 @@
                 filtro: filtroActual,
                 canal: canalActual,
                 q: busquedaActual,
+                limit: '50',
             });
 
             const resp = await fetch(`/chat/api/conversaciones/?${params.toString()}`);
             const data = await resp.json();
             if (!data.ok) return;
 
-            // Actualizar contadores
             if (data.counts) {
                 document.getElementById('badge-count-default').textContent = data.counts.default || 0;
                 document.getElementById('badge-count-todos').textContent = `(${data.counts.todos || 0})`;
@@ -401,7 +424,29 @@
                 document.getElementById('badge-count-en_curso').textContent = `(${data.counts.en_curso || 0})`;
             }
 
+            // Si entramos en 'default' y está vacío pero existen conversaciones en 'todos', cambiar automáticamente
+            if (permitirAutoOpen && !autoOpenedOnce && filtroActual === 'default' && (!data.conversaciones || data.conversaciones.length === 0) && data.counts && data.counts.todos > 0) {
+                filtroActual = 'todos';
+                actualizarBotonesFiltro();
+                return cargarConversaciones(false, true);
+            }
+
+            nextBeforeId = data.next_before_id || null;
             renderConversaciones(data.conversaciones);
+
+            // Apertura automática: ?conv=ID -> última activa en localStorage -> primera no leída -> primera disponible
+            if (permitirAutoOpen && !autoOpenedOnce && data.conversaciones && data.conversaciones.length > 0) {
+                autoOpenedOnce = true;
+                const urlConv = parseInt(new URLSearchParams(window.location.search).get('conv') || '0', 10);
+                const savedConv = parseInt(localStorage.getItem('koux_last_chat_id') || '0', 10);
+                let target = data.conversaciones.find(c => c.id === urlConv)
+                    || data.conversaciones.find(c => c.no_leido)
+                    || data.conversaciones.find(c => c.id === savedConv)
+                    || data.conversaciones[0];
+                if (target) {
+                    seleccionarConversacion(target.id);
+                }
+            }
         } catch (e) {
             console.error("Error cargando conversaciones:", e);
         }
@@ -478,26 +523,59 @@
     // ── SELECCIONAR Y CARGAR MENSAJES DE UNA CONVERSACIÓN ──
     async function seleccionarConversacion(id) {
         conversacionActivaId = id;
+        lastMessageId = 0;
+        currentOrigenRespuesta = 'human';
+        try { localStorage.setItem('koux_last_chat_id', String(id)); } catch (e) {}
         document.getElementById('chat-empty-state').classList.add('hidden');
         document.getElementById('chat-active-container').classList.remove('hidden');
 
-        // Refrescar visualmente la lista para destacar el item activo
-        cargarConversaciones(true);
-        await cargarMensajes(id, true);
+        cargarConversaciones(true, false);
+        await cargarMensajes(id, true, false);
     }
 
-    async function cargarMensajes(id, marcarLeido = true) {
+    async function cargarMensajes(id, marcarLeido = true, diferencial = false) {
         try {
-            const resp = await fetch(`/chat/api/conversaciones/${id}/mensajes/?marcar_leido=${marcarLeido ? '1' : '0'}`);
+            const since = (diferencial && lastMessageId > 0) ? `&since_id=${lastMessageId}` : '';
+            const resp = await fetch(`/chat/api/conversaciones/${id}/mensajes/?marcar_leido=${marcarLeido ? '1' : '0'}${since}`);
             const data = await resp.json();
             if (!data.ok) return;
 
             conversacionActivaData = data;
             actualizarHeaderChat(data.conversacion, data.ml_info);
-            renderMensajes(data.mensajes);
+            if (diferencial && data.differential) {
+                if (data.mensajes && data.mensajes.length > 0) {
+                    appendMensajes(data.mensajes);
+                }
+            } else {
+                renderMensajes(data.mensajes);
+            }
+            if (data.mensajes && data.mensajes.length > 0) {
+                lastMessageId = Math.max(lastMessageId, ...data.mensajes.map(m => m.id || 0));
+            }
             actualizarPanelContexto(data.cliente, data.conversacion);
         } catch (e) {
             console.error("Error cargando mensajes:", e);
+        }
+    }
+
+    async function toggleAutoReplyActivo() {
+        if (!conversacionActivaId) return;
+        const resp = await fetch(`/chat/api/conversaciones/${conversacionActivaId}/toggle-auto-reply/`, { method: 'POST' });
+        const data = await resp.json();
+        if (data.ok) {
+            await cargarMensajes(conversacionActivaId, false, false);
+        }
+    }
+
+    async function sugerirRespuestaMCP() {
+        if (!conversacionActivaId) return;
+        const resp = await fetch(`/chat/api/conversaciones/${conversacionActivaId}/sugerir-respuesta/`, { method: 'POST' });
+        const data = await resp.json();
+        if (data.ok && data.suggestion && data.suggestion.suggested_text) {
+            const input = document.getElementById('chat-input-texto');
+            input.value = data.suggestion.suggested_text;
+            currentOrigenRespuesta = 'suggested';
+            input.focus();
         }
     }
 
@@ -537,23 +615,63 @@
             starBtn.className = "px-3 py-1.5 rounded-xl border text-xs font-bold transition flex items-center gap-1.5 bg-white dark:bg-slate-900 border-slate-200 text-slate-700 dark:text-slate-200 hover:border-amber-400";
         }
 
-        // Helper inferior de canal
-        document.getElementById('chat-canal-helper').innerHTML = `<i class="${getCanalIcon(c.canal)} mr-1"></i> Respondiendo por <b>${c.canal_display}</b>`;
+        // Helper inferior de canal + botones MCP / Auto-Reply
+        const autoTag = c.auto_reply_enabled
+            ? `<button type="button" onclick="toggleAutoReplyActivo()" class="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">🤖 Auto-Reply ON</button>`
+            : `<button type="button" onclick="toggleAutoReplyActivo()" class="ml-2 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500">🤖 Auto-Reply OFF</button>`;
+        const sugBtn = `<button type="button" onclick="sugerirRespuestaMCP()" class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100">✨ Sugerir (MCP)</button>`;
+        document.getElementById('chat-canal-helper').innerHTML = `<i class="${getCanalIcon(c.canal)} mr-1"></i> Respondiendo por <b>${c.canal_display}</b>${autoTag}${sugBtn}`;
 
-        // Banner contextual de Mercado Libre si corresponde
+        // Banner contextual rico de Mercado Libre si corresponde
         const banner = document.getElementById('chat-ml-banner');
         if (mlInfo) {
             banner.classList.remove('hidden');
-            if (mlInfo.tipo === 'pregunta') {
-                document.getElementById('chat-ml-banner-text').textContent = `Pregunta sobre: ${mlInfo.ml_item_title || mlInfo.ml_item_id}`;
-                document.getElementById('chat-ml-banner-link').href = mlInfo.url || '#';
-            } else if (mlInfo.tipo === 'orden') {
-                document.getElementById('chat-ml-banner-text').textContent = `Mensajería de Venta: Pedido ML #${mlInfo.ml_order_id}`;
-                document.getElementById('chat-ml-banner-link').href = `/ui/ventas/ml?q=${mlInfo.ml_order_id}`;
+            const partes = [];
+            if (mlInfo.modelo_nombre) {
+                partes.push(`${mlInfo.modelo_nombre} (${mlInfo.color} ${mlInfo.talle}) · $${mlInfo.precio_lista_ars || '-'} · Stock: ${mlInfo.stock_local}u`);
+            } else if (mlInfo.item_title) {
+                partes.push(mlInfo.item_title);
             }
+            if (mlInfo.ml_order_id) partes.push(`Orden ML #${mlInfo.ml_order_id}`);
+            if (mlInfo.estado_envio) partes.push(`Envío: ${mlInfo.estado_envio}`);
+            if (mlInfo.ml_claim_id) partes.push(`Reclamo #${mlInfo.ml_claim_id}`);
+            const imgHtml = mlInfo.imagen_url ? `<img src="${mlInfo.imagen_url}" class="w-8 h-8 rounded-lg object-cover border border-amber-300 shrink-0 mr-2" alt="">` : '';
+            document.getElementById('chat-ml-banner-text').innerHTML = `<span class="inline-flex items-center">${imgHtml}<span>${escapeHtml(partes.join(' · ') || 'Mercado Libre')}</span></span>`;
+            document.getElementById('chat-ml-banner-link').href = mlInfo.pedido_id ? `/ui/pedidos/${mlInfo.pedido_id}` : '/ui/importaciones/mercadolibre';
         } else {
             banner.classList.add('hidden');
         }
+    }
+
+    function renderMensajeHtml(m) {
+        const esSaliente = (String(m.direccion || '').toLowerCase() === 'saliente');
+        const origBadge = m.origen_respuesta === 'auto_replied'
+            ? '<span class="ml-1 px-1.5 py-0.2 rounded bg-emerald-500/30 text-[8px] font-bold">🤖 AUTO</span>'
+            : (m.origen_respuesta === 'suggested' ? '<span class="ml-1 px-1.5 py-0.2 rounded bg-amber-400/30 text-[8px] font-bold">✨ MCP</span>' : '');
+        return `
+            <div class="flex flex-col ${esSaliente ? 'items-end' : 'items-start'}" data-msg-id="${m.id}">
+                <div class="max-w-[85%] md:max-w-[70%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${esSaliente ? 'bg-indigo-600 text-white rounded-br-xs' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-xs'}">
+                    ${!esSaliente && m.remitente_nombre ? `<div class="font-bold text-[10px] text-indigo-500 mb-0.5">${escapeHtml(m.remitente_nombre)}</div>` : ''}
+                    <div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(m.texto)}</div>
+                    <div class="flex items-center justify-end gap-1 mt-1 text-[9px] ${esSaliente ? 'text-indigo-200' : 'text-slate-400 dark:text-slate-500'}">
+                        ${origBadge}
+                        <span>${m.fecha}</span>
+                        ${esSaliente ? (m.estado_envio === 'error' || m.estado_envio === 'fallido' ? '<i class="fas fa-exclamation-triangle text-amber-300" title="' + escapeHtml(m.error_detalle || 'Error') + '"></i>' : '<i class="fas fa-check-double text-[8px]"></i>') : ''}
+                    </div>
+                </div>
+            </div>`;
+    }
+
+    function appendMensajes(nuevos) {
+        const container = document.getElementById('chat-messages-container');
+        if (!container || !nuevos.length) return;
+        const wasScrolledBottom = container.scrollHeight - container.scrollTop <= container.clientHeight + 100;
+        nuevos.forEach(m => {
+            if (!container.querySelector(`[data-msg-id="${m.id}"]`)) {
+                container.insertAdjacentHTML('beforeend', renderMensajeHtml(m));
+            }
+        });
+        if (wasScrolledBottom) container.scrollTop = container.scrollHeight;
     }
 
     function renderMensajes(mensajes) {
@@ -562,26 +680,8 @@
             container.innerHTML = `<div class="text-center text-xs text-slate-400 dark:text-slate-500 py-10">No hay mensajes anteriores en esta conversación.</div>`;
             return;
         }
-
         const wasScrolledBottom = container.scrollHeight - container.scrollTop <= container.clientHeight + 100;
-
-        container.innerHTML = mensajes.map(m => {
-            const esSaliente = (m.direccion === 'saliente');
-            return `
-                <div class="flex flex-col ${esSaliente ? 'items-end' : 'items-start'}">
-                    <div class="max-w-[85%] md:max-w-[70%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${esSaliente ? 'bg-indigo-600 text-white rounded-br-xs' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-xs'}">
-                        ${!esSaliente && m.remitente_nombre ? `<div class="font-bold text-[10px] text-indigo-500 mb-0.5">${escapeHtml(m.remitente_nombre)}</div>` : ''}
-                        
-                        <div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(m.texto)}</div>
-                        
-                        <div class="flex items-center justify-end gap-1 mt-1 text-[9px] ${esSaliente ? 'text-indigo-200' : 'text-slate-400 dark:text-slate-500'}">
-                            <span>${m.fecha}</span>
-                            ${esSaliente ? (m.estado_envio === 'fallido' ? '<i class="fas fa-exclamation-triangle text-amber-300" title="' + escapeHtml(m.error_detalle || 'Error') + '"></i>' : '<i class="fas fa-check-double text-[8px]"></i>') : ''}
-                        </div>
-                    </div>
-                </div>`;
-        }).join('');
-
+        container.innerHTML = mensajes.map(renderMensajeHtml).join('');
         if (wasScrolledBottom) {
             container.scrollTop = container.scrollHeight;
         }
@@ -603,6 +703,7 @@
         try {
             const formData = new FormData();
             formData.append('texto', texto);
+            formData.append('origen_respuesta', currentOrigenRespuesta);
             formData.append('csrfmiddlewaretoken', csrfToken);
 
             const resp = await fetch(`/chat/api/conversaciones/${conversacionActivaId}/enviar/`, {
@@ -613,8 +714,9 @@
 
             if (data.ok) {
                 input.value = '';
-                await cargarMensajes(conversacionActivaId, false);
-                cargarConversaciones(true);
+                currentOrigenRespuesta = 'human';
+                await cargarMensajes(conversacionActivaId, false, true);
+                cargarConversaciones(true, false);
             } else {
                 alert(`Error al enviar: ${data.error || 'Ocurrió un error inesperado'}`);
             }
@@ -778,9 +880,11 @@
         switch (canal) {
             case 'whatsapp': return { bg: 'bg-emerald-600', badge: 'bg-emerald-500' };
             case 'instagram': return { bg: 'bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600', badge: 'bg-pink-600' };
-            case 'facebook': return { bg: 'bg-blue-600', badge: 'bg-blue-600' };
+            case 'facebook':
+            case 'messenger': return { bg: 'bg-blue-600', badge: 'bg-blue-600' };
             case 'ml_pregunta': return { bg: 'bg-yellow-500', badge: 'bg-yellow-500' };
             case 'ml_orden': return { bg: 'bg-amber-600', badge: 'bg-amber-600' };
+            case 'ml_reclamo': return { bg: 'bg-rose-600', badge: 'bg-rose-600' };
             default: return { bg: 'bg-slate-600', badge: 'bg-slate-500' };
         }
     }
@@ -789,9 +893,11 @@
         switch (canal) {
             case 'whatsapp': return 'fab fa-whatsapp';
             case 'instagram': return 'fab fa-instagram';
-            case 'facebook': return 'fab fa-facebook-messenger';
+            case 'facebook':
+            case 'messenger': return 'fab fa-facebook-messenger';
             case 'ml_pregunta': return 'fas fa-question';
             case 'ml_orden': return 'fas fa-box';
+            case 'ml_reclamo': return 'fas fa-exclamation-triangle';
             default: return 'fas fa-comment';
         }
     }

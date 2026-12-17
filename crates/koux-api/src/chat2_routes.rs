@@ -1,0 +1,223 @@
+use axum::{
+    extract::{Path, State},
+    response::{
+        sse::{Event, KeepAlive, Sse},
+        Redirect,
+    },
+    Form, Json,
+};
+use serde::{Deserialize, Serialize};
+use sqlx::Row;
+use std::convert::Infallible;
+use std::time::Duration;
+use tokio_stream::{wrappers::BroadcastStream, Stream, StreamExt};
+
+use crate::{cache::CacheTag, ApiError, AppState};
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ChatSseEvent {
+    pub kind: String,
+    pub conversacion_id: Option<i64>,
+    pub mensaje_id: Option<i64>,
+}
+
+pub fn emit_chat_event(st: &AppState, kind: &str, conv_id: Option<i64>, msg_id: Option<i64>) {
+    st.cache.invalidate(&[CacheTag::ChatUnread]);
+    let _ = st.chat_tx.send(ChatSseEvent {
+        kind: kind.to_string(),
+        conversacion_id: conv_id,
+        mensaje_id: msg_id,
+    });
+}
+
+/// Stream SSE en tiempo real para la bandeja de chat y las burbujas flotantes globales.
+pub async fn api_chat_stream(
+    State(st): State<AppState>,
+) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+    let rx = st.chat_tx.subscribe();
+    let stream = BroadcastStream::new(rx).filter_map(|msg| match msg {
+        Ok(ev) => {
+            let payload = serde_json::to_string(&ev).unwrap_or_else(|_| "{}".to_string());
+            Some(Ok(Event::default().event("chat").data(payload)))
+        }
+        Err(_) => None,
+    });
+    Sse::new(stream).keep_alive(
+        KeepAlive::new()
+            .interval(Duration::from_secs(15))
+            .text("ping"),
+    )
+}
+
+/// Estado liviano y cacheado (por epochs `Configuracion` + `ChatUnread`) para el widget flotante global.
+pub async fn api_chat_widget_state(
+    State(st): State<AppState>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let val = st
+        .cache
+        .get_or_load_json(
+            "chat:widget_state",
+            &[CacheTag::Configuracion, CacheTag::ChatUnread],
+            || async {
+                let enabled = koux_db::chat_get_bubbles_enabled(&st.pool)
+                    .await
+                    .unwrap_or(true);
+                let unread_total: i64 = sqlx::query_scalar(
+                    "SELECT COALESCE(CAST(SUM(CASE WHEN cantidad_no_leidos > 0 THEN cantidad_no_leidos ELSE 1 END) AS SIGNED), 0) \
+                     FROM chat_center_conversacionchat WHERE no_leido = 1",
+                )
+                .fetch_one(&st.pool)
+                .await
+                .unwrap_or(0);
+
+                let rows = sqlx::query(
+                    "SELECT id, canal, COALESCE(nombre_contacto, identificador_externo) AS nombre, \
+                            no_leido, cantidad_no_leidos, COALESCE(ultimo_mensaje_texto, '') AS ultimo, \
+                            auto_reply_enabled \
+                     FROM chat_center_conversacionchat \
+                     WHERE estado <> 'cerrado' AND estado <> 'cerrada' \
+                     ORDER BY no_leido DESC, fecha_ultimo_mensaje DESC LIMIT 6",
+                )
+                .fetch_all(&st.pool)
+                .await
+                .unwrap_or_default();
+
+                let recent: Vec<serde_json::Value> = rows
+                    .into_iter()
+                    .map(|r| {
+                        let nom: String = r.get("nombre");
+                        let initials: String = nom
+                            .split_whitespace()
+                            .filter_map(|w| w.chars().next())
+                            .take(2)
+                            .collect::<String>()
+                            .to_uppercase();
+                        serde_json::json!({
+                            "id": r.get::<i64, _>("id"),
+                            "canal": r.get::<String, _>("canal"),
+                            "nombre": nom,
+                            "initials": if initials.is_empty() { "CH".to_string() } else { initials },
+                            "no_leido": r.get::<i8, _>("no_leido") != 0,
+                            "cantidad_no_leidos": r.get::<u32, _>("cantidad_no_leidos"),
+                            "ultimo": r.get::<String, _>("ultimo"),
+                            "auto_reply_enabled": r.get::<i8, _>("auto_reply_enabled") != 0,
+                        })
+                    })
+                    .collect();
+
+                Ok::<_, anyhow::Error>(serde_json::json!({
+                    "ok": true,
+                    "enabled": enabled,
+                    "unread_total": unread_total,
+                    "recent": recent,
+                }))
+            },
+        )
+        .await?;
+    Ok(Json(val))
+}
+
+#[derive(Deserialize)]
+pub struct ChatBubblesForm {
+    pub chat_bubbles_enabled: Option<String>,
+}
+
+pub async fn ui_admin_ajustes_chat_bubbles_post(
+    State(st): State<AppState>,
+    Form(f): Form<ChatBubblesForm>,
+) -> Result<Redirect, ApiError> {
+    let enabled = f.chat_bubbles_enabled.is_some();
+    koux_db::chat_set_bubbles_enabled(&st.pool, enabled).await?;
+    st.cache.invalidate(&[CacheTag::Configuracion]);
+    emit_chat_event(&st, "widget_config_changed", None, None);
+    Ok(Redirect::to("/ui/admin/ajustes"))
+}
+
+pub async fn api_chat_toggle_auto_reply_post(
+    State(st): State<AppState>,
+    Path(conv_id): Path<i64>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let cur: i8 = sqlx::query_scalar(
+        "SELECT auto_reply_enabled FROM chat_center_conversacionchat WHERE id = ?",
+    )
+    .bind(conv_id)
+    .fetch_optional(&st.pool)
+    .await?
+    .ok_or_else(|| ApiError(anyhow::anyhow!("Conversación #{conv_id} no encontrada")))?;
+    let next = if cur != 0 { 0i8 } else { 1i8 };
+    sqlx::query(
+        "UPDATE chat_center_conversacionchat SET auto_reply_enabled = ?, actualizado_en = NOW(6) WHERE id = ?",
+    )
+    .bind(next)
+    .bind(conv_id)
+    .execute(&st.pool)
+    .await?;
+    emit_chat_event(&st, "conv_updated", Some(conv_id), None);
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "auto_reply_enabled": next != 0
+    })))
+}
+
+pub async fn api_chat_sugerir_respuesta_post(
+    State(st): State<AppState>,
+    Path(conv_id): Path<i64>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let sug = koux_db::chat_sugerir_respuesta(&st.pool, conv_id).await?;
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "suggestion": sug
+    })))
+}
+
+pub async fn api_chat_autoreply_rules_get(
+    State(st): State<AppState>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let rules = koux_db::chat_list_autoreply_rules(&st.pool).await?;
+    Ok(Json(serde_json::json!({ "ok": true, "rules": rules })))
+}
+
+#[derive(Deserialize)]
+pub struct AutoReplyRulePayload {
+    pub nombre: String,
+    pub canal: Option<String>,
+    pub keywords_csv: Option<String>,
+    pub solo_fuera_horario: Option<bool>,
+    pub hora_inicio: Option<String>,
+    pub hora_fin: Option<String>,
+    pub modo: Option<String>,
+    pub respuesta_template: String,
+}
+
+pub async fn api_chat_autoreply_rules_post(
+    State(st): State<AppState>,
+    Json(p): Json<AutoReplyRulePayload>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let res = sqlx::query(
+        "INSERT INTO chat_center_autoreplyrule \
+         (nombre, canal, keywords_csv, solo_fuera_horario, hora_inicio, hora_fin, modo, respuesta_template, activo, creado_en) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, NOW(6))",
+    )
+    .bind(p.nombre.trim())
+    .bind(p.canal.as_deref().unwrap_or("todos").trim())
+    .bind(p.keywords_csv.as_deref().unwrap_or("").trim())
+    .bind(if p.solo_fuera_horario.unwrap_or(false) { 1i8 } else { 0i8 })
+    .bind(p.hora_inicio.as_deref().unwrap_or("09:00").trim())
+    .bind(p.hora_fin.as_deref().unwrap_or("19:00").trim())
+    .bind(if p.modo.as_deref() == Some("auto") { "auto" } else { "suggest" })
+    .bind(p.respuesta_template.trim())
+    .execute(&st.pool)
+    .await?;
+    Ok(Json(serde_json::json!({ "ok": true, "id": res.last_insert_id() })))
+}
+
+pub async fn api_cache_stats_get(State(st): State<AppState>) -> Json<crate::cache::CacheStats> {
+    Json(st.cache.stats())
+}
+
+pub async fn api_cache_invalidate_all_post(
+    State(st): State<AppState>,
+) -> Json<serde_json::Value> {
+    st.cache.invalidate_all();
+    Json(serde_json::json!({ "ok": true, "stats": st.cache.stats() }))
+}

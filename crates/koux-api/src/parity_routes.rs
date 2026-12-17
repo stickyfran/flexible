@@ -1,5 +1,5 @@
 use axum::{
-    extract::{Path, Query, State},
+    extract::{Path, Query, Request, State},
     http::{header, StatusCode},
     response::{Html, IntoResponse, Redirect, Response},
     Form, Json,
@@ -7,30 +7,79 @@ use axum::{
 use rust_decimal::Decimal;
 use serde::Deserialize;
 use sqlx::Row;
+use std::collections::HashMap;
 
-use crate::{ApiError, AppState};
+use crate::{chat2_routes::emit_chat_event, ApiError, AppState};
+
+/// Lee campos clave-valor tanto desde JSON como desde `multipart/form-data` o `x-www-form-urlencoded`.
+async fn extract_fields_any(req: Request) -> HashMap<String, String> {
+    let ct = req
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let mut map = HashMap::new();
+    if ct.starts_with("multipart/form-data") {
+        if let Ok(mut mp) = <axum::extract::Multipart as axum::extract::FromRequest<()>>::from_request(req, &()).await {
+            while let Ok(Some(field)) = mp.next_field().await {
+                if let Some(name) = field.name().map(|s| s.to_string()) {
+                    if let Ok(val) = field.text().await {
+                        map.insert(name, val);
+                    }
+                }
+            }
+        }
+        return map;
+    }
+    if let Ok(bytes) = axum::body::to_bytes(req.into_body(), 1024 * 1024).await {
+        if ct.contains("application/json") || bytes.starts_with(b"{") {
+            if let Ok(serde_json::Value::Object(obj)) = serde_json::from_slice(&bytes) {
+                for (k, v) in obj {
+                    let s = match v {
+                        serde_json::Value::String(s) => s,
+                        serde_json::Value::Null => String::new(),
+                        other => other.to_string(),
+                    };
+                    map.insert(k, s);
+                }
+            }
+        } else {
+            let text = String::from_utf8_lossy(&bytes);
+            for pair in text.split('&') {
+                if let Some((k, v)) = pair.split_once('=') {
+                    let dec = |s: &str| s.replace('+', " ");
+                    map.insert(dec(k), dec(v));
+                }
+            }
+        }
+    }
+    map
+}
 
 // ═════════════════════════════════════════════════════════════════════════════
 // 1. CHAT CENTER — Endpoints faltantes de bandeja.html + Envío Saliente Real
 // ═════════════════════════════════════════════════════════════════════════════
 
-#[derive(Deserialize)]
-pub struct ChatEnviarPayload {
-    pub texto: String,
-    pub media_url: Option<String>,
-}
-
 pub async fn api_chat_enviar_post(
     State(st): State<AppState>,
     Path(conv_id): Path<i64>,
-    Json(body): Json<ChatEnviarPayload>,
+    req: Request,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let texto = body.texto.trim();
+    let fields = extract_fields_any(req).await;
+    let texto_owned = fields.get("texto").cloned().unwrap_or_default();
+    let texto = texto_owned.trim();
+    let origen = match fields.get("origen_respuesta").map(|s| s.trim()).unwrap_or("human") {
+        "suggested" => "suggested",
+        "auto_replied" => "auto_replied",
+        _ => "human",
+    };
     if texto.is_empty() {
         return Ok(Json(serde_json::json!({ "ok": false, "error": "El mensaje no puede estar vacío." })));
     }
     let conv = sqlx::query(
-        "SELECT canal, identificador_externo, COALESCE(contacto_identificador, '') AS contacto_identificador \
+        "SELECT canal, identificador_externo, COALESCE(contacto_identificador, '') AS contacto_identificador, \
+                COALESCE(ml_order_id, '') AS ml_order_id, ml_question_id \
          FROM chat_center_conversacionchat WHERE id = ?",
     )
     .bind(conv_id)
@@ -41,6 +90,8 @@ pub async fn api_chat_enviar_post(
     let canal: String = conv.get("canal");
     let ext_id: String = conv.get("identificador_externo");
     let contacto: String = conv.get("contacto_identificador");
+    let ml_order_id: String = conv.get("ml_order_id");
+    let ml_q_pk: Option<i64> = conv.get("ml_question_id");
     let target = if !contacto.is_empty() { &contacto } else { &ext_id };
 
     let meta_cfg = koux_db::get_meta_config(&st.pool).await.unwrap_or_default();
@@ -54,8 +105,8 @@ pub async fn api_chat_enviar_post(
     let mut error_detalle = String::new();
     let mut id_msg_ext = String::new();
 
-    match canal.to_ascii_uppercase().as_str() {
-        "WHATSAPP" => {
+    match canal.to_ascii_lowercase().as_str() {
+        "whatsapp" => {
             if !token.is_empty() && !meta_cfg.whatsapp_phone_number_id.is_empty() {
                 if let Ok(client) = koux_integrations::MetaGraphClient::from_creds(
                     &token,
@@ -85,9 +136,9 @@ pub async fn api_chat_enviar_post(
                 error_detalle = "Guardado local: falta configurar access_token / whatsapp_phone_number_id en /ui/meta/configuracion".to_string();
             }
         }
-        "INSTAGRAM" | "MESSENGER" | "FACEBOOK" => {
+        "instagram" | "messenger" | "facebook" => {
             if !token.is_empty() {
-                let page_or_ig = if canal.eq_ignore_ascii_case("INSTAGRAM") && !meta_cfg.instagram_account_id.is_empty() {
+                let page_or_ig = if canal.eq_ignore_ascii_case("instagram") && !meta_cfg.instagram_account_id.is_empty() {
                     &meta_cfg.instagram_account_id
                 } else {
                     &meta_cfg.facebook_page_id
@@ -120,11 +171,29 @@ pub async fn api_chat_enviar_post(
                 error_detalle = "Guardado local: falta access_token en /ui/meta/configuracion".to_string();
             }
         }
-        "MERCADOLIBRE" => {
+        "ml_pregunta" => {
             let (ml_url, ml_key, ml_sec) = koux_db::get_ml_pull_credentials(&st.pool).await.unwrap_or_default();
             if !ml_url.is_empty() && !ml_key.is_empty() && !ml_sec.is_empty() {
                 if let Ok(client) = koux_integrations::MlProxyClient::new(ml_url, ml_key, ml_sec) {
-                    if let Err(e) = client.reply_message(target, texto).await {
+                    if let Err(e) = client.reply_question(&ext_id, texto).await {
+                        estado_envio = "error".to_string();
+                        error_detalle = e.to_string();
+                    }
+                }
+            } else {
+                estado_envio = "local_sin_token".to_string();
+                error_detalle = "Guardado local: falta configurar ML Pull en Ajustes".to_string();
+            }
+            if let Some(qpk) = ml_q_pk {
+                let _ = koux_db::ml_responder_pregunta_local(&st.pool, qpk, texto).await;
+            }
+        }
+        "ml_orden" | "ml_reclamo" | "mercadolibre" => {
+            let oid = if !ml_order_id.is_empty() { ml_order_id.as_str() } else { target };
+            let (ml_url, ml_key, ml_sec) = koux_db::get_ml_pull_credentials(&st.pool).await.unwrap_or_default();
+            if !ml_url.is_empty() && !ml_key.is_empty() && !ml_sec.is_empty() {
+                if let Ok(client) = koux_integrations::MlProxyClient::new(ml_url, ml_key, ml_sec) {
+                    if let Err(e) = client.reply_message(oid, texto).await {
                         estado_envio = "error".to_string();
                         error_detalle = e.to_string();
                     }
@@ -137,12 +206,12 @@ pub async fn api_chat_enviar_post(
         _ => {}
     }
 
-    let media_url = body.media_url.as_deref().unwrap_or("").trim();
+    let media_url = fields.get("media_url").map(|s| s.trim()).unwrap_or("");
     let res = sqlx::query(
         "INSERT INTO chat_center_mensajechat \
          (conversacion_id, direccion, tipo, texto, media_url, media_caption, id_mensaje_externo, \
-          estado_envio, error_detalle, remitente_nombre, fecha, raw_payload) \
-         VALUES (?, 'saliente', ?, ?, ?, '', ?, ?, ?, 'Operador', NOW(6), '{}')",
+          estado_envio, error_detalle, remitente_nombre, fecha, raw_payload, origen_respuesta) \
+         VALUES (?, 'saliente', ?, ?, ?, '', ?, ?, ?, ?, NOW(6), '{}', ?)",
     )
     .bind(conv_id)
     .bind(if media_url.is_empty() { "text" } else { "image" })
@@ -151,9 +220,12 @@ pub async fn api_chat_enviar_post(
     .bind(&id_msg_ext)
     .bind(&estado_envio)
     .bind(&error_detalle)
+    .bind(if origen == "auto_replied" { "Auto-Reply MCP" } else { "Operador" })
+    .bind(origen)
     .execute(&st.pool)
     .await?;
 
+    let msg_id = res.last_insert_id() as i64;
     sqlx::query(
         "UPDATE chat_center_conversacionchat \
          SET ultimo_mensaje_texto = ?, fecha_ultimo_mensaje = NOW(6), no_leido = 0, cantidad_no_leidos = 0, actualizado_en = NOW(6) \
@@ -164,9 +236,12 @@ pub async fn api_chat_enviar_post(
     .execute(&st.pool)
     .await?;
 
+    emit_chat_event(&st, "new_message", Some(conv_id), Some(msg_id));
+
     Ok(Json(serde_json::json!({
         "ok": estado_envio != "error",
-        "mensaje_id": res.last_insert_id(),
+        "mensaje_id": msg_id,
+        "origen_respuesta": origen,
         "estado_envio": estado_envio,
         "error": error_detalle,
     })))
@@ -187,44 +262,58 @@ pub async fn api_chat_toggle_en_curso_post(
         .bind(conv_id)
         .execute(&st.pool)
         .await?;
+    emit_chat_event(&st, "conv_updated", Some(conv_id), None);
     Ok(Json(serde_json::json!({ "ok": true, "marcado_en_curso": next != 0 })))
-}
-
-#[derive(Deserialize)]
-pub struct ChatEstadoPayload {
-    pub estado: String,
 }
 
 pub async fn api_chat_cambiar_estado_post(
     State(st): State<AppState>,
     Path(conv_id): Path<i64>,
-    Json(body): Json<ChatEstadoPayload>,
+    req: Request,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let est = match body.estado.trim().to_ascii_lowercase().as_str() {
-        "cerrada" | "cerrado" | "resuelta" => "cerrada",
+    let fields = extract_fields_any(req).await;
+    if fields.get("toggle_no_leido").map(|s| s.as_str()) == Some("1") {
+        let cur: i8 = sqlx::query_scalar("SELECT no_leido FROM chat_center_conversacionchat WHERE id = ?")
+            .bind(conv_id)
+            .fetch_optional(&st.pool)
+            .await?
+            .unwrap_or(0);
+        let next = if cur != 0 { 0i8 } else { 1i8 };
+        sqlx::query("UPDATE chat_center_conversacionchat SET no_leido = ?, cantidad_no_leidos = ?, actualizado_en = NOW(6) WHERE id = ?")
+            .bind(next)
+            .bind(if next != 0 { 1u32 } else { 0u32 })
+            .bind(conv_id)
+            .execute(&st.pool)
+            .await?;
+        emit_chat_event(&st, "conv_updated", Some(conv_id), None);
+        return Ok(Json(serde_json::json!({ "ok": true, "no_leido": next != 0 })));
+    }
+    let raw_est = fields.get("estado").map(|s| s.trim()).unwrap_or("abierto");
+    let est = match raw_est.to_ascii_lowercase().as_str() {
+        "cerrada" | "cerrado" | "resuelta" => "cerrado",
         "en_curso" => "en_curso",
-        _ => "abierta",
+        _ => "abierto",
     };
     sqlx::query("UPDATE chat_center_conversacionchat SET estado = ?, actualizado_en = NOW(6) WHERE id = ?")
         .bind(est)
         .bind(conv_id)
         .execute(&st.pool)
         .await?;
+    emit_chat_event(&st, "conv_updated", Some(conv_id), None);
     Ok(Json(serde_json::json!({ "ok": true, "estado": est })))
-}
-
-#[derive(Deserialize)]
-pub struct ChatNotasPayload {
-    pub notas: Option<String>,
-    pub notas_internas: Option<String>,
 }
 
 pub async fn api_chat_guardar_notas_post(
     State(st): State<AppState>,
     Path(conv_id): Path<i64>,
-    Json(body): Json<ChatNotasPayload>,
+    req: Request,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let notas = body.notas.or(body.notas_internas).unwrap_or_default();
+    let fields = extract_fields_any(req).await;
+    let notas = fields
+        .get("notas")
+        .or_else(|| fields.get("notas_internas"))
+        .cloned()
+        .unwrap_or_default();
     sqlx::query("UPDATE chat_center_conversacionchat SET notas_internas = ?, actualizado_en = NOW(6) WHERE id = ?")
         .bind(notas.trim())
         .bind(conv_id)
@@ -250,26 +339,28 @@ pub async fn api_chat_vincular_post(
         .bind(conv_id)
         .execute(&st.pool)
         .await?;
+    emit_chat_event(&st, "conv_updated", Some(conv_id), None);
     Ok(Json(serde_json::json!({ "ok": true, "cliente_id": body.cliente_id, "pedido_id": body.pedido_id })))
 }
 
 pub async fn api_chat_sincronizar_ml_post(
     State(st): State<AppState>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let (ml_url, ml_key, ml_sec) = koux_db::get_ml_pull_credentials(&st.pool).await?;
-    if ml_url.trim().is_empty() || ml_key.trim().is_empty() || ml_sec.trim().is_empty() {
-        return Ok(Json(serde_json::json!({
-            "ok": false,
-            "error": "Credenciales ML Pull no configuradas en Ajustes."
-        })));
+    let local_sync = koux_db::chat_sync_ml_local(&st.pool).await?;
+    let mut remote_info = serde_json::Value::Null;
+    let (ml_url, ml_key, ml_sec) = koux_db::get_ml_pull_credentials(&st.pool).await.unwrap_or_default();
+    if !ml_url.trim().is_empty() && !ml_key.trim().is_empty() && !ml_sec.trim().is_empty() {
+        if let Ok(client) = koux_integrations::MlProxyClient::new(ml_url, ml_key, ml_sec) {
+            let msgs_res = client.pull_messages(30).await.ok();
+            let q_res = client.pull_unanswered_questions(30).await.ok();
+            remote_info = serde_json::json!({ "messages": msgs_res, "questions": q_res });
+        }
     }
-    let client = koux_integrations::MlProxyClient::new(ml_url, ml_key, ml_sec)?;
-    let msgs_res = client.pull_messages(30).await?;
-    let q_res = client.pull_unanswered_questions(30).await?;
+    emit_chat_event(&st, "ml_synced", None, None);
     Ok(Json(serde_json::json!({
         "ok": true,
-        "messages": msgs_res,
-        "questions": q_res
+        "local_unified": local_sync,
+        "remote": remote_info
     })))
 }
 

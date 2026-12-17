@@ -467,6 +467,27 @@ fn tools_list() -> Value {
                 }
             },
             {
+                "name": "chat_sugerir_respuesta",
+                "description": "Evalúa reglas de auto-respuesta y contexto ML/stock para sugerir una respuesta en una conversación del Chat Center.",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "conversacion_id": { "type": "integer" }
+                    },
+                    "required": ["conversacion_id"]
+                }
+            },
+            {
+                "name": "chat_listar_reglas_autoreply",
+                "description": "Lista las reglas configuradas de auto-respuesta y sugerencias del Chat Center.",
+                "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+            },
+            {
+                "name": "chat_sync_ml_unificado",
+                "description": "Sincroniza preguntas, mensajes postventa y reclamos locales de Mercado Libre hacia la bandeja unificada de Chat Center.",
+                "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+            },
+            {
                 "name": "ml_simular_push_precios",
                 "description": "Simulación dry-run local de actualización masiva de precios ML con detección de conflictos.",
                 "inputSchema": {
@@ -861,6 +882,18 @@ async fn call_tool(pool: &MySqlPool, name: &str, args: &Value) -> Result<Value> 
                 .and_then(|v| v.as_u64())
                 .unwrap_or(30) as usize;
             serde_json::to_value(koux_db::chat_leer_conversacion(pool, cid, lim).await?)?
+        }
+        "chat_sugerir_respuesta" => {
+            let cid = args["conversacion_id"]
+                .as_i64()
+                .context("Falta conversacion_id")?;
+            serde_json::to_value(koux_db::chat_sugerir_respuesta(pool, cid).await?)?
+        }
+        "chat_listar_reglas_autoreply" => {
+            serde_json::to_value(koux_db::chat_list_autoreply_rules(pool).await?)?
+        }
+        "chat_sync_ml_unificado" => {
+            serde_json::to_value(koux_db::chat_sync_ml_local(pool).await?)?
         }
         "ml_simular_push_precios" => {
             let mf = args.get("modelo_filtro").and_then(|v| v.as_str());

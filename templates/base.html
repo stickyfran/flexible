@@ -697,5 +697,176 @@
         kouxBindBoostedLinks(document);
     });
     </script>
+
+    <!-- ═══════════ BURBUJA FLOTANTE GLOBAL (CHAT HEADS) — FUERA DE #app-main PARA PERSISTIR CON hx-boost ═══════════ -->
+    <style>
+        #koux-chat-heads-root { position: fixed; right: 1rem; bottom: 4.5rem; z-index: 60; }
+        @media (min-width: 768px) { #koux-chat-heads-root { bottom: 1.25rem; right: 1.25rem; } }
+    </style>
+    <div id="koux-chat-heads-root" class="flex flex-col items-end gap-2 hidden">
+        <!-- Mini-drawer de respuesta rápida -->
+        <div id="koux-ch-drawer" class="hidden w-80 sm:w-96 h-[430px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="px-3.5 py-2.5 bg-indigo-600 text-white flex items-center justify-between gap-2 shrink-0">
+                <div class="min-w-0">
+                    <div id="koux-ch-title" class="text-xs font-bold truncate">Chat rápido</div>
+                    <div id="koux-ch-sub" class="text-[10px] text-indigo-200 truncate"></div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <a id="koux-ch-open-full" href="/ui/chat" class="text-[10px] px-2 py-1 rounded-lg bg-white/15 hover:bg-white/25 font-semibold">Abrir</a>
+                    <button type="button" onclick="window.kouxChatHeads.closeDrawer()" class="p-1 hover:bg-white/15 rounded-lg cursor-pointer"><i class="fas fa-times text-xs"></i></button>
+                </div>
+            </div>
+            <div id="koux-ch-messages" class="flex-1 overflow-y-auto p-3 space-y-2 bg-slate-50 dark:bg-slate-950/50 text-xs"></div>
+            <form id="koux-ch-form" onsubmit="return window.kouxChatHeads.sendQuick(event)" class="p-2.5 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="window.kouxChatHeads.suggestQuick()" title="Sugerir respuesta (MCP)" class="px-2 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold cursor-pointer">✨</button>
+                <input id="koux-ch-input" type="text" placeholder="Responder rápido..." autocomplete="off" class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <button type="submit" class="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer"><i class="fas fa-paper-plane"></i></button>
+            </form>
+        </div>
+
+        <!-- Pila de burbujas de chats recientes -->
+        <div id="koux-ch-bubbles" class="hidden flex flex-col items-end gap-2 mb-1"></div>
+
+        <!-- Botón principal flotante -->
+        <button type="button" id="koux-ch-fab" onclick="window.kouxChatHeads.toggleBubbles()"
+                title="Chats rápidos"
+                class="relative w-12 h-12 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-xl flex items-center justify-center transition transform hover:scale-105 cursor-pointer">
+            <i class="fas fa-comments text-lg"></i>
+            <span id="koux-ch-badge" class="hidden absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center shadow">0</span>
+        </button>
+    </div>
+    <script>
+    (function() {
+        if (window.kouxChatHeads) return;
+        var state = { enabled: false, expanded: false, activeConvId: null, recent: [], sse: null };
+        function esc(s) {
+            return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        }
+        function renderBubbles() {
+            var list = document.getElementById('koux-ch-bubbles');
+            if (!list) return;
+            list.innerHTML = (state.recent || []).map(function(c) {
+                var badge = c.no_leido ? '<span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">' + (c.cantidad_no_leidos || 1) + '</span>' : '';
+                return '<button type="button" onclick="window.kouxChatHeads.openConv(' + c.id + ')" title="' + esc(c.nombre) + ' — ' + esc(c.ultimo) + '" ' +
+                    'class="relative group flex items-center gap-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-full pl-3 pr-1.5 py-1 shadow-lg hover:border-indigo-500 cursor-pointer">' +
+                    '<span class="text-[11px] font-semibold text-slate-700 dark:text-slate-200 max-w-[130px] truncate">' + esc(c.nombre) + '</span>' +
+                    '<span class="relative w-8 h-8 rounded-full bg-indigo-600 text-white text-[11px] font-bold flex items-center justify-center">' + esc(c.initials) + badge + '</span>' +
+                    '</button>';
+            }).join('');
+        }
+        async function refreshWidget() {
+            try {
+                var r = await fetch('/chat/api/widget-state');
+                if (!r.ok) return;
+                var d = await r.json();
+                var root = document.getElementById('koux-chat-heads-root');
+                if (!root) return;
+                state.enabled = !!d.enabled;
+                state.recent = d.recent || [];
+                if (!state.enabled) {
+                    root.classList.add('hidden');
+                    return;
+                }
+                root.classList.remove('hidden');
+                var badge = document.getElementById('koux-ch-badge');
+                if (badge) {
+                    if (d.unread_total > 0) {
+                        badge.textContent = d.unread_total > 99 ? '99+' : String(d.unread_total);
+                        badge.classList.remove('hidden');
+                    } else {
+                        badge.classList.add('hidden');
+                    }
+                }
+                renderBubbles();
+            } catch (e) {}
+        }
+        async function loadDrawerMessages(id) {
+            try {
+                var r = await fetch('/chat/api/conversaciones/' + id + '/mensajes/?marcar_leido=1');
+                if (!r.ok) return;
+                var d = await r.json();
+                if (!d.ok) return;
+                document.getElementById('koux-ch-title').textContent = d.conversacion.nombre_contacto || ('Chat #' + id);
+                document.getElementById('koux-ch-sub').textContent = (d.conversacion.canal_display || d.conversacion.canal) + (d.ml_info && d.ml_info.modelo_nombre ? ' · ' + d.ml_info.modelo_nombre : '');
+                document.getElementById('koux-ch-open-full').href = '/ui/chat?conv=' + id;
+                var box = document.getElementById('koux-ch-messages');
+                var msgs = (d.mensajes || []).slice(-20);
+                box.innerHTML = msgs.length ? msgs.map(function(m) {
+                    var out = String(m.direccion || '').toLowerCase() === 'saliente';
+                    return '<div class="flex ' + (out ? 'justify-end' : 'justify-start') + '">' +
+                        '<div class="max-w-[82%] px-3 py-1.5 rounded-2xl ' + (out ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100') + '">' +
+                        '<div class="whitespace-pre-wrap">' + esc(m.texto) + '</div>' +
+                        '<div class="text-[9px] opacity-70 text-right mt-0.5">' + esc(m.fecha) + '</div></div></div>';
+                }).join('') : '<div class="text-center text-slate-400 py-8">Sin mensajes aún.</div>';
+                box.scrollTop = box.scrollHeight;
+            } catch (e) {}
+        }
+        window.kouxChatHeads = {
+            refresh: refreshWidget,
+            toggleBubbles: function() {
+                state.expanded = !state.expanded;
+                var b = document.getElementById('koux-ch-bubbles');
+                if (b) b.classList.toggle('hidden', !state.expanded);
+                if (state.expanded) refreshWidget();
+            },
+            openConv: function(id) {
+                state.activeConvId = id;
+                document.getElementById('koux-ch-drawer').classList.remove('hidden');
+                loadDrawerMessages(id);
+            },
+            closeDrawer: function() {
+                state.activeConvId = null;
+                document.getElementById('koux-ch-drawer').classList.add('hidden');
+            },
+            suggestQuick: async function() {
+                if (!state.activeConvId) return;
+                var r = await fetch('/chat/api/conversaciones/' + state.activeConvId + '/sugerir-respuesta/', { method: 'POST' });
+                var d = await r.json();
+                if (d.ok && d.suggestion) {
+                    var inp = document.getElementById('koux-ch-input');
+                    inp.value = d.suggestion.suggested_text || '';
+                    inp.dataset.origen = 'suggested';
+                    inp.focus();
+                }
+            },
+            sendQuick: async function(evt) {
+                evt.preventDefault();
+                if (!state.activeConvId) return false;
+                var inp = document.getElementById('koux-ch-input');
+                var txt = (inp.value || '').trim();
+                if (!txt) return false;
+                var fd = new FormData();
+                fd.append('texto', txt);
+                fd.append('origen_respuesta', inp.dataset.origen || 'human');
+                var r = await fetch('/chat/api/conversaciones/' + state.activeConvId + '/enviar/', { method: 'POST', body: fd });
+                var d = await r.json();
+                if (d.ok) {
+                    inp.value = '';
+                    inp.dataset.origen = 'human';
+                    await loadDrawerMessages(state.activeConvId);
+                    refreshWidget();
+                }
+                return false;
+            }
+        };
+        kouxReady(function() {
+            refreshWidget();
+            if (typeof EventSource !== 'undefined' && !state.sse) {
+                state.sse = new EventSource('/chat/api/stream');
+                state.sse.addEventListener('chat', function(ev) {
+                    refreshWidget();
+                    if (state.activeConvId) {
+                        try {
+                            var p = JSON.parse(ev.data || '{}');
+                            if (!p.conversacion_id || p.conversacion_id === state.activeConvId) {
+                                loadDrawerMessages(state.activeConvId);
+                            }
+                        } catch (e) {}
+                    }
+                });
+            }
+        });
+    })();
+    </script>
 </body>
 </html>

@@ -270,3 +270,648 @@ pub async fn chat_ingestar_mensajes_entrantes(
         duplicados,
     })
 }
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Chat Center 2.0: Schema, ML Unificado, Auto-Respuestas / MCP y Burbujas
+// ═════════════════════════════════════════════════════════════════════════════
+
+pub async fn ensure_chat2_schema(pool: &MySqlPool) -> Result<()> {
+    let stmts = [
+        "ALTER TABLE chat_center_conversacionchat ADD COLUMN IF NOT EXISTS auto_reply_enabled TINYINT(1) NOT NULL DEFAULT 0",
+        "ALTER TABLE chat_center_conversacionchat ADD COLUMN IF NOT EXISTS ml_item_id VARCHAR(64) NOT NULL DEFAULT ''",
+        "ALTER TABLE chat_center_conversacionchat ADD COLUMN IF NOT EXISTS ml_order_id VARCHAR(64) NOT NULL DEFAULT ''",
+        "ALTER TABLE chat_center_conversacionchat ADD COLUMN IF NOT EXISTS ml_claim_id VARCHAR(64) NOT NULL DEFAULT ''",
+        "ALTER TABLE chat_center_mensajechat ADD COLUMN IF NOT EXISTS origen_respuesta VARCHAR(20) NOT NULL DEFAULT 'human'",
+        "ALTER TABLE produccion_configuracionsistema ADD COLUMN IF NOT EXISTS chat_bubbles_enabled TINYINT(1) NOT NULL DEFAULT 1",
+        "CREATE TABLE IF NOT EXISTS chat_center_autoreplyrule (
+            id BIGINT AUTO_INCREMENT PRIMARY KEY,
+            nombre VARCHAR(120) NOT NULL,
+            canal VARCHAR(30) NOT NULL DEFAULT 'todos',
+            keywords_csv VARCHAR(500) NOT NULL DEFAULT '',
+            solo_fuera_horario TINYINT(1) NOT NULL DEFAULT 0,
+            hora_inicio VARCHAR(5) NOT NULL DEFAULT '09:00',
+            hora_fin VARCHAR(5) NOT NULL DEFAULT '19:00',
+            modo VARCHAR(20) NOT NULL DEFAULT 'suggest',
+            respuesta_template LONGTEXT NOT NULL,
+            activo TINYINT(1) NOT NULL DEFAULT 1,
+            creado_en DATETIME(6) NOT NULL,
+            INDEX idx_chat_autoreply_activo (activo, canal)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+    ];
+    for sql in stmts {
+        sqlx::query(sql).execute(pool).await?;
+    }
+    // Sembrar 2 reglas base si la tabla está vacía (solo en modo suggest)
+    let cnt: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM chat_center_autoreplyrule")
+        .fetch_one(pool)
+        .await
+        .unwrap_or(0);
+    if cnt == 0 {
+        let _ = sqlx::query(
+            "INSERT INTO chat_center_autoreplyrule \
+             (nombre, canal, keywords_csv, solo_fuera_horario, hora_inicio, hora_fin, modo, respuesta_template, activo, creado_en) \
+             VALUES \
+             ('Stock y Talles', 'todos', 'talle,stock,disponible,medida,medidas', 0, '09:00', '19:00', 'suggest', \
+              '¡Hola! Gracias por escribirnos. {contexto_modelo} Si nos pasás tu altura y peso te confirmamos el talle ideal al instante.', 1, NOW(6)), \
+             ('Envíos y Plazos', 'todos', 'envio,envío,demora,correo,llega,despacho', 0, '09:00', '19:00', 'suggest', \
+              '¡Hola! Hacemos envíos a todo el país con seguimiento y primer cambio sin cargo. {contexto_envio}', 1, NOW(6))",
+        )
+        .execute(pool)
+        .await;
+    }
+    Ok(())
+}
+
+pub async fn chat_get_bubbles_enabled(pool: &MySqlPool) -> Result<bool> {
+    let val: Option<i8> = sqlx::query_scalar(
+        "SELECT chat_bubbles_enabled FROM produccion_configuracionsistema LIMIT 1",
+    )
+    .fetch_optional(pool)
+    .await?;
+    Ok(val.map(|v| v != 0).unwrap_or(true))
+}
+
+pub async fn chat_set_bubbles_enabled(pool: &MySqlPool, enabled: bool) -> Result<()> {
+    sqlx::query("UPDATE produccion_configuracionsistema SET chat_bubbles_enabled = ?")
+        .bind(if enabled { 1i8 } else { 0i8 })
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+#[derive(Debug, Serialize)]
+pub struct ChatMlUnifiedSyncReport {
+    pub preguntas_importadas: usize,
+    pub mensajes_orden_importados: usize,
+    pub reclamos_importados: usize,
+}
+
+/// Unifica preguntas ML (`ventas_mlquestion`), mensajes postventa (`ventas_mlordermessage`)
+/// y reclamos (`ventas_mlorderclaim`) dentro de la bandeja omnicanal `chat_center_*`.
+pub async fn chat_sync_ml_local(pool: &MySqlPool) -> Result<ChatMlUnifiedSyncReport> {
+    let mut preguntas_importadas = 0usize;
+    let mut mensajes_orden_importados = 0usize;
+    let mut reclamos_importados = 0usize;
+    let now = chrono::Utc::now().naive_utc();
+
+    // 1) Preguntas ML (previas a la venta)
+    let q_rows = sqlx::query(
+        "SELECT id, ml_question_id, ml_item_id, COALESCE(ml_item_title, '') AS title, \
+                question_text, status, COALESCE(answer_text, '') AS answer_text, \
+                COALESCE(date_created, created_at) AS dt \
+         FROM ventas_mlquestion ORDER BY COALESCE(date_created, created_at) DESC LIMIT 120",
+    )
+    .fetch_all(pool)
+    .await?;
+
+    for r in q_rows {
+        let q_pk: i64 = r.get("id");
+        let ml_qid: String = r.get("ml_question_id");
+        let ml_item_id: String = r.get("ml_item_id");
+        let title: String = r.get("title");
+        let q_text: String = r.get("question_text");
+        let status: String = r.get("status");
+        let answer_text: String = r.get("answer_text");
+        let dt: NaiveDateTime = r.get("dt");
+        let is_unanswered = status.eq_ignore_ascii_case("unanswered");
+
+        let conv_id = match sqlx::query_scalar::<_, i64>(
+            "SELECT id FROM chat_center_conversacionchat WHERE canal = 'ml_pregunta' AND identificador_externo = ? LIMIT 1",
+        )
+        .bind(&ml_qid)
+        .fetch_optional(pool)
+        .await?
+        {
+            Some(id) => {
+                let _ = sqlx::query(
+                    "UPDATE chat_center_conversacionchat SET ml_item_id = ?, ml_question_id = ? WHERE id = ?",
+                )
+                .bind(&ml_item_id)
+                .bind(q_pk)
+                .bind(id)
+                .execute(pool)
+                .await;
+                id
+            }
+            None => {
+                let nombre = if title.is_empty() {
+                    format!("Pregunta ML #{ml_qid}")
+                } else {
+                    format!("ML: {}", title.chars().take(120).collect::<String>())
+                };
+                let ins = sqlx::query(
+                    "INSERT INTO chat_center_conversacionchat \
+                     (canal, identificador_externo, nombre_contacto, contacto_identificador, estado, \
+                      marcado_en_curso, no_leido, cantidad_no_leidos, ultimo_mensaje_texto, \
+                      fecha_ultimo_mensaje, notas_internas, metadata, creado_en, actualizado_en, \
+                      ml_question_id, ml_item_id) \
+                     VALUES ('ml_pregunta', ?, ?, ?, ?, 0, ?, ?, ?, ?, '', '{}', ?, ?, ?, ?)",
+                )
+                .bind(&ml_qid)
+                .bind(&nombre)
+                .bind(&ml_item_id)
+                .bind(if is_unanswered { "abierto" } else { "cerrado" })
+                .bind(if is_unanswered { 1i8 } else { 0i8 })
+                .bind(if is_unanswered { 1u32 } else { 0u32 })
+                .bind(&q_text)
+                .bind(dt)
+                .bind(now)
+                .bind(now)
+                .bind(q_pk)
+                .bind(&ml_item_id)
+                .execute(pool)
+                .await?;
+                preguntas_importadas += 1;
+                ins.last_insert_id() as i64
+            }
+        };
+
+        let msg_ext = format!("mlq:{ml_qid}");
+        let dup: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM chat_center_mensajechat WHERE id_mensaje_externo = ?",
+        )
+        .bind(&msg_ext)
+        .fetch_one(pool)
+        .await?;
+        if dup == 0 {
+            let _ = sqlx::query(
+                "INSERT INTO chat_center_mensajechat \
+                 (direccion, tipo, texto, media_url, media_caption, id_mensaje_externo, \
+                  estado_envio, error_detalle, remitente_nombre, fecha, raw_payload, conversacion_id, origen_respuesta) \
+                 VALUES ('entrante', 'text', ?, '', '', ?, 'recibido', '', 'Comprador ML', ?, '{}', ?, 'human')",
+            )
+            .bind(&q_text)
+            .bind(&msg_ext)
+            .bind(dt)
+            .bind(conv_id)
+            .execute(pool)
+            .await;
+        }
+        if !answer_text.trim().is_empty() {
+            let ans_ext = format!("mlq_ans:{ml_qid}");
+            let dup_a: i64 = sqlx::query_scalar(
+                "SELECT COUNT(*) FROM chat_center_mensajechat WHERE id_mensaje_externo = ?",
+            )
+            .bind(&ans_ext)
+            .fetch_one(pool)
+            .await?;
+            if dup_a == 0 {
+                let _ = sqlx::query(
+                    "INSERT INTO chat_center_mensajechat \
+                     (direccion, tipo, texto, media_url, media_caption, id_mensaje_externo, \
+                      estado_envio, error_detalle, remitente_nombre, fecha, raw_payload, conversacion_id, origen_respuesta) \
+                     VALUES ('saliente', 'text', ?, '', '', ?, 'enviado', '', 'Koux ML', ?, '{}', ?, 'human')",
+                )
+                .bind(&answer_text)
+                .bind(&ans_ext)
+                .bind(dt)
+                .bind(conv_id)
+                .execute(pool)
+                .await;
+            }
+        }
+    }
+
+    // 2) Mensajes postventa de órdenes ML
+    let m_rows = sqlx::query(
+        "SELECT ml_message_id, ml_order_id, sender_role, COALESCE(sender_name, '') AS sender_name, \
+                message_text, is_unread, COALESCE(date_created, created_at) AS dt, pedido_id \
+         FROM ventas_mlordermessage ORDER BY COALESCE(date_created, created_at) DESC LIMIT 200",
+    )
+    .fetch_all(pool)
+    .await?;
+
+    for r in m_rows {
+        let ml_mid: String = r.get("ml_message_id");
+        let ml_oid: String = r.get("ml_order_id");
+        let role: String = r.get("sender_role");
+        let sname: String = r.get("sender_name");
+        let text: String = r.get("message_text");
+        let unread: i8 = r.get("is_unread");
+        let dt: NaiveDateTime = r.get("dt");
+        let pedido_id: Option<i64> = r.get("pedido_id");
+        let is_out = role.eq_ignore_ascii_case("seller") || role.eq_ignore_ascii_case("vendedor");
+
+        let conv_id = match sqlx::query_scalar::<_, i64>(
+            "SELECT id FROM chat_center_conversacionchat WHERE canal = 'ml_orden' AND identificador_externo = ? LIMIT 1",
+        )
+        .bind(&ml_oid)
+        .fetch_optional(pool)
+        .await?
+        {
+            Some(id) => {
+                let _ = sqlx::query(
+                    "UPDATE chat_center_conversacionchat SET ml_order_id = ?, pedido_id = COALESCE(pedido_id, ?) WHERE id = ?",
+                )
+                .bind(&ml_oid)
+                .bind(pedido_id)
+                .bind(id)
+                .execute(pool)
+                .await;
+                id
+            }
+            None => {
+                let nombre = if !sname.is_empty() && !is_out {
+                    format!("{sname} (Orden #{ml_oid})")
+                } else {
+                    format!("Venta ML #{ml_oid}")
+                };
+                let ins = sqlx::query(
+                    "INSERT INTO chat_center_conversacionchat \
+                     (canal, identificador_externo, nombre_contacto, contacto_identificador, estado, \
+                      marcado_en_curso, no_leido, cantidad_no_leidos, ultimo_mensaje_texto, \
+                      fecha_ultimo_mensaje, notas_internas, metadata, creado_en, actualizado_en, \
+                      pedido_id, ml_order_id) \
+                     VALUES ('ml_orden', ?, ?, ?, 'abierto', 0, ?, ?, ?, ?, '', '{}', ?, ?, ?, ?)",
+                )
+                .bind(&ml_oid)
+                .bind(&nombre)
+                .bind(&ml_oid)
+                .bind(unread)
+                .bind(if unread != 0 { 1u32 } else { 0u32 })
+                .bind(&text)
+                .bind(dt)
+                .bind(now)
+                .bind(now)
+                .bind(pedido_id)
+                .bind(&ml_oid)
+                .execute(pool)
+                .await?;
+                ins.last_insert_id() as i64
+            }
+        };
+
+        let ext_key = format!("mlm:{ml_oid}:{ml_mid}");
+        let dup: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM chat_center_mensajechat WHERE id_mensaje_externo = ?",
+        )
+        .bind(&ext_key)
+        .fetch_one(pool)
+        .await?;
+        if dup == 0 {
+            let _ = sqlx::query(
+                "INSERT INTO chat_center_mensajechat \
+                 (direccion, tipo, texto, media_url, media_caption, id_mensaje_externo, \
+                  estado_envio, error_detalle, remitente_nombre, fecha, raw_payload, conversacion_id, origen_respuesta) \
+                 VALUES (?, 'text', ?, '', '', ?, ?, '', ?, ?, '{}', ?, 'human')",
+            )
+            .bind(if is_out { "saliente" } else { "entrante" })
+            .bind(&text)
+            .bind(&ext_key)
+            .bind(if is_out { "enviado" } else { "recibido" })
+            .bind(if sname.is_empty() { "ML" } else { sname.as_str() })
+            .bind(dt)
+            .bind(conv_id)
+            .execute(pool)
+            .await;
+            mensajes_orden_importados += 1;
+        }
+    }
+
+    // 3) Reclamos activos ML
+    let c_rows = sqlx::query(
+        "SELECT ml_claim_id, ml_order_id, claim_type, status, COALESCE(date_created, created_at) AS dt, pedido_id \
+         FROM ventas_mlorderclaim ORDER BY COALESCE(date_created, created_at) DESC LIMIT 80",
+    )
+    .fetch_all(pool)
+    .await?;
+
+    for r in c_rows {
+        let claim_id: String = r.get("ml_claim_id");
+        let order_id: String = r.get("ml_order_id");
+        let ctype: String = r.get("claim_type");
+        let status: String = r.get("status");
+        let dt: NaiveDateTime = r.get("dt");
+        let pedido_id: Option<i64> = r.get("pedido_id");
+        let is_open = matches!(status.to_ascii_lowercase().as_str(), "open" | "opened" | "under_review");
+
+        let conv_id = match sqlx::query_scalar::<_, i64>(
+            "SELECT id FROM chat_center_conversacionchat WHERE canal = 'ml_reclamo' AND identificador_externo = ? LIMIT 1",
+        )
+        .bind(&claim_id)
+        .fetch_optional(pool)
+        .await?
+        {
+            Some(id) => id,
+            None => {
+                let txt = format!("Reclamo #{claim_id} ({ctype}) — Estado: {status} — Orden #{order_id}");
+                let ins = sqlx::query(
+                    "INSERT INTO chat_center_conversacionchat \
+                     (canal, identificador_externo, nombre_contacto, contacto_identificador, estado, \
+                      marcado_en_curso, no_leido, cantidad_no_leidos, ultimo_mensaje_texto, \
+                      fecha_ultimo_mensaje, notas_internas, metadata, creado_en, actualizado_en, \
+                      pedido_id, ml_order_id, ml_claim_id) \
+                     VALUES ('ml_reclamo', ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '{}', ?, ?, ?, ?, ?)",
+                )
+                .bind(&claim_id)
+                .bind(format!("Reclamo ML #{claim_id}"))
+                .bind(&order_id)
+                .bind(if is_open { "abierto" } else { "cerrado" })
+                .bind(if is_open { 1i8 } else { 0i8 })
+                .bind(if is_open { 1i8 } else { 0i8 })
+                .bind(if is_open { 1u32 } else { 0u32 })
+                .bind(&txt)
+                .bind(dt)
+                .bind(now)
+                .bind(now)
+                .bind(pedido_id)
+                .bind(&order_id)
+                .bind(&claim_id)
+                .execute(pool)
+                .await?;
+                reclamos_importados += 1;
+                let cid = ins.last_insert_id() as i64;
+                let _ = sqlx::query(
+                    "INSERT INTO chat_center_mensajechat \
+                     (direccion, tipo, texto, media_url, media_caption, id_mensaje_externo, \
+                      estado_envio, error_detalle, remitente_nombre, fecha, raw_payload, conversacion_id, origen_respuesta) \
+                     VALUES ('entrante', 'text', ?, '', '', ?, 'recibido', '', 'Mercado Libre Reclamos', ?, '{}', ?, 'human')",
+                )
+                .bind(&txt)
+                .bind(format!("mlc:{claim_id}"))
+                .bind(dt)
+                .bind(cid)
+                .execute(pool)
+                .await;
+                cid
+            }
+        };
+        let _ = conv_id;
+    }
+
+    Ok(ChatMlUnifiedSyncReport {
+        preguntas_importadas,
+        mensajes_orden_importados,
+        reclamos_importados,
+    })
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ChatMlContext {
+    pub tipo: String,
+    pub ml_item_id: String,
+    pub ml_order_id: String,
+    pub ml_claim_id: String,
+    pub item_title: String,
+    pub modelo_id: Option<i64>,
+    pub modelo_nombre: String,
+    pub color: String,
+    pub talle: String,
+    pub imagen_url: String,
+    pub precio_lista_ars: Option<Decimal>,
+    pub stock_local: i64,
+    pub pedido_id: Option<i64>,
+    pub estado_envio: String,
+    pub monto_total_ars: Option<Decimal>,
+}
+
+/// Obtiene el contexto directo del producto/orden de Mercado Libre vinculado a una conversación.
+pub async fn chat_get_ml_context(pool: &MySqlPool, conv_id: i64) -> Result<Option<ChatMlContext>> {
+    let conv = sqlx::query(
+        "SELECT canal, identificador_externo, COALESCE(ml_item_id, '') AS ml_item_id, \
+                COALESCE(ml_order_id, '') AS ml_order_id, COALESCE(ml_claim_id, '') AS ml_claim_id, \
+                ml_question_id, pedido_id \
+         FROM chat_center_conversacionchat WHERE id = ?",
+    )
+    .bind(conv_id)
+    .fetch_optional(pool)
+    .await?;
+
+    let Some(r) = conv else {
+        return Ok(None);
+    };
+    let canal: String = r.get("canal");
+    let canal_l = canal.to_ascii_lowercase();
+    if !canal_l.starts_with("ml_") && canal_l != "mercadolibre" {
+        return Ok(None);
+    }
+
+    let mut ml_item_id: String = r.get("ml_item_id");
+    let ml_order_id: String = r.get("ml_order_id");
+    let ml_claim_id: String = r.get("ml_claim_id");
+    let ml_q_id: Option<i64> = r.get("ml_question_id");
+    let pedido_id: Option<i64> = r.get("pedido_id");
+    let mut item_title = String::new();
+
+    if let Some(qpk) = ml_q_id {
+        if let Ok(Some(qr)) = sqlx::query(
+            "SELECT ml_item_id, COALESCE(ml_item_title, '') AS t FROM ventas_mlquestion WHERE id = ?",
+        )
+        .bind(qpk)
+        .fetch_optional(pool)
+        .await
+        {
+            if ml_item_id.is_empty() {
+                ml_item_id = qr.get("ml_item_id");
+            }
+            item_title = qr.get("t");
+        }
+    }
+
+    // Buscar modelo vinculado vía ventas_modelomercadolibre
+    let mut modelo_id = None;
+    let mut modelo_nombre = String::new();
+    let mut color = String::new();
+    let mut talle = String::new();
+    let mut imagen_url = String::new();
+    let mut precio_lista_ars = None;
+    let mut stock_local = 0i64;
+
+    if !ml_item_id.is_empty() {
+        if let Ok(Some(mr)) = sqlx::query(
+            "SELECT m.id, m.nombre, m.color, m.talle, m.precio_lista, COALESCE(m.imagen, '') AS imagen \
+             FROM ventas_modelomercadolibre vml \
+             JOIN produccion_modelo m ON m.id = vml.modelo_id \
+             WHERE vml.ml_item_id = ? AND m.is_deleted = 0 LIMIT 1",
+        )
+        .bind(&ml_item_id)
+        .fetch_optional(pool)
+        .await
+        {
+            let mid: i64 = mr.get("id");
+            modelo_id = Some(mid);
+            modelo_nombre = mr.get("nombre");
+            color = mr.get("color");
+            talle = mr.get("talle");
+            let img: String = mr.get("imagen");
+            imagen_url = if img.is_empty() || img.starts_with('/') || img.starts_with("http") {
+                img
+            } else {
+                format!("/media/{img}")
+            };
+            precio_lista_ars = Some(mr.get("precio_lista"));
+            stock_local = sqlx::query_scalar::<_, i64>(
+                "SELECT COUNT(*) FROM produccion_unidadfisica \
+                 WHERE modelo_id = ? AND is_deleted = 0 AND estado_produccion = 'STOCK' \
+                 AND deposito_id IS NULL AND pedido_id IS NULL",
+            )
+            .bind(mid)
+            .fetch_one(pool)
+            .await
+            .unwrap_or(0);
+        }
+    }
+
+    let mut estado_envio = String::new();
+    let mut monto_total_ars = None;
+    if let Some(pid) = pedido_id {
+        if let Ok(Some(pr)) = sqlx::query(
+            "SELECT COALESCE(estado_envio, '') AS estado_envio, monto_total FROM ventas_pedido WHERE id = ?",
+        )
+        .bind(pid)
+        .fetch_optional(pool)
+        .await
+        {
+            estado_envio = pr.get("estado_envio");
+            monto_total_ars = Some(pr.get("monto_total"));
+        }
+    }
+
+    Ok(Some(ChatMlContext {
+        tipo: canal_l,
+        ml_item_id,
+        ml_order_id,
+        ml_claim_id,
+        item_title,
+        modelo_id,
+        modelo_nombre,
+        color,
+        talle,
+        imagen_url,
+        precio_lista_ars,
+        stock_local,
+        pedido_id,
+        estado_envio,
+        monto_total_ars,
+    }))
+}
+
+// ─── Reglas de Auto-Respuesta / MCP ───────────────────────────────────────────
+
+#[derive(Debug, Clone, Serialize)]
+pub struct AutoReplyRuleRow {
+    pub id: i64,
+    pub nombre: String,
+    pub canal: String,
+    pub keywords_csv: String,
+    pub solo_fuera_horario: bool,
+    pub hora_inicio: String,
+    pub hora_fin: String,
+    pub modo: String,
+    pub respuesta_template: String,
+    pub activo: bool,
+}
+
+pub async fn chat_list_autoreply_rules(pool: &MySqlPool) -> Result<Vec<AutoReplyRuleRow>> {
+    let rows = sqlx::query(
+        "SELECT id, nombre, canal, keywords_csv, solo_fuera_horario, hora_inicio, hora_fin, modo, respuesta_template, activo \
+         FROM chat_center_autoreplyrule ORDER BY id ASC",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| AutoReplyRuleRow {
+            id: r.get("id"),
+            nombre: r.get("nombre"),
+            canal: r.get("canal"),
+            keywords_csv: r.get("keywords_csv"),
+            solo_fuera_horario: r.get::<i8, _>("solo_fuera_horario") != 0,
+            hora_inicio: r.get("hora_inicio"),
+            hora_fin: r.get("hora_fin"),
+            modo: r.get("modo"),
+            respuesta_template: r.get("respuesta_template"),
+            activo: r.get::<i8, _>("activo") != 0,
+        })
+        .collect())
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ChatAutoReplySuggestion {
+    pub conversacion_id: i64,
+    pub matched_rule: Option<String>,
+    pub modo: String,
+    pub auto_reply_enabled: bool,
+    pub suggested_text: String,
+}
+
+pub async fn chat_sugerir_respuesta(
+    pool: &MySqlPool,
+    conv_id: i64,
+) -> Result<ChatAutoReplySuggestion> {
+    let conv = sqlx::query(
+        "SELECT canal, COALESCE(ultimo_mensaje_texto, '') AS txt, auto_reply_enabled \
+         FROM chat_center_conversacionchat WHERE id = ?",
+    )
+    .bind(conv_id)
+    .fetch_optional(pool)
+    .await?;
+    let Some(r) = conv else {
+        anyhow::bail!("Conversación #{conv_id} no encontrada");
+    };
+    let canal: String = r.get("canal");
+    let canal_l = canal.to_ascii_lowercase();
+    let ultimo: String = r.get("txt");
+    let ultimo_l = ultimo.to_ascii_lowercase();
+    let auto_enabled = r.get::<i8, _>("auto_reply_enabled") != 0;
+
+    let ml_ctx = chat_get_ml_context(pool, conv_id).await.ok().flatten();
+    let ctx_modelo = match &ml_ctx {
+        Some(c) if !c.modelo_nombre.is_empty() => format!(
+            "Tenemos el modelo {} ({}) a ${} con {} unidad(es) en stock inmediato.",
+            c.modelo_nombre,
+            c.color,
+            c.precio_lista_ars.map(|d| d.round_dp(0).to_string()).unwrap_or_else(|| "-".into()),
+            c.stock_local
+        ),
+        _ => "Trabajamos confección propia en cuero legítimo con stock inmediato y a pedido.".to_string(),
+    };
+    let ctx_envio = match &ml_ctx {
+        Some(c) if !c.estado_envio.is_empty() => format!("Estado actual de tu envío: {}.", c.estado_envio),
+        _ => "Despachamos en 24/48 hs hábiles por Correo Argentino o motomensajería en AMBA.".to_string(),
+    };
+
+    let rules = chat_list_autoreply_rules(pool).await.unwrap_or_default();
+    let tz = chrono::FixedOffset::west_opt(3 * 3600).unwrap();
+    let now_hhmm = chrono::Utc::now().with_timezone(&tz).format("%H:%M").to_string();
+
+    for rule in rules.into_iter().filter(|x| x.activo) {
+        if rule.canal != "todos" && !rule.canal.eq_ignore_ascii_case(&canal_l) {
+            continue;
+        }
+        if rule.solo_fuera_horario && now_hhmm >= rule.hora_inicio && now_hhmm <= rule.hora_fin {
+            continue;
+        }
+        let kws: Vec<&str> = rule
+            .keywords_csv
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .collect();
+        let matched = kws.is_empty() || kws.iter().any(|kw| ultimo_l.contains(&kw.to_ascii_lowercase()));
+        if matched {
+            let text = rule
+                .respuesta_template
+                .replace("{contexto_modelo}", &ctx_modelo)
+                .replace("{contexto_envio}", &ctx_envio);
+            return Ok(ChatAutoReplySuggestion {
+                conversacion_id: conv_id,
+                matched_rule: Some(rule.nombre),
+                modo: rule.modo,
+                auto_reply_enabled: auto_enabled,
+                suggested_text: text,
+            });
+        }
+    }
+
+    Ok(ChatAutoReplySuggestion {
+        conversacion_id: conv_id,
+        matched_rule: None,
+        modo: "suggest".to_string(),
+        auto_reply_enabled: auto_enabled,
+        suggested_text: format!(
+            "¡Hola! Gracias por tu consulta en Koux. {ctx_modelo} ¿En qué te podemos ayudar?"
+        ),
+    })
+}
+

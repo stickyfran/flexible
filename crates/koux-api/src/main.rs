@@ -1,3 +1,5 @@
+mod cache;
+mod chat2_routes;
 mod meta_routes;
 mod parity_routes;
 
@@ -22,6 +24,8 @@ pub(crate) struct AppState {
     pub(crate) pool: MySqlPool,
     pub(crate) auth_secret: Vec<u8>,
     pub(crate) tpl: std::sync::Arc<minijinja::Environment<'static>>,
+    pub(crate) cache: std::sync::Arc<cache::ReactiveCache>,
+    pub(crate) chat_tx: tokio::sync::broadcast::Sender<chat2_routes::ChatSseEvent>,
 }
 
 #[derive(Clone, Debug)]
@@ -61,7 +65,13 @@ async fn health(State(st): State<AppState>) -> Result<impl IntoResponse, ApiErro
 }
 
 async fn stock_resumen(State(st): State<AppState>) -> Result<impl IntoResponse, ApiError> {
-    Ok(Json(koux_db::stock_resumen(&st.pool).await?))
+    let val = st
+        .cache
+        .get_or_load_json("api:stock:resumen", &[cache::CacheTag::Stock], || async {
+            koux_db::stock_resumen(&st.pool).await
+        })
+        .await?;
+    Ok(Json(val))
 }
 
 async fn stock_audit(State(st): State<AppState>) -> Result<impl IntoResponse, ApiError> {
@@ -69,11 +79,27 @@ async fn stock_audit(State(st): State<AppState>) -> Result<impl IntoResponse, Ap
 }
 
 async fn stock_valorizado(State(st): State<AppState>) -> Result<impl IntoResponse, ApiError> {
-    Ok(Json(koux_db::stock_valorizado(&st.pool).await?))
+    let val = st
+        .cache
+        .get_or_load_json(
+            "api:stock:valorizado",
+            &[cache::CacheTag::Stock, cache::CacheTag::Modelos, cache::CacheTag::Precios],
+            || async { koux_db::stock_valorizado(&st.pool).await },
+        )
+        .await?;
+    Ok(Json(val))
 }
 
 async fn ventas_por_canal(State(st): State<AppState>) -> Result<impl IntoResponse, ApiError> {
-    Ok(Json(koux_db::ventas_por_canal(&st.pool).await?))
+    let val = st
+        .cache
+        .get_or_load_json(
+            "api:ventas:por_canal",
+            &[cache::CacheTag::Ventas, cache::CacheTag::Pedidos],
+            || async { koux_db::ventas_por_canal(&st.pool).await },
+        )
+        .await?;
+    Ok(Json(val))
 }
 
 async fn competencia_resumen(State(st): State<AppState>) -> Result<impl IntoResponse, ApiError> {
@@ -178,6 +204,30 @@ async fn require_auth(State(st): State<AppState>, mut req: Request, next: Next) 
         Json(serde_json::json!({ "error": "No autorizado" })),
     )
         .into_response()
+}
+
+async fn reactive_cache_invalidation_mw(
+    State(st): State<AppState>,
+    req: Request,
+    next: Next,
+) -> Response {
+    let method = req.method().clone();
+    let path = req.uri().path().to_string();
+    let resp = next.run(req).await;
+    if matches!(
+        method,
+        axum::http::Method::POST
+            | axum::http::Method::PUT
+            | axum::http::Method::PATCH
+            | axum::http::Method::DELETE
+    ) && resp.status().as_u16() < 400
+    {
+        let tags = cache::tags_for_mutation_path(&path);
+        if !tags.is_empty() {
+            st.cache.invalidate(&tags);
+        }
+    }
+    resp
 }
 
 async fn csrf_protect(req: Request, next: Next) -> Response {
@@ -2174,6 +2224,9 @@ async fn ui_admin_ajustes(
         serde_json::json!({ "value": "SIN_SEP", "title": "Sin separador", "example": "1000" }),
     ];
 
+    let chat_bubbles_enabled = koux_db::chat_get_bubbles_enabled(&st.pool).await.unwrap_or(true);
+    let cache_stats = st.cache.stats();
+
     let tmpl = st.tpl.get_template("produccion/ajustes.html").map_err(anyhow::Error::from)?;
     let html = tmpl
         .render(minijinja::context!(
@@ -2182,6 +2235,8 @@ async fn ui_admin_ajustes(
             config => config,
             intcfg => intcfg,
             formato_precio_choices => formato_precio_choices,
+            chat_bubbles_enabled => chat_bubbles_enabled,
+            cache_stats => cache_stats,
         ))
         .map_err(anyhow::Error::from)?;
     Ok(Html(html))
@@ -2517,6 +2572,9 @@ async fn webhook_meta_event(
         q.dry_run.unwrap_or(false),
     )
     .await?;
+    if !q.dry_run.unwrap_or(false) && rep.guardados > 0 {
+        chat2_routes::emit_chat_event(&st, "new_message", None, None);
+    }
     Ok((
         StatusCode::OK,
         Json(serde_json::json!({
@@ -3123,45 +3181,66 @@ async fn api_chat_conversaciones(
     let tz = FixedOffset::west_opt(3 * 3600).unwrap();
     let today_local = Utc::now().with_timezone(&tz).date_naive();
     let filtro = params.get("filtro").map(|s| s.trim()).unwrap_or("default");
-    let canal = params.get("canal").map(|s| s.trim()).unwrap_or("");
+    let canal_raw = params.get("canal").map(|s| s.trim()).unwrap_or("");
+    let canal = if canal_raw.eq_ignore_ascii_case("facebook") { "messenger" } else { canal_raw };
     let q = params.get("q").map(|s| s.trim()).unwrap_or("");
     let q_like = format!("%{q}%");
+    let limit: i64 = params
+        .get("limit")
+        .and_then(|s| s.parse::<i64>().ok())
+        .unwrap_or(50)
+        .clamp(1, 100);
+    let before_id: i64 = params
+        .get("before_id")
+        .and_then(|s| s.parse::<i64>().ok())
+        .unwrap_or(0);
+    let updated_after = params.get("updated_after").map(|s| s.trim()).unwrap_or("");
 
     let rows = sqlx::query(
         "SELECT c.id, c.canal, c.identificador_externo, COALESCE(c.nombre_contacto, '') AS nombre_contacto, \
                 COALESCE(c.contacto_identificador, '') AS contacto_identificador, \
                 COALESCE(c.estado, 'abierto') AS estado, c.marcado_en_curso, c.no_leido, c.cantidad_no_leidos, \
                 COALESCE(c.ultimo_mensaje_texto, '') AS ultimo_mensaje_texto, c.fecha_ultimo_mensaje, \
-                c.cliente_id, cl.nombre AS cliente_nombre, c.pedido_id \
+                c.cliente_id, cl.nombre AS cliente_nombre, c.pedido_id, \
+                c.auto_reply_enabled, COALESCE(c.ml_item_id, '') AS ml_item_id, \
+                COALESCE(c.ml_order_id, '') AS ml_order_id, COALESCE(c.ml_claim_id, '') AS ml_claim_id \
          FROM chat_center_conversacionchat c \
          LEFT JOIN ventas_cliente cl ON cl.id = c.cliente_id \
          WHERE (? = 'todos' \
                 OR (? = 'default' AND (c.no_leido = 1 OR c.marcado_en_curso = 1)) \
                 OR (? = 'no_leidos' AND c.no_leido = 1) \
                 OR (? = 'en_curso' AND c.marcado_en_curso = 1) \
-                OR (? = 'cerrados' AND c.estado = 'cerrado')) \
-           AND (? = '' OR c.canal = ?) \
+                OR (? = 'cerrados' AND (c.estado = 'cerrado' OR c.estado = 'cerrada'))) \
+           AND (? = '' OR LOWER(c.canal) = LOWER(?)) \
+           AND (? = 0 OR c.id < ?) \
+           AND (? = '' OR c.actualizado_en > ?) \
            AND (? = '' OR c.nombre_contacto LIKE ? OR c.contacto_identificador LIKE ? \
                 OR c.identificador_externo LIKE ? OR c.ultimo_mensaje_texto LIKE ? OR COALESCE(cl.nombre, '') LIKE ?) \
-         ORDER BY c.fecha_ultimo_mensaje DESC LIMIT 100",
+         ORDER BY c.no_leido DESC, c.fecha_ultimo_mensaje DESC, c.id DESC LIMIT ?",
     )
     .bind(filtro).bind(filtro).bind(filtro).bind(filtro).bind(filtro)
     .bind(canal).bind(canal)
+    .bind(before_id).bind(before_id)
+    .bind(updated_after).bind(updated_after)
     .bind(q).bind(&q_like).bind(&q_like).bind(&q_like).bind(&q_like).bind(&q_like)
+    .bind(limit)
     .fetch_all(&st.pool)
     .await?;
 
+    let next_before_id = rows.last().map(|r| r.get::<i64, _>("id"));
     let conversaciones: Vec<serde_json::Value> = rows
         .into_iter()
         .map(|r| {
-            let can: String = r.try_get("canal").unwrap_or_default();
+            let can_raw: String = r.try_get("canal").unwrap_or_default();
+            let can = can_raw.to_ascii_lowercase();
             let can_disp = match can.as_str() {
                 "whatsapp" => "WhatsApp",
                 "instagram" => "Instagram",
-                "messenger" => "Messenger",
+                "messenger" | "facebook" => "Messenger",
                 "ml_pregunta" => "ML Pregunta",
-                "ml_orden" => "ML Orden",
-                _ => can.as_str(),
+                "ml_orden" => "ML Venta",
+                "ml_reclamo" => "ML Reclamo",
+                _ => can_raw.as_str(),
             };
             let nc: String = r.try_get("nombre_contacto").unwrap_or_default();
             let ie: String = r.try_get("identificador_externo").unwrap_or_default();
@@ -3186,6 +3265,10 @@ async fn api_chat_conversaciones(
                 "cliente_id": r.try_get::<Option<i64>, _>("cliente_id").ok().flatten(),
                 "cliente_nombre": r.try_get::<Option<String>, _>("cliente_nombre").ok().flatten(),
                 "pedido_id": r.try_get::<Option<i64>, _>("pedido_id").ok().flatten(),
+                "auto_reply_enabled": r.try_get::<i8, _>("auto_reply_enabled").unwrap_or(0) != 0,
+                "ml_item_id": r.try_get::<String, _>("ml_item_id").unwrap_or_default(),
+                "ml_order_id": r.try_get::<String, _>("ml_order_id").unwrap_or_default(),
+                "ml_claim_id": r.try_get::<String, _>("ml_claim_id").unwrap_or_default(),
             })
         })
         .collect();
@@ -3198,6 +3281,7 @@ async fn api_chat_conversaciones(
     Ok(Json(serde_json::json!({
         "ok": true,
         "conversaciones": conversaciones,
+        "next_before_id": next_before_id,
         "counts": {
             "default": total_default,
             "no_leidos": total_no_leidos,
@@ -3210,6 +3294,7 @@ async fn api_chat_conversaciones(
 #[derive(Deserialize)]
 struct ChatMensajesQuery {
     marcar_leido: Option<String>,
+    since_id: Option<i64>,
 }
 
 async fn api_chat_mensajes(
@@ -3221,12 +3306,17 @@ async fn api_chat_mensajes(
     use sqlx::Row;
 
     if q.marcar_leido.as_deref() == Some("1") {
-        let _ = sqlx::query(
-            "UPDATE chat_center_conversacionchat SET no_leido = 0, cantidad_no_leidos = 0 WHERE id = ?",
+        let updated = sqlx::query(
+            "UPDATE chat_center_conversacionchat SET no_leido = 0, cantidad_no_leidos = 0 WHERE id = ? AND no_leido = 1",
         )
         .bind(conv_id)
         .execute(&st.pool)
         .await;
+        if let Ok(r) = updated {
+            if r.rows_affected() > 0 {
+                chat2_routes::emit_chat_event(&st, "unread_changed", Some(conv_id), None);
+            }
+        }
     }
 
     let tz = FixedOffset::west_opt(3 * 3600).unwrap();
@@ -3235,7 +3325,8 @@ async fn api_chat_mensajes(
     let conv = sqlx::query(
         "SELECT id, canal, identificador_externo, COALESCE(nombre_contacto, '') AS nombre_contacto, \
                 COALESCE(contacto_identificador, '') AS contacto_identificador, COALESCE(estado, 'abierto') AS estado, \
-                marcado_en_curso, COALESCE(notas_internas, '') AS notas_internas, cliente_id, pedido_id \
+                marcado_en_curso, COALESCE(notas_internas, '') AS notas_internas, cliente_id, pedido_id, \
+                auto_reply_enabled \
          FROM chat_center_conversacionchat WHERE id = ?",
     )
     .bind(conv_id)
@@ -3243,13 +3334,16 @@ async fn api_chat_mensajes(
     .await?
     .ok_or_else(|| ApiError(anyhow::anyhow!("Conversación no encontrada")))?;
 
+    let since_id = q.since_id.unwrap_or(0);
     let msg_rows = sqlx::query(
         "SELECT id, direccion, tipo, COALESCE(texto, '') AS texto, COALESCE(media_url, '') AS media_url, \
                 COALESCE(media_caption, '') AS media_caption, COALESCE(remitente_nombre, '') AS remitente_nombre, \
-                COALESCE(estado_envio, 'enviado') AS estado_envio, COALESCE(error_detalle, '') AS error_detalle, fecha \
-         FROM chat_center_mensajechat WHERE conversacion_id = ? ORDER BY fecha ASC",
+                COALESCE(estado_envio, 'enviado') AS estado_envio, COALESCE(error_detalle, '') AS error_detalle, \
+                COALESCE(origen_respuesta, 'human') AS origen_respuesta, fecha \
+         FROM chat_center_mensajechat WHERE conversacion_id = ? AND id > ? ORDER BY id ASC LIMIT 200",
     )
     .bind(conv_id)
+    .bind(since_id)
     .fetch_all(&st.pool)
     .await?;
 
@@ -3263,7 +3357,7 @@ async fn api_chat_mensajes(
             }).unwrap_or_default();
             serde_json::json!({
                 "id": r.get::<i64, _>("id"),
-                "direccion": r.try_get::<String, _>("direccion").unwrap_or_default(),
+                "direccion": r.try_get::<String, _>("direccion").unwrap_or_default().to_ascii_lowercase(),
                 "tipo": r.try_get::<String, _>("tipo").unwrap_or_else(|_| "text".to_string()),
                 "texto": r.try_get::<String, _>("texto").unwrap_or_default(),
                 "media_url": r.try_get::<String, _>("media_url").unwrap_or_default(),
@@ -3271,17 +3365,22 @@ async fn api_chat_mensajes(
                 "remitente_nombre": r.try_get::<String, _>("remitente_nombre").unwrap_or_default(),
                 "estado_envio": r.try_get::<String, _>("estado_envio").unwrap_or_else(|_| "enviado".to_string()),
                 "error_detalle": r.try_get::<String, _>("error_detalle").unwrap_or_default(),
+                "origen_respuesta": r.try_get::<String, _>("origen_respuesta").unwrap_or_else(|_| "human".to_string()),
                 "fecha": f_str,
             })
         })
         .collect();
 
     let canal_raw = conv.try_get::<String, _>("canal").unwrap_or_default();
-    let canal_display = match canal_raw.to_ascii_uppercase().as_str() {
-        "WHATSAPP" => "WhatsApp",
-        "INSTAGRAM" => "Instagram",
-        "MESSENGER" | "FACEBOOK" => "Messenger",
-        "MERCADOLIBRE" => "Mercado Libre",
+    let canal_low = canal_raw.to_ascii_lowercase();
+    let canal_display = match canal_low.as_str() {
+        "whatsapp" => "WhatsApp",
+        "instagram" => "Instagram",
+        "messenger" | "facebook" => "Messenger",
+        "ml_pregunta" => "ML Pregunta",
+        "ml_orden" => "ML Venta",
+        "ml_reclamo" => "ML Reclamo",
+        "mercadolibre" => "Mercado Libre",
         _ => canal_raw.as_str(),
     };
     let cliente_id: Option<i64> = conv.try_get("cliente_id").ok().flatten();
@@ -3300,12 +3399,14 @@ async fn api_chat_mensajes(
     } else {
         None
     };
+    let ml_info = koux_db::chat_get_ml_context(&st.pool, conv_id).await.ok().flatten();
 
     Ok(Json(serde_json::json!({
         "ok": true,
+        "differential": since_id > 0,
         "conversacion": {
             "id": conv.get::<i64, _>("id"),
-            "canal": canal_raw,
+            "canal": canal_low,
             "canal_display": canal_display,
             "identificador_externo": conv.try_get::<String, _>("identificador_externo").unwrap_or_default(),
             "nombre_contacto": conv.try_get::<String, _>("nombre_contacto").unwrap_or_default(),
@@ -3313,13 +3414,14 @@ async fn api_chat_mensajes(
             "estado": conv.try_get::<String, _>("estado").unwrap_or_else(|_| "abierto".to_string()),
             "marcado_en_curso": conv.try_get::<bool, _>("marcado_en_curso").unwrap_or(false),
             "notas_internas": conv.try_get::<String, _>("notas_internas").unwrap_or_default(),
+            "auto_reply_enabled": conv.try_get::<i8, _>("auto_reply_enabled").unwrap_or(0) != 0,
             "cliente_id": cliente_id,
             "pedido_id": conv.try_get::<Option<i64>, _>("pedido_id").ok().flatten(),
         },
         "mensajes": mensajes,
         "cliente_info": cliente_info,
         "cliente": cliente_info,
-        "ml_info": serde_json::Value::Null,
+        "ml_info": ml_info,
     })))
 }
 
@@ -9316,34 +9418,46 @@ async fn ui_notificaciones(
 }
 
 async fn ui_chat_unread_badge(State(st): State<AppState>) -> Result<Html<String>, ApiError> {
-    let cnt: i64 = sqlx::query_scalar::<_, i64>(
-        "SELECT COALESCE(CAST(SUM(CASE WHEN cantidad_no_leidos > 0 THEN cantidad_no_leidos ELSE 1 END) AS SIGNED), 0) FROM chat_center_conversacionchat WHERE no_leido = 1",
-    )
-    .fetch_one(&st.pool)
-    .await
-    .unwrap_or(0);
-    if cnt > 0 {
-        Ok(Html(format!(
-            "<span class=\"px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500 text-white animate-pulse\">{}</span>",
-            cnt
-        )))
-    } else {
-        Ok(Html(String::new()))
-    }
+    let html = st
+        .cache
+        .get_or_load_string("ui:chat:unread_badge", &[cache::CacheTag::ChatUnread], || async {
+            let cnt: i64 = sqlx::query_scalar::<_, i64>(
+                "SELECT COALESCE(CAST(SUM(CASE WHEN cantidad_no_leidos > 0 THEN cantidad_no_leidos ELSE 1 END) AS SIGNED), 0) FROM chat_center_conversacionchat WHERE no_leido = 1",
+            )
+            .fetch_one(&st.pool)
+            .await
+            .unwrap_or(0);
+            if cnt > 0 {
+                Ok::<_, anyhow::Error>(format!(
+                    "<span class=\"px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500 text-white animate-pulse\">{}</span>",
+                    cnt
+                ))
+            } else {
+                Ok(String::new())
+            }
+        })
+        .await?;
+    Ok(Html(html))
 }
 
 async fn ui_notificaciones_badge(State(st): State<AppState>) -> Result<Html<String>, ApiError> {
-    let no_leidas: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM notificaciones_notificacion WHERE leida = 0")
-            .fetch_one(&st.pool)
-            .await?;
-    if no_leidas > 0 {
-        Ok(Html(format!(
-            "<span class=\"ml-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold\">{no_leidas}</span>"
-        )))
-    } else {
-        Ok(Html(String::new()))
-    }
+    let html = st
+        .cache
+        .get_or_load_string("ui:notif:badge", &[cache::CacheTag::Notificaciones], || async {
+            let no_leidas: i64 =
+                sqlx::query_scalar("SELECT COUNT(*) FROM notificaciones_notificacion WHERE leida = 0")
+                    .fetch_one(&st.pool)
+                    .await?;
+            if no_leidas > 0 {
+                Ok::<_, anyhow::Error>(format!(
+                    "<span class=\"ml-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold\">{no_leidas}</span>"
+                ))
+            } else {
+                Ok(String::new())
+            }
+        })
+        .await?;
+    Ok(Html(html))
 }
 
 async fn ui_notificaciones_generar_post(State(st): State<AppState>) -> Result<Html<String>, ApiError> {
@@ -17527,6 +17641,8 @@ async fn main() -> Result<()> {
         .into_bytes();
     let pool = koux_db::connect(&db_url).await?;
     koux_db::ensure_meta_schema(&pool).await?;
+    koux_db::ensure_chat2_schema(&pool).await?;
+    let _ = koux_db::chat_sync_ml_local(&pool).await;
 
     let tpl_dir = std::env::var("KOUX_TEMPLATES_DIR").unwrap_or_else(|_| {
         if std::path::Path::new("rust/templates").exists() {
@@ -17577,10 +17693,13 @@ async fn main() -> Result<()> {
         "static".to_string()
     });
 
+    let (chat_tx, _) = tokio::sync::broadcast::channel::<chat2_routes::ChatSseEvent>(256);
     let state = AppState {
         pool,
         auth_secret,
         tpl,
+        cache: std::sync::Arc::new(cache::ReactiveCache::new()),
+        chat_tx,
     };
     let protected_routes = Router::new()
         .route("/api/protected/ping", get(protected_ping))
@@ -17801,6 +17920,14 @@ async fn main() -> Result<()> {
         .route("/chat/api/conversaciones/{id}/cambiar-estado/", post(parity_routes::api_chat_cambiar_estado_post))
         .route("/chat/api/conversaciones/{id}/guardar-notas/", post(parity_routes::api_chat_guardar_notas_post))
         .route("/chat/api/conversaciones/{id}/vincular/", post(parity_routes::api_chat_vincular_post))
+        .route("/chat/api/conversaciones/{id}/toggle-auto-reply/", post(chat2_routes::api_chat_toggle_auto_reply_post))
+        .route("/chat/api/conversaciones/{id}/sugerir-respuesta/", post(chat2_routes::api_chat_sugerir_respuesta_post))
+        .route("/chat/api/auto-reply-rules", get(chat2_routes::api_chat_autoreply_rules_get).post(chat2_routes::api_chat_autoreply_rules_post))
+        .route("/chat/api/stream", get(chat2_routes::api_chat_stream))
+        .route("/chat/api/widget-state", get(chat2_routes::api_chat_widget_state))
+        .route("/ui/admin/ajustes/chat-bubbles", post(chat2_routes::ui_admin_ajustes_chat_bubbles_post))
+        .route("/api/cache/stats", get(chat2_routes::api_cache_stats_get))
+        .route("/api/cache/invalidate-all", post(chat2_routes::api_cache_invalidate_all_post))
         .route("/chat/api/sincronizar-ml/", post(parity_routes::api_chat_sincronizar_ml_post))
         .route("/ui/meta", get(meta_routes::ui_meta_hub))
         .route("/ui/meta/publicaciones", get(meta_routes::ui_meta_publicaciones))
@@ -18040,6 +18167,7 @@ async fn main() -> Result<()> {
         .route("/produccion/unidades/lote/", post(ui_stock_lote_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_unidadfisica"), require_perm_mw)))
         .route("/produccion/proveedores", get(ui_proveedores))
         .route("/produccion/proveedores/", get(ui_proveedores))
+        .route_layer(middleware::from_fn_with_state(state.clone(), reactive_cache_invalidation_mw))
         .route_layer(middleware::from_fn_with_state(state.clone(), require_auth))
         .layer(middleware::from_fn(csrf_protect));
 
