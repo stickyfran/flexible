@@ -15384,8 +15384,21 @@ async fn ui_importaciones_ml(State(st): State<AppState>) -> Result<Html<String>,
         "archived": 0,
     });
     let total = orders.len();
-    let error_msg: Option<&str> = if std::env::var("ML_PROXY_URL").unwrap_or_default().trim().is_empty() {
-        Some("ML_PROXY_URL no configurado en este entorno local — mostrando órdenes ML importadas en Koux.")
+    let db_ml_url: String = sqlx::query_scalar::<_, String>(
+        "SELECT COALESCE(ml_pull_url, '') FROM produccion_configuracionintegraciones LIMIT 1",
+    )
+    .fetch_optional(&st.pool)
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or_default();
+    let ml_url = if !db_ml_url.trim().is_empty() {
+        db_ml_url
+    } else {
+        std::env::var("ML_PROXY_URL").unwrap_or_default()
+    };
+    let error_msg: Option<&str> = if ml_url.trim().is_empty() {
+        Some("ML_PROXY_URL no configurado — configurá ml_pull_url en Ajustes/Integraciones.")
     } else {
         None
     };
@@ -15407,13 +15420,30 @@ async fn ui_importaciones_ml(State(st): State<AppState>) -> Result<Html<String>,
     Ok(Html(html))
 }
 
-async fn ui_importaciones_ml_pull_post() -> Result<Html<String>, ApiError> {
-    let base = std::env::var("ML_PROXY_URL").unwrap_or_default();
-    let tok = std::env::var("ML_PROXY_TOKEN").unwrap_or_default();
+async fn ui_importaciones_ml_pull_post(State(st): State<AppState>) -> Result<Html<String>, ApiError> {
+    use sqlx::Row;
+    let cfg = sqlx::query(
+        "SELECT COALESCE(ml_pull_url, '') AS url, COALESCE(ml_pull_api_key, '') AS k, COALESCE(ml_pull_api_secret, '') AS s \
+         FROM produccion_configuracionintegraciones LIMIT 1",
+    )
+    .fetch_optional(&st.pool)
+    .await
+    .ok()
+    .flatten();
+    let (db_url, db_key, db_sec) = match cfg {
+        Some(r) => (
+            r.try_get::<String, _>("url").unwrap_or_default(),
+            r.try_get::<String, _>("k").unwrap_or_default(),
+            r.try_get::<String, _>("s").unwrap_or_default(),
+        ),
+        None => (String::new(), String::new(), String::new()),
+    };
+    let base = if !db_url.trim().is_empty() { db_url } else { std::env::var("ML_PROXY_URL").unwrap_or_default() };
+    let tok = if !db_key.trim().is_empty() { db_key } else { std::env::var("ML_PROXY_TOKEN").unwrap_or_default() };
     if base.trim().is_empty() {
-        return Ok(Html("<span class=\"text-amber-600\">ML_PROXY_URL no configurado en este entorno local. En producción consulta Mercado Libre en vivo.</span>".to_string()));
+        return Ok(Html("<span class=\"text-amber-600\">ML_PROXY_URL no configurado en Ajustes/Integraciones.</span>".to_string()));
     }
-    let secret = std::env::var("ML_PROXY_SECRET").unwrap_or_default();
+    let secret = if !db_sec.trim().is_empty() { db_sec } else { std::env::var("ML_PROXY_SECRET").unwrap_or_default() };
     let client = koux_integrations::MlProxyClient::new(&base, &tok, &secret)?;
     match client.pull_orders(1, 20).await {
         Ok(v) => Ok(Html(format!("<span class=\"text-emerald-600 font-semibold\">Consulta ML OK: {}</span>", v.get("total").and_then(|x| x.as_i64()).unwrap_or(0)))),
@@ -15469,8 +15499,21 @@ async fn ui_importaciones_woo(State(st): State<AppState>) -> Result<Html<String>
         "archived": 0,
     });
     let total = orders.len();
-    let error_msg: Option<&str> = if std::env::var("PRONTERA_WP_URL").unwrap_or_default().trim().is_empty() {
-        Some("PRONTERA_WP_URL no configurado en este entorno local — mostrando pedidos Web importados en Koux.")
+    let db_woo_url: String = sqlx::query_scalar::<_, String>(
+        "SELECT COALESCE(NULLIF(woo_base_url, ''), COALESCE(woo_push_url, '')) FROM produccion_configuracionintegraciones LIMIT 1",
+    )
+    .fetch_optional(&st.pool)
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or_default();
+    let woo_url = if !db_woo_url.trim().is_empty() {
+        db_woo_url
+    } else {
+        std::env::var("PRONTERA_WP_URL").unwrap_or_default()
+    };
+    let error_msg: Option<&str> = if woo_url.trim().is_empty() {
+        Some("PRONTERA_WP_URL no configurado — configurá woo_base_url en Ajustes/Integraciones.")
     } else {
         None
     };
@@ -15493,12 +15536,30 @@ async fn ui_importaciones_woo(State(st): State<AppState>) -> Result<Html<String>
     Ok(Html(html))
 }
 
-async fn ui_importaciones_woo_pull_post() -> Result<Html<String>, ApiError> {
-    let base = std::env::var("PRONTERA_WP_URL").unwrap_or_default();
-    let key = std::env::var("PRONTERA_API_KEY").unwrap_or_default();
-    let secret = std::env::var("PRONTERA_HMAC_SECRET").unwrap_or_default();
+async fn ui_importaciones_woo_pull_post(State(st): State<AppState>) -> Result<Html<String>, ApiError> {
+    use sqlx::Row;
+    let cfg = sqlx::query(
+        "SELECT COALESCE(NULLIF(woo_base_url, ''), COALESCE(woo_push_url, '')) AS url, \
+                COALESCE(woo_push_api_key, '') AS k, COALESCE(woo_push_api_secret, '') AS s \
+         FROM produccion_configuracionintegraciones LIMIT 1",
+    )
+    .fetch_optional(&st.pool)
+    .await
+    .ok()
+    .flatten();
+    let (db_url, db_key, db_sec) = match cfg {
+        Some(r) => (
+            r.try_get::<String, _>("url").unwrap_or_default(),
+            r.try_get::<String, _>("k").unwrap_or_default(),
+            r.try_get::<String, _>("s").unwrap_or_default(),
+        ),
+        None => (String::new(), String::new(), String::new()),
+    };
+    let base = if !db_url.trim().is_empty() { db_url } else { std::env::var("PRONTERA_WP_URL").unwrap_or_default() };
+    let key = if !db_key.trim().is_empty() { db_key } else { std::env::var("PRONTERA_API_KEY").unwrap_or_default() };
+    let secret = if !db_sec.trim().is_empty() { db_sec } else { std::env::var("PRONTERA_HMAC_SECRET").unwrap_or_default() };
     if base.trim().is_empty() || secret.trim().is_empty() {
-        return Ok(Html("<span class=\"text-amber-600\">PRONTERA_WP_URL / PRONTERA_HMAC_SECRET no configurados en este entorno local.</span>".to_string()));
+        return Ok(Html("<span class=\"text-amber-600\">PRONTERA_WP_URL / PRONTERA_HMAC_SECRET no configurados en Ajustes/Integraciones.</span>".to_string()));
     }
     let client = koux_integrations::PronteraClient::new(&base, &key, &secret)?;
     match client.signed_request("GET", "settings", None, &[]).await {
