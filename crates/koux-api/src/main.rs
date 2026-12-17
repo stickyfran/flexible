@@ -2224,7 +2224,8 @@ async fn ui_admin_ajustes(
         serde_json::json!({ "value": "SIN_SEP", "title": "Sin separador", "example": "1000" }),
     ];
 
-    let chat_bubbles_enabled = koux_db::chat_get_bubbles_enabled(&st.pool).await.unwrap_or(true);
+    let ui_floating = koux_db::get_ui_floating_prefs(&st.pool).await.unwrap_or_default();
+    let chat_bubbles_enabled = ui_floating.chat_bubbles_desktop || ui_floating.chat_bubbles_mobile;
     let home_default_url = chat2_routes::resolve_home_default_url(&st).await;
     let home_default_choices = vec![
         serde_json::json!({ "value": "/ui/ventas", "label": "Ventas (Dashboard)" }),
@@ -2250,6 +2251,9 @@ async fn ui_admin_ajustes(
             intcfg => intcfg,
             formato_precio_choices => formato_precio_choices,
             chat_bubbles_enabled => chat_bubbles_enabled,
+            chat_bubbles_desktop => ui_floating.chat_bubbles_desktop,
+            chat_bubbles_mobile => ui_floating.chat_bubbles_mobile,
+            fab_nueva_venta_mobile => ui_floating.fab_nueva_venta_mobile,
             home_default_url => home_default_url,
             home_default_choices => home_default_choices,
             cache_stats => cache_stats,
@@ -3211,7 +3215,10 @@ async fn api_chat_conversaciones(
         .and_then(|s| s.parse::<i64>().ok())
         .unwrap_or(0);
     let updated_after = params.get("updated_after").map(|s| s.trim()).unwrap_or("");
-
+    let cache_key = format!("chat:convs:{filtro}:{canal}:{q}:{limit}:{before_id}:{updated_after}");
+    let cached = st
+        .cache
+        .get_or_load_json(&cache_key, &[cache::CacheTag::ChatUnread], || async {
     let rows = sqlx::query(
         "SELECT c.id, c.canal, c.identificador_externo, COALESCE(c.nombre_contacto, '') AS nombre_contacto, \
                 COALESCE(c.contacto_identificador, '') AS contacto_identificador, \
@@ -3294,7 +3301,7 @@ async fn api_chat_conversaciones(
     let total_default: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM chat_center_conversacionchat WHERE no_leido = 1 OR marcado_en_curso = 1").fetch_one(&st.pool).await.unwrap_or(0);
     let total_todos: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM chat_center_conversacionchat").fetch_one(&st.pool).await.unwrap_or(0);
 
-    Ok(Json(serde_json::json!({
+    Ok::<_, anyhow::Error>(serde_json::json!({
         "ok": true,
         "conversaciones": conversaciones,
         "next_before_id": next_before_id,
@@ -3304,7 +3311,9 @@ async fn api_chat_conversaciones(
             "en_curso": total_en_curso,
             "todos": total_todos,
         }
-    })))
+    }))
+    }).await?;
+    Ok(Json(cached))
 }
 
 #[derive(Deserialize)]
@@ -3335,6 +3344,11 @@ async fn api_chat_mensajes(
         }
     }
 
+    let since_id_val = q.since_id.unwrap_or(0);
+    let cache_key = format!("chat:msgs:{conv_id}:{since_id_val}");
+    let cached = st
+        .cache
+        .get_or_load_json(&cache_key, &[cache::CacheTag::ChatUnread], || async {
     let tz = FixedOffset::west_opt(3 * 3600).unwrap();
     let today_local = Utc::now().with_timezone(&tz).date_naive();
 
@@ -3348,7 +3362,7 @@ async fn api_chat_mensajes(
     .bind(conv_id)
     .fetch_optional(&st.pool)
     .await?
-    .ok_or_else(|| ApiError(anyhow::anyhow!("Conversación no encontrada")))?;
+    .ok_or_else(|| anyhow::anyhow!("Conversación no encontrada"))?;
 
     let since_id = q.since_id.unwrap_or(0);
     let msg_rows = sqlx::query(
@@ -3417,7 +3431,7 @@ async fn api_chat_mensajes(
     };
     let ml_info = koux_db::chat_get_ml_context(&st.pool, conv_id).await.ok().flatten();
 
-    Ok(Json(serde_json::json!({
+    Ok::<_, anyhow::Error>(serde_json::json!({
         "ok": true,
         "differential": since_id > 0,
         "conversacion": {
@@ -3438,7 +3452,9 @@ async fn api_chat_mensajes(
         "cliente_info": cliente_info,
         "cliente": cliente_info,
         "ml_info": ml_info,
-    })))
+    }))
+    }).await?;
+    Ok(Json(cached))
 }
 
 

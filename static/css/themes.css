@@ -200,10 +200,10 @@ html[data-theme="warm-leather"] {
 
 /* Header integration badges (ML & WooCommerce) */
 .koux-integ-btn {
-  display: inline-flex;
+  display: none;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.35rem 0.65rem;
+  padding: 0.32rem 0.6rem;
   border-radius: var(--koux-radius-control);
   font-size: 0.72rem;
   font-weight: 600;
@@ -212,6 +212,50 @@ html[data-theme="warm-leather"] {
   color: var(--koux-text-secondary);
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .koux-integ-btn { display: inline-flex; }
+  #koux-mobile-integ-bar { display: none; }
+}
+
+.koux-integ-btn-mobile {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  border: 1px solid var(--koux-border-subtle);
+  background-color: var(--koux-bg-elevated);
+  color: var(--koux-text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.koux-integ-btn-mobile.is-alert-ml {
+  background-color: rgba(234, 179, 8, 0.16);
+  border-color: rgba(234, 179, 8, 0.45);
+  color: #b45309;
+}
+
+.koux-integ-btn-mobile.is-alert-woo {
+  background-color: rgba(147, 51, 234, 0.16);
+  border-color: rgba(147, 51, 234, 0.45);
+  color: #7e22ce;
+}
+
+html.dark .koux-integ-btn-mobile.is-alert-ml,
+html[data-theme="midnight"] .koux-integ-btn-mobile.is-alert-ml,
+html[data-theme="warm-leather"] .koux-integ-btn-mobile.is-alert-ml {
+  color: #fde047;
+}
+
+html.dark .koux-integ-btn-mobile.is-alert-woo,
+html[data-theme="midnight"] .koux-integ-btn-mobile.is-alert-woo,
+html[data-theme="warm-leather"] .koux-integ-btn-mobile.is-alert-woo {
+  color: #d8b4fe;
 }
 
 .koux-integ-btn:hover {

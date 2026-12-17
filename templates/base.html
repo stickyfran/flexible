@@ -420,11 +420,11 @@
             </div>
             <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
                 {% block header_actions %}{% endblock %}
-                <a href="/ui/ventas/importaciones/mercadolibre" id="ml-header-btn" class="hidden lg:inline-flex koux-integ-btn" title="Acciones pendientes en Mercado Libre">
+                <a href="/ui/ventas/importaciones/mercadolibre" id="ml-header-btn" class="koux-integ-btn" title="Acciones pendientes en Mercado Libre">
                     <i class="fas fa-handshake text-yellow-500"></i>
                     <span id="ml-header-text">Mercado Libre</span>
                 </a>
-                <a href="/ui/ventas/importaciones/woocommerce" id="woo-header-btn" class="hidden xl:inline-flex koux-integ-btn" title="Acciones pendientes en WooCommerce">
+                <a href="/ui/ventas/importaciones/woocommerce" id="woo-header-btn" class="koux-integ-btn" title="Acciones pendientes en WooCommerce">
                     <i class="fab fa-wordpress text-purple-500"></i>
                     <span id="woo-header-text">WooCommerce</span>
                 </a>
@@ -472,6 +472,16 @@
                 </div>
             </form>
           </div>
+          <div id="koux-mobile-integ-bar" class="flex md:hidden items-center gap-1.5 px-3 pb-2 overflow-x-auto no-scrollbar border-t border-slate-100 dark:border-slate-800/80 pt-1.5">
+              <a href="/ui/ventas/importaciones/mercadolibre" id="ml-header-btn-mobile" class="koux-integ-btn-mobile" title="Acciones pendientes en Mercado Libre">
+                  <i class="fas fa-handshake text-yellow-500"></i>
+                  <span id="ml-header-text-mobile">Mercado Libre</span>
+              </a>
+              <a href="/ui/ventas/importaciones/woocommerce" id="woo-header-btn-mobile" class="koux-integ-btn-mobile" title="Acciones pendientes en WooCommerce">
+                  <i class="fab fa-wordpress text-purple-500"></i>
+                  <span id="woo-header-text-mobile">WooCommerce</span>
+              </a>
+          </div>
         </header>
         <main id="main-content" class="flex-1 min-w-0 max-w-full overflow-x-hidden {% block content_padding %}p-4 sm:p-6 lg:p-8{% endblock %}">
             {% block content %}{% endblock %}
@@ -503,9 +513,10 @@
                 <span class="bottom-nav-label">Pedidos</span>
                 <span class="bottom-nav-dot"></span>
             </a>
-            <a href="/ui/chat" data-bnav="chat" style="--btn-c: #6366f1;" class="bottom-nav-item">
+            <a href="/ui/chat" data-bnav="chat" style="--btn-c: #6366f1;" class="bottom-nav-item relative">
                 <i class="fas fa-comments bottom-nav-icon"></i>
                 <span class="bottom-nav-label">Chat</span>
+                <span id="bottom-nav-chat-badge" class="hidden absolute top-0.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center shadow">0</span>
                 <span class="bottom-nav-dot"></span>
             </a>
         </div>
@@ -633,15 +644,25 @@
         var mlTxt = document.getElementById('ml-header-text');
         var wooBtn = document.getElementById('woo-header-btn');
         var wooTxt = document.getElementById('woo-header-text');
-        if (!mlBtn && !wooBtn) return;
+        var mlBtnM = document.getElementById('ml-header-btn-mobile');
+        var mlTxtM = document.getElementById('ml-header-text-mobile');
+        var wooBtnM = document.getElementById('woo-header-btn-mobile');
+        var wooTxtM = document.getElementById('woo-header-text-mobile');
+        if (!mlBtn && !wooBtn && !mlBtnM && !wooBtnM) return;
         fetch('/api/header/integrations-pending', { credentials: 'same-origin' })
             .then(function(r) { return r.ok ? r.json() : null; })
             .then(function(d) {
                 if (!d) return;
+                var mlAlert = (d.ml_pending || 0) > 0;
+                var wooAlert = (d.woo_pending || 0) > 0;
                 if (mlTxt && d.ml_label) mlTxt.textContent = d.ml_label;
-                if (mlBtn) mlBtn.classList.toggle('is-alert-ml', (d.ml_pending || 0) > 0);
+                if (mlBtn) mlBtn.classList.toggle('is-alert-ml', mlAlert);
                 if (wooTxt && d.woo_label) wooTxt.textContent = d.woo_label;
-                if (wooBtn) wooBtn.classList.toggle('is-alert-woo', (d.woo_pending || 0) > 0);
+                if (wooBtn) wooBtn.classList.toggle('is-alert-woo', wooAlert);
+                if (mlTxtM && d.ml_label) mlTxtM.textContent = d.ml_label;
+                if (mlBtnM) mlBtnM.classList.toggle('is-alert-ml', mlAlert);
+                if (wooTxtM && d.woo_label) wooTxtM.textContent = d.woo_label;
+                if (wooBtnM) wooBtnM.classList.toggle('is-alert-woo', wooAlert);
             })
             .catch(function() {});
     }
@@ -737,11 +758,13 @@
     });
     </script>
 
-    <!-- ═══════════ BURBUJA FLOTANTE GLOBAL (CHAT HEADS) — FUERA DE #app-main PARA PERSISTIR CON hx-boost ═══════════ -->
+    <!-- ═══════════ WIDGETS FLOTANTES GLOBALES (CHAT HEADS + FAB NUEVA VENTA) — FUERA DE #app-main PARA PERSISTIR CON hx-boost ═══════════ -->
     <style>
-        #koux-chat-heads-root { position: fixed; right: 1rem; bottom: 4.5rem; z-index: 60; }
-        @media (min-width: 768px) { #koux-chat-heads-root { bottom: 1.25rem; right: 1.25rem; } }
+        #koux-floating-dock { position: fixed; right: 1rem; bottom: 4.5rem; z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 0.65rem; pointer-events: none; }
+        #koux-floating-dock > * { pointer-events: auto; }
+        @media (min-width: 768px) { #koux-floating-dock { bottom: 1.25rem; right: 1.25rem; } }
     </style>
+    <div id="koux-floating-dock">
     <div id="koux-chat-heads-root" class="flex flex-col items-end gap-2 hidden">
         <!-- Mini-drawer de respuesta rápida -->
         <div id="koux-ch-drawer" class="hidden w-80 sm:w-96 h-[430px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
@@ -774,10 +797,31 @@
             <span id="koux-ch-badge" class="hidden absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center shadow">0</span>
         </button>
     </div>
+
+    <!-- FAB Global de Nueva Venta (coordinado con Chat Heads, se oculta en /ui/ventas/nuevo-pedido) -->
+    <a href="/ui/ventas/nuevo-pedido" id="koux-fab-nueva-venta" title="Nueva Venta"
+       class="hidden w-12 h-12 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-xl flex items-center justify-center transition transform hover:scale-105">
+        <i class="fas fa-bolt text-lg"></i>
+    </a>
+    </div>
     <script>
     (function() {
         if (window.kouxChatHeads) return;
-        var state = { enabled: false, expanded: false, activeConvId: null, recent: [], sse: null };
+        var state = { enabled: false, enabledDesktop: true, enabledMobile: true, fabNuevaVentaMobile: true, expanded: false, activeConvId: null, recent: [], sse: null };
+        function applyFloatingVisibility() {
+            var isMobile = window.innerWidth < 768;
+            var root = document.getElementById('koux-chat-heads-root');
+            if (root) {
+                var showChat = isMobile ? state.enabledMobile : state.enabledDesktop;
+                root.classList.toggle('hidden', !showChat);
+            }
+            var fab = document.getElementById('koux-fab-nueva-venta');
+            if (fab) {
+                var onNuevaVenta = (window.location.pathname || '').indexOf('/ui/ventas/nuevo-pedido') === 0;
+                var showFab = !onNuevaVenta && (isMobile ? state.fabNuevaVentaMobile : true);
+                fab.classList.toggle('hidden', !showFab);
+            }
+        }
         function esc(s) {
             return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
         }
@@ -801,24 +845,36 @@
                 var root = document.getElementById('koux-chat-heads-root');
                 if (!root) return;
                 state.enabled = !!d.enabled;
+                state.enabledDesktop = d.enabled_desktop !== undefined ? !!d.enabled_desktop : state.enabled;
+                state.enabledMobile = d.enabled_mobile !== undefined ? !!d.enabled_mobile : state.enabled;
+                state.fabNuevaVentaMobile = d.fab_nueva_venta_mobile !== undefined ? !!d.fab_nueva_venta_mobile : true;
                 state.recent = d.recent || [];
-                if (!state.enabled) {
-                    root.classList.add('hidden');
-                    return;
-                }
-                root.classList.remove('hidden');
+                applyFloatingVisibility();
+                var unreadText = d.unread_total > 99 ? '99+' : String(d.unread_total || 0);
                 var badge = document.getElementById('koux-ch-badge');
                 if (badge) {
                     if (d.unread_total > 0) {
-                        badge.textContent = d.unread_total > 99 ? '99+' : String(d.unread_total);
+                        badge.textContent = unreadText;
                         badge.classList.remove('hidden');
                     } else {
                         badge.classList.add('hidden');
                     }
                 }
+                var mBadge = document.getElementById('bottom-nav-chat-badge');
+                if (mBadge) {
+                    if (d.unread_total > 0) {
+                        mBadge.textContent = unreadText;
+                        mBadge.classList.remove('hidden');
+                    } else {
+                        mBadge.classList.add('hidden');
+                    }
+                }
                 renderBubbles();
             } catch (e) {}
         }
+        window.addEventListener('resize', applyFloatingVisibility);
+        window.addEventListener('popstate', applyFloatingVisibility);
+        document.body.addEventListener('htmx:afterSettle', applyFloatingVisibility);
         async function loadDrawerMessages(id) {
             try {
                 var r = await fetch('/chat/api/conversaciones/' + id + '/mensajes/?marcar_leido=1');

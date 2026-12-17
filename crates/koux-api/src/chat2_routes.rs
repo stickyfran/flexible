@@ -59,9 +59,10 @@ pub async fn api_chat_widget_state(
             "chat:widget_state",
             &[CacheTag::Configuracion, CacheTag::ChatUnread],
             || async {
-                let enabled = koux_db::chat_get_bubbles_enabled(&st.pool)
+                let prefs = koux_db::get_ui_floating_prefs(&st.pool)
                     .await
-                    .unwrap_or(true);
+                    .unwrap_or_default();
+                let enabled = prefs.chat_bubbles_desktop || prefs.chat_bubbles_mobile;
                 let unread_total: i64 = sqlx::query_scalar(
                     "SELECT COALESCE(CAST(SUM(CASE WHEN cantidad_no_leidos > 0 THEN cantidad_no_leidos ELSE 1 END) AS SIGNED), 0) \
                      FROM chat_center_conversacionchat WHERE no_leido = 1",
@@ -108,6 +109,9 @@ pub async fn api_chat_widget_state(
                 Ok::<_, anyhow::Error>(serde_json::json!({
                     "ok": true,
                     "enabled": enabled,
+                    "enabled_desktop": prefs.chat_bubbles_desktop,
+                    "enabled_mobile": prefs.chat_bubbles_mobile,
+                    "fab_nueva_venta_mobile": prefs.fab_nueva_venta_mobile,
                     "unread_total": unread_total,
                     "recent": recent,
                 }))
@@ -120,14 +124,27 @@ pub async fn api_chat_widget_state(
 #[derive(Deserialize)]
 pub struct ChatBubblesForm {
     pub chat_bubbles_enabled: Option<String>,
+    pub chat_bubbles_desktop: Option<String>,
+    pub chat_bubbles_mobile: Option<String>,
+    pub fab_nueva_venta_mobile: Option<String>,
+    pub split_mode: Option<String>,
 }
 
 pub async fn ui_admin_ajustes_chat_bubbles_post(
     State(st): State<AppState>,
     Form(f): Form<ChatBubblesForm>,
 ) -> Result<Redirect, ApiError> {
-    let enabled = f.chat_bubbles_enabled.is_some();
-    koux_db::chat_set_bubbles_enabled(&st.pool, enabled).await?;
+    let (desk, mob, fab_mob) = if f.split_mode.is_some() {
+        (
+            f.chat_bubbles_desktop.is_some(),
+            f.chat_bubbles_mobile.is_some(),
+            f.fab_nueva_venta_mobile.is_some(),
+        )
+    } else {
+        let on = f.chat_bubbles_enabled.is_some();
+        (on, on, true)
+    };
+    koux_db::set_ui_floating_prefs(&st.pool, desk, mob, fab_mob).await?;
     st.cache.invalidate(&[CacheTag::Configuracion]);
     emit_chat_event(&st, "widget_config_changed", None, None);
     Ok(Redirect::to("/ui/admin/ajustes"))

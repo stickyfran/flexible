@@ -271,7 +271,88 @@ pub async fn ensure_system_prefs_schema(pool: &MySqlPool) -> Result<()> {
     )
     .execute(pool)
     .await?;
+    sqlx::query(
+        "ALTER TABLE produccion_configuracionsistema \
+         ADD COLUMN IF NOT EXISTS chat_bubbles_desktop TINYINT(1) NOT NULL DEFAULT 1",
+    )
+    .execute(pool)
+    .await?;
+    sqlx::query(
+        "ALTER TABLE produccion_configuracionsistema \
+         ADD COLUMN IF NOT EXISTS chat_bubbles_mobile TINYINT(1) NOT NULL DEFAULT 1",
+    )
+    .execute(pool)
+    .await?;
+    sqlx::query(
+        "ALTER TABLE produccion_configuracionsistema \
+         ADD COLUMN IF NOT EXISTS fab_nueva_venta_mobile TINYINT(1) NOT NULL DEFAULT 1",
+    )
+    .execute(pool)
+    .await?;
     Ok(())
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct UiFloatingPrefs {
+    pub chat_bubbles_desktop: bool,
+    pub chat_bubbles_mobile: bool,
+    pub fab_nueva_venta_mobile: bool,
+}
+
+impl Default for UiFloatingPrefs {
+    fn default() -> Self {
+        Self {
+            chat_bubbles_desktop: true,
+            chat_bubbles_mobile: true,
+            fab_nueva_venta_mobile: true,
+        }
+    }
+}
+
+pub async fn get_ui_floating_prefs(pool: &MySqlPool) -> Result<UiFloatingPrefs> {
+    use sqlx::Row;
+    let row = sqlx::query(
+        "SELECT COALESCE(chat_bubbles_desktop, 1) AS cbd, \
+                COALESCE(chat_bubbles_mobile, 1) AS cbm, \
+                COALESCE(fab_nueva_venta_mobile, 1) AS fnvm \
+         FROM produccion_configuracionsistema LIMIT 1",
+    )
+    .fetch_optional(pool)
+    .await
+    .unwrap_or(None);
+
+    Ok(match row {
+        Some(r) => UiFloatingPrefs {
+            chat_bubbles_desktop: r.get::<i8, _>("cbd") != 0,
+            chat_bubbles_mobile: r.get::<i8, _>("cbm") != 0,
+            fab_nueva_venta_mobile: r.get::<i8, _>("fnvm") != 0,
+        },
+        None => UiFloatingPrefs::default(),
+    })
+}
+
+pub async fn set_ui_floating_prefs(
+    pool: &MySqlPool,
+    chat_bubbles_desktop: bool,
+    chat_bubbles_mobile: bool,
+    fab_nueva_venta_mobile: bool,
+) -> Result<UiFloatingPrefs> {
+    let any_chat = chat_bubbles_desktop || chat_bubbles_mobile;
+    let _ = chat_set_bubbles_enabled(pool, any_chat).await;
+    sqlx::query(
+        "UPDATE produccion_configuracionsistema \
+         SET chat_bubbles_desktop = ?, chat_bubbles_mobile = ?, fab_nueva_venta_mobile = ?",
+    )
+    .bind(if chat_bubbles_desktop { 1i8 } else { 0i8 })
+    .bind(if chat_bubbles_mobile { 1i8 } else { 0i8 })
+    .bind(if fab_nueva_venta_mobile { 1i8 } else { 0i8 })
+    .execute(pool)
+    .await?;
+    Ok(UiFloatingPrefs {
+        chat_bubbles_desktop,
+        chat_bubbles_mobile,
+        fab_nueva_venta_mobile,
+    })
 }
 
 pub fn sanitize_home_url(raw: &str) -> String {

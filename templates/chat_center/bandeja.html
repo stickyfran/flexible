@@ -324,7 +324,30 @@
             clearInterval(window._chatPollingInterval);
             window._chatPollingInterval = null;
         }
-        cargarConversaciones(false, true);
+        // Renderizado instantáneo (0ms) desde caché en memoria al re-entrar por hx-boost
+        const cache = window.__kouxChatCache;
+        if (cache && Array.isArray(cache.convs) && cache.convs.length > 0) {
+            if (cache.filtro) { filtroActual = cache.filtro; actualizarBotonesFiltro(); }
+            if (cache.canal) { canalActual = cache.canal; actualizarChipsCanal(); }
+            if (cache.counts) {
+                const elD = document.getElementById('badge-count-default');
+                const elT = document.getElementById('badge-count-todos');
+                const elN = document.getElementById('badge-count-no_leidos');
+                const elE = document.getElementById('badge-count-en_curso');
+                if (elD) elD.textContent = cache.counts.default || 0;
+                if (elT) elT.textContent = `(${cache.counts.todos || 0})`;
+                if (elN) elN.textContent = `(${cache.counts.no_leidos || 0})`;
+                if (elE) elE.textContent = `(${cache.counts.en_curso || 0})`;
+            }
+            renderConversaciones(cache.convs);
+            if (cache.activeId) {
+                autoOpenedOnce = true;
+                seleccionarConversacion(cache.activeId);
+            }
+            cargarConversaciones(true, !cache.activeId);
+        } else {
+            cargarConversaciones(false, true);
+        }
         iniciarChatSSE();
     });
 
@@ -432,6 +455,11 @@
             }
 
             nextBeforeId = data.next_before_id || null;
+            window.__kouxChatCache = window.__kouxChatCache || {};
+            window.__kouxChatCache.convs = data.conversaciones || [];
+            window.__kouxChatCache.counts = data.counts || null;
+            window.__kouxChatCache.filtro = filtroActual;
+            window.__kouxChatCache.canal = canalActual;
             renderConversaciones(data.conversaciones);
 
             // Apertura automática: ?conv=ID -> última activa en localStorage -> primera no leída -> primera disponible
@@ -523,6 +551,8 @@
     // ── SELECCIONAR Y CARGAR MENSAJES DE UNA CONVERSACIÓN ──
     async function seleccionarConversacion(id) {
         conversacionActivaId = id;
+        window.__kouxChatCache = window.__kouxChatCache || {};
+        window.__kouxChatCache.activeId = id;
         lastMessageId = 0;
         currentOrigenRespuesta = 'human';
         try { localStorage.setItem('koux_last_chat_id', String(id)); } catch (e) {}
