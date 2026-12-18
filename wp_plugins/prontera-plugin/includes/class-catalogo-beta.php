@@ -533,6 +533,7 @@ class Koux_Catalogo_Beta {
 
             // Inicio SPA Nativa & Portada
             'catalogo_beta_home_mode'             => 'native',
+            'catalogo_beta_initial_tab'           => '',
             'catalogo_beta_home_dots_display'     => 'all',
             'catalogo_beta_home_btn_bg'           => '#ffffff',
             'catalogo_beta_home_btn_text'         => '#000000',
@@ -917,6 +918,7 @@ class Koux_Catalogo_Beta {
             'catalogo_beta_home_dots_color',
             'catalogo_beta_home_dots_display',
             'catalogo_beta_home_mode',
+            'catalogo_beta_initial_tab',
             'catalogo_beta_home_slides',
             'catalogo_beta_home_text_animation',
             'catalogo_beta_hover_effect',
@@ -1387,6 +1389,7 @@ class Koux_Catalogo_Beta {
 
         // Inicio SPA Nativa & Slides & Portada
         $clean['catalogo_beta_home_mode']             = ($get_val('catalogo_beta_home_mode', 'native')) === 'offcanvas' ? 'offcanvas' : 'native';
+        $clean['catalogo_beta_initial_tab']           = sanitize_key($get_val('catalogo_beta_initial_tab', ''));
         $dots_disp = strtolower($get_val('catalogo_beta_home_dots_display', 'all'));
         $clean['catalogo_beta_home_dots_display']     = in_array($dots_disp, ['all', 'desktop', 'mobile', 'none'], true) ? $dots_disp : 'all';
         $clean['catalogo_beta_home_btn_bg']           = sanitize_hex_color($get_val('catalogo_beta_home_btn_bg', '#ffffff')) ?: '#ffffff';
@@ -6401,7 +6404,21 @@ class Koux_Catalogo_Beta {
                     usort($active_items, function($a, $b) {
                         return $a['order'] <=> $b['order'];
                     });
+                    $cur_initial_tab = $d['catalogo_beta_initial_tab'] ?? '';
                     ?>
+
+                    <div style="margin-bottom:16px; padding:12px 14px; background:#0f172a; border:1px solid rgba(255,255,255,0.1); border-radius:8px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+                        <div>
+                            <label for="cb-initial-tab-select" style="display:block; font-size:12px; font-weight:700; color:#f9fafb;">🏠 Pestaña Inicial al entrar a la raíz (/)</label>
+                            <span style="font-size:11px; color:#9ca3af;">Elegí qué botón del header se abre directo al visitar el sitio (ej: Films). Si dejás "Auto", usa la Portada / Lectura de WordPress.</span>
+                        </div>
+                        <select id="cb-initial-tab-select" name="prontera_spa_options[catalogo_beta_initial_tab]" style="min-width:200px; background:#0b0b14; color:#f9fafb; border:1px solid #2d2d48; border-radius:6px; padding:6px 10px; font-size:12px;">
+                            <option value="" <?php selected($cur_initial_tab, ''); ?>>Auto (Portada / WordPress)</option>
+                            <?php foreach ($active_items as $ai): if (in_array($ai['slug'], ['cart', 'logo', 'index'], true)) continue; ?>
+                            <option value="<?php echo esc_attr($ai['slug']); ?>" <?php selected($cur_initial_tab, $ai['slug']); ?>><?php echo esc_html($ai['label'] ?: $ai['name']); ?> (<?php echo esc_html($ai['slug']); ?>)</option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
 
                     <!-- Contenedor oculto de persistencia para ítems deshabilitados -->
                     <div id="cb-disabled-items-inputs" style="display:none;">

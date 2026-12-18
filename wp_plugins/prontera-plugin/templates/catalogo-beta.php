@@ -8808,6 +8808,7 @@ while (ob_get_level() > 0) {
 
         var isDirectCheckout = <?php echo !empty($is_direct_checkout) ? 'true' : 'false'; ?>;
         var pIdToOpen = <?php echo intval($requested_product_id ?? 0); ?>;
+        var initialTabSlug = <?php echo json_encode(sanitize_key($cb_opts['catalogo_beta_initial_tab'] ?? '')); ?>;
         if (isDirectCheckout || (window.location.pathname && (window.location.pathname.indexOf('/checkout') !== -1 || window.location.pathname.indexOf('/finalizar-compra') !== -1))) {
             setTimeout(function() {
                 if (typeof openCheckoutView === 'function') openCheckoutView();
@@ -8818,7 +8819,12 @@ while (ob_get_level() > 0) {
             }, 50);
         } else if (IS_ROOT_HOME) {
             setTimeout(function() {
-                if (typeof openSideIndex === 'function') openSideIndex();
+                var targetPill = initialTabSlug ? document.querySelector('.cb-cat-pill[data-slug="' + initialTabSlug + '"]') : null;
+                if (targetPill) {
+                    targetPill.click();
+                } else if (typeof openSideIndex === 'function') {
+                    openSideIndex();
+                }
             }, 50);
         } else {
             if (window.history && !window.history.state) {
