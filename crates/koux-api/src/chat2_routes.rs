@@ -263,6 +263,88 @@ pub async fn ui_admin_ajustes_chat_prioritize_ml_post(
     Ok(Redirect::to("/admin/ajustes"))
 }
 
+/// Consulta mensajes reales de un reclamo contra el proxy de Mercado Libre (`ml_pull_url`)
+/// y los guarda en `chat_center_mensajechat` sin duplicar.
+pub async fn sync_ml_claim_messages_live(st: &AppState, conv_id: i64, ml_claim_id: &str) -> usize {
+    if ml_claim_id.trim().is_empty() {
+        return 0;
+    }
+    let Ok((url, key, secret)) = koux_db::get_ml_pull_credentials(&st.pool).await else {
+        return 0;
+    };
+    if url.trim().is_empty() || key.trim().is_empty() || secret.trim().is_empty() {
+        return 0;
+    }
+    let Ok(client) = koux_integrations::MlProxyClient::new(&url, &key, &secret) else {
+        return 0;
+    };
+    let Ok(json) = client.pull_claim_messages(ml_claim_id).await else {
+        return 0;
+    };
+    let arr = json
+        .get("messages")
+        .or_else(|| json.get("data"))
+        .and_then(|v| v.as_array())
+        .or_else(|| json.as_array());
+    let Some(items) = arr else {
+        return 0;
+    };
+
+    let mut inputs = Vec::with_capacity(items.len());
+    for (idx, it) in items.iter().enumerate() {
+        let text = it
+            .get("message")
+            .or_else(|| it.get("text"))
+            .or_else(|| it.get("message_text"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        if text.is_empty() {
+            continue;
+        }
+        let ext_id = it
+            .get("id")
+            .or_else(|| it.get("hash"))
+            .and_then(|v| v.as_str().map(String::from).or_else(|| v.as_i64().map(|n| n.to_string())))
+            .unwrap_or_else(|| format!("{idx}"));
+        let role = it
+            .get("sender_role")
+            .or_else(|| it.get("from_role"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("complainant")
+            .to_string();
+        let sender_name = it
+            .get("sender_name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let date_utc = it
+            .get("date_created")
+            .or_else(|| it.get("date"))
+            .and_then(|v| v.as_str())
+            .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+            .map(|d| d.naive_utc());
+
+        inputs.push(koux_db::MlClaimMessageInput {
+            external_id: ext_id,
+            sender_role: role,
+            sender_name,
+            text,
+            date_utc,
+            raw_json: it.to_string(),
+        });
+    }
+
+    let inserted = koux_db::chat_ingest_claim_messages(&st.pool, conv_id, ml_claim_id, &inputs)
+        .await
+        .unwrap_or(0);
+    if inserted > 0 {
+        st.cache.invalidate(&[CacheTag::ChatUnread]);
+    }
+    inserted
+}
+
 pub async fn api_chat_sugerir_respuesta_post(
     State(st): State<AppState>,
     Path(conv_id): Path<i64>,

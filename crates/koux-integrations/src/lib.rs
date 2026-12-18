@@ -793,6 +793,31 @@ impl MlProxyClient {
         .await
     }
 
+    pub async fn pull_claim_messages(&self, ml_claim_id: &str) -> Result<serde_json::Value> {
+        self.signed_request(
+            "GET",
+            &format!("claims/{}/messages", ml_claim_id.trim()),
+            &[],
+            None,
+        )
+        .await
+    }
+
+    pub async fn reply_claim(&self, ml_claim_id: &str, text: &str) -> Result<serde_json::Value> {
+        self.signed_request(
+            "POST",
+            &format!("claims/{}/messages", ml_claim_id.trim()),
+            &[],
+            Some(&serde_json::json!({
+                "claim_id": ml_claim_id.trim(),
+                "message": text,
+                "text": text,
+                "receiver_role": "complainant",
+            })),
+        )
+        .await
+    }
+
     pub async fn pull_unanswered_questions(&self, limit: usize) -> Result<serde_json::Value> {
         self.signed_request("GET", "questions/pending", &[("limit", limit.to_string())], None).await
     }

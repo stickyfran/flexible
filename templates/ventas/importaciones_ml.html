@@ -195,14 +195,18 @@
         </div>
     </div>
 
-    <!-- PANEL 3: RECLAMOS -->
+    <!-- PANEL 3: RECLAMOS (1:1 con Python kouxinator) -->
     <div id="ml-panel-reclamos" class="ml-tab-panel hidden">
         <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div class="px-4 py-2.5 bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div class="px-4 py-2.5 bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
                     <i class="fas fa-exclamation-triangle text-rose-500"></i>
                     <span>Reclamos</span>
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">{{ claims|length }}</span>
+                </div>
+                <div class="flex gap-1.5">
+                    <a href="?vista=reclamos&active=1" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition bg-indigo-600 border-indigo-600 text-white">Activos</a>
+                    <a href="?vista=reclamos&active=0" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50">Todos</a>
                 </div>
             </div>
             {% if claims %}
@@ -222,14 +226,28 @@
                         {% for c in claims %}
                         <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                             <td class="px-3 py-1.5 whitespace-nowrap">
-                                {% if c.pedido_id %}<a href="/pedidos/{{ c.pedido_id }}" class="font-bold text-indigo-600 hover:underline">#{{ c.pedido_id }}</a>{% else %}—{% endif %}
+                                {% if c.pedido_id %}
+                                <a href="/pedidos/{{ c.pedido_id }}" class="font-bold text-indigo-600 hover:underline">#{{ c.pedido_id }}</a>
+                                {% if c.cliente_nombre %}<span class="text-[10px] text-slate-400 ml-1">{{ c.cliente_nombre }}</span>{% endif %}
+                                {% else %}—{% endif %}
                             </td>
-                            <td class="px-3 py-1.5 font-mono text-[11px] text-slate-700 dark:text-slate-200 whitespace-nowrap">#{{ c.ml_claim_id }} · Ord #{{ c.ml_order_id }}</td>
-                            <td class="px-3 py-1.5 text-center whitespace-nowrap"><span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-slate-100 text-slate-700">{{ c.claim_type|default("Reclamo") }}</span></td>
-                            <td class="px-3 py-1.5 text-center whitespace-nowrap"><span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-50 text-rose-700 border border-rose-200">{{ c.status }}</span></td>
-                            <td class="px-3 py-1.5 text-slate-500 whitespace-nowrap">{{ c.date_created|default("—") }}</td>
+                            <td class="px-3 py-1.5 font-mono text-[11px] text-slate-700 dark:text-slate-200 whitespace-nowrap">#{{ c.ml_claim_id }} <span class="text-slate-400">· Ord #{{ c.ml_order_id }}</span></td>
+                            <td class="px-3 py-1.5 text-center whitespace-nowrap">
+                                <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full {% if c.claim_type == 'cancel_order' %}bg-red-100 text-red-700{% elif c.claim_type == 'return' %}bg-amber-100 text-amber-700{% elif c.claim_type == 'exchange' %}bg-blue-100 text-blue-700{% else %}bg-slate-100 text-slate-700{% endif %}">
+                                    {{ c.claim_type|default("Reclamo") }}
+                                </span>
+                            </td>
+                            <td class="px-3 py-1.5 text-center whitespace-nowrap">
+                                <span class="px-2 py-0.5 text-[10px] font-bold rounded-full {% if c.status == 'open' or c.status == 'under_review' %}bg-rose-50 text-rose-700 border border-rose-200{% else %}bg-slate-100 text-slate-600{% endif %}">
+                                    {{ c.status }}
+                                </span>
+                            </td>
+                            <td class="px-3 py-1.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">{{ c.date_created|default("—") }}</td>
                             <td class="px-3 py-1.5 text-right whitespace-nowrap">
-                                {% if c.pedido_id %}<a href="/pedidos/{{ c.pedido_id }}" class="font-bold text-indigo-600 hover:text-indigo-800"><i class="fas fa-eye"></i> Ver</a>{% else %}—{% endif %}
+                                <div class="inline-flex items-center gap-2">
+                                    <a href="/chat" class="font-bold text-rose-600 hover:text-rose-800 inline-flex items-center gap-1"><i class="fas fa-comments"></i> Chat</a>
+                                    {% if c.pedido_id %}<a href="/pedidos/{{ c.pedido_id }}" class="font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1"><i class="fas fa-eye"></i> Ver</a>{% endif %}
+                                </div>
                             </td>
                         </tr>
                         {% endfor %}
@@ -242,14 +260,18 @@
         </div>
     </div>
 
-    <!-- PANEL 4: MENSAJES -->
+    <!-- PANEL 4: MENSAJES (1:1 con Python kouxinator) -->
     <div id="ml-panel-mensajes" class="ml-tab-panel hidden">
         <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div class="px-4 py-2.5 bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div class="px-4 py-2.5 bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
                     <i class="fas fa-comments text-blue-500"></i>
                     <span>Mensajes Post-venta</span>
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">{{ messages|length }}</span>
+                </div>
+                <div class="flex gap-1.5">
+                    <a href="?vista=mensajes&active=1" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition bg-indigo-600 border-indigo-600 text-white">No leídos</a>
+                    <a href="?vista=mensajes&active=0" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border transition bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50">Todos</a>
                 </div>
             </div>
             {% if messages %}
@@ -261,17 +283,24 @@
                             <th class="px-3 py-2 text-left">De</th>
                             <th class="px-3 py-2 text-left">Mensaje</th>
                             <th class="px-3 py-2 text-left">Fecha</th>
+                            <th class="px-3 py-2 text-right">Acción</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                         {% for m in messages %}
-                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 {% if m.is_unread %}bg-blue-50/30{% endif %}">
                             <td class="px-3 py-1.5 whitespace-nowrap">
                                 {% if m.pedido_id %}<a href="/pedidos/{{ m.pedido_id }}" class="font-bold text-indigo-600 hover:underline">#{{ m.pedido_id }}</a>{% else %}—{% endif %}
                             </td>
-                            <td class="px-3 py-1.5 whitespace-nowrap"><span class="font-semibold">{{ m.sender_name|default("Comprador") }}</span></td>
-                            <td class="px-3 py-1.5 text-slate-600 dark:text-slate-300 max-w-sm truncate">{{ m.message_text }}</td>
-                            <td class="px-3 py-1.5 text-slate-500 whitespace-nowrap">{{ m.date_created|default("—") }}</td>
+                            <td class="px-3 py-1.5 whitespace-nowrap">
+                                <span class="font-semibold text-slate-800 dark:text-slate-100">{{ m.sender_name|default("Comprador") }}</span>
+                                {% if m.sender_role %}<span class="text-[10px] text-slate-400 uppercase ml-1">{{ m.sender_role }}</span>{% endif %}
+                            </td>
+                            <td class="px-3 py-1.5 text-slate-600 dark:text-slate-300 max-w-sm truncate" title="{{ m.message_text }}">{{ m.message_text }}</td>
+                            <td class="px-3 py-1.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">{{ m.date_created|default("—") }}</td>
+                            <td class="px-3 py-1.5 text-right whitespace-nowrap">
+                                <a href="/chat" class="font-bold text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1"><i class="fas fa-comments"></i> Chat</a>
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -371,6 +400,11 @@
         const filters = document.getElementById('ordersHeaderFilters');
         if (filters) filters.classList.toggle('hidden', tab !== 'orders');
     };
+
+    var urlVista = new URLSearchParams(window.location.search).get('vista');
+    if (urlVista && ['orders', 'publicaciones', 'reclamos', 'mensajes', 'preguntas'].indexOf(urlVista) !== -1) {
+        window.switchMlTab(urlVista);
+    }
 })();
 </script>
 {% endblock %}

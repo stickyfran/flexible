@@ -761,22 +761,43 @@
         const sugBtn = `<button type="button" onclick="sugerirRespuestaMCP()" class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100">✨ Sugerir (MCP)</button>`;
         document.getElementById('chat-canal-helper').innerHTML = `<i class="${getCanalIcon(c.canal)} mr-1"></i> Respondiendo por <b>${c.canal_display}</b>${autoTag}${sugBtn}`;
 
-        // Banner contextual rico de Mercado Libre si corresponde
+        // Banner contextual rico de Mercado Libre (incluyendo reclamos: cliente, campera, fecha venta, pedido, fecha envío)
         const banner = document.getElementById('chat-ml-banner');
         if (mlInfo) {
             banner.classList.remove('hidden');
-            const partes = [];
-            if (mlInfo.modelo_nombre) {
-                partes.push(`${mlInfo.modelo_nombre} (${mlInfo.color} ${mlInfo.talle}) · $${mlInfo.precio_lista_ars || '-'} · Stock: ${mlInfo.stock_local}u`);
-            } else if (mlInfo.item_title) {
-                partes.push(mlInfo.item_title);
+            const chips = [];
+            if (mlInfo.cliente_nombre) {
+                chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/80 dark:bg-slate-800 border border-amber-200 dark:border-amber-800 font-bold"><i class="fas fa-user text-amber-600 text-[10px]"></i> ${escapeHtml(mlInfo.cliente_nombre)}</span>`);
             }
-            if (mlInfo.ml_order_id) partes.push(`Orden ML #${mlInfo.ml_order_id}`);
-            if (mlInfo.estado_envio) partes.push(`Envío: ${mlInfo.estado_envio}`);
-            if (mlInfo.ml_claim_id) partes.push(`Reclamo #${mlInfo.ml_claim_id}`);
-            const imgHtml = mlInfo.imagen_url ? `<img src="${mlInfo.imagen_url}" class="w-8 h-8 rounded-lg object-cover border border-amber-300 shrink-0 mr-2" alt="">` : '';
-            document.getElementById('chat-ml-banner-text').innerHTML = `<span class="inline-flex items-center">${imgHtml}<span>${escapeHtml(partes.join(' · ') || 'Mercado Libre')}</span></span>`;
-            document.getElementById('chat-ml-banner-link').href = mlInfo.pedido_id ? `/pedidos/${mlInfo.pedido_id}` : '/importaciones/mercadolibre';
+            if (mlInfo.modelo_nombre) {
+                const det = [mlInfo.color, mlInfo.talle].filter(Boolean).join(' · ');
+                chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/80 dark:bg-slate-800 border border-amber-200 dark:border-amber-800 font-bold"><i class="fas fa-tshirt text-indigo-500 text-[10px]"></i> ${escapeHtml(mlInfo.modelo_nombre)}${det ? ' (' + escapeHtml(det) + ')' : ''}</span>`);
+            } else if (mlInfo.item_title) {
+                chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/80 dark:bg-slate-800 border border-amber-200 dark:border-amber-800 font-semibold">${escapeHtml(mlInfo.item_title)}</span>`);
+            }
+            if (mlInfo.fecha_venta) {
+                chips.push(`<span class="inline-flex items-center gap-1 text-[11px]"><i class="fas fa-calendar-alt text-amber-600 text-[10px]"></i> Venta: <b>${escapeHtml(mlInfo.fecha_venta)}</b></span>`);
+            }
+            if (mlInfo.fecha_envio || mlInfo.estado_envio) {
+                const envTxt = [mlInfo.fecha_envio ? ('Envío: ' + mlInfo.fecha_envio) : '', mlInfo.estado_envio || '', mlInfo.tracking ? ('#' + mlInfo.tracking) : ''].filter(Boolean).join(' · ');
+                chips.push(`<span class="inline-flex items-center gap-1 text-[11px]"><i class="fas fa-truck text-amber-600 text-[10px]"></i> ${escapeHtml(envTxt)}</span>`);
+            }
+            if (mlInfo.ml_claim_id) {
+                const st = mlInfo.claim_status ? ` (${mlInfo.claim_status})` : '';
+                chips.push(`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-bold text-[10px]"><i class="fas fa-exclamation-triangle text-[9px]"></i> Reclamo #${escapeHtml(mlInfo.ml_claim_id)}${escapeHtml(st)}</span>`);
+            } else if (mlInfo.ml_order_id) {
+                chips.push(`<span class="text-[11px] font-mono">Orden ML #${escapeHtml(mlInfo.ml_order_id)}</span>`);
+            }
+            const imgHtml = mlInfo.imagen_url ? `<img src="${mlInfo.imagen_url}" class="w-9 h-9 rounded-lg object-cover border border-amber-300 shrink-0 mr-2" alt="">` : '';
+            document.getElementById('chat-ml-banner-text').innerHTML = `<div class="flex items-center flex-wrap gap-1.5">${imgHtml}${chips.join('') || '<span>Mercado Libre</span>'}</div>`;
+            const linkEl = document.getElementById('chat-ml-banner-link');
+            if (mlInfo.pedido_id) {
+                linkEl.href = `/pedidos/${mlInfo.pedido_id}`;
+                linkEl.innerHTML = `<i class="fas fa-external-link-alt text-[10px] mr-1"></i>Pedido #${mlInfo.pedido_id}`;
+            } else {
+                linkEl.href = '/ventas/importaciones/mercadolibre?vista=reclamos';
+                linkEl.innerHTML = `Ver ML <i class="fas fa-external-link-alt text-[10px]"></i>`;
+            }
         } else {
             banner.classList.add('hidden');
         }

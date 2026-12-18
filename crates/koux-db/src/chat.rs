@@ -637,6 +637,53 @@ pub async fn chat_sync_ml_local(pool: &MySqlPool) -> Result<ChatMlUnifiedSyncRep
             }
         };
         let _ = conv_id;
+        // Vincular también mensajes post-venta locales de la misma orden al hilo del reclamo (sin duplicar)
+        if !order_id.is_empty() {
+            if let Ok(om_rows) = sqlx::query(
+                "SELECT ml_message_id, sender_role, COALESCE(sender_name, '') AS sender_name, \
+                        message_text, COALESCE(date_created, created_at) AS dt \
+                 FROM ventas_mlordermessage WHERE ml_order_id = ? \
+                 ORDER BY COALESCE(date_created, created_at) ASC LIMIT 100",
+            )
+            .bind(&order_id)
+            .fetch_all(pool)
+            .await
+            {
+                for om in om_rows {
+                    let mid: String = om.get("ml_message_id");
+                    let role: String = om.get("sender_role");
+                    let sname: String = om.get("sender_name");
+                    let mtxt: String = om.get("message_text");
+                    let mdt: NaiveDateTime = om.get("dt");
+                    let is_out = role.eq_ignore_ascii_case("seller") || role.eq_ignore_ascii_case("vendedor") || role.eq_ignore_ascii_case("respondent");
+                    let ext_key = format!("mlcm_ord:{claim_id}:{mid}");
+                    let dup: i64 = sqlx::query_scalar(
+                        "SELECT COUNT(*) FROM chat_center_mensajechat WHERE id_mensaje_externo = ?",
+                    )
+                    .bind(&ext_key)
+                    .fetch_one(pool)
+                    .await
+                    .unwrap_or(1);
+                    if dup == 0 && !mtxt.trim().is_empty() {
+                        let _ = sqlx::query(
+                            "INSERT INTO chat_center_mensajechat \
+                             (direccion, tipo, texto, media_url, media_caption, id_mensaje_externo, \
+                              estado_envio, error_detalle, remitente_nombre, fecha, raw_payload, conversacion_id, origen_respuesta) \
+                             VALUES (?, 'text', ?, '', '', ?, ?, '', ?, ?, '{}', ?, 'human')",
+                        )
+                        .bind(if is_out { "saliente" } else { "entrante" })
+                        .bind(&mtxt)
+                        .bind(&ext_key)
+                        .bind(if is_out { "enviado" } else { "recibido" })
+                        .bind(if sname.is_empty() { "Comprador ML" } else { sname.as_str() })
+                        .bind(mdt)
+                        .bind(conv_id)
+                        .execute(pool)
+                        .await;
+                    }
+                }
+            }
+        }
     }
 
     Ok(ChatMlUnifiedSyncReport {
@@ -644,6 +691,89 @@ pub async fn chat_sync_ml_local(pool: &MySqlPool) -> Result<ChatMlUnifiedSyncRep
         mensajes_orden_importados,
         reclamos_importados,
     })
+}
+
+#[derive(Debug, Clone)]
+pub struct MlClaimMessageInput {
+    pub external_id: String,
+    pub sender_role: String,
+    pub sender_name: String,
+    pub text: String,
+    pub date_utc: Option<NaiveDateTime>,
+    pub raw_json: String,
+}
+
+/// Ingesta mensajes reales de un reclamo de ML (comprador, vendedor, mediación) sin duplicar.
+pub async fn chat_ingest_claim_messages(
+    pool: &MySqlPool,
+    conv_id: i64,
+    claim_id: &str,
+    msgs: &[MlClaimMessageInput],
+) -> Result<usize> {
+    let mut inserted = 0usize;
+    let now = chrono::Utc::now().naive_utc();
+    for m in msgs {
+        let text = m.text.trim();
+        if text.is_empty() {
+            continue;
+        }
+        let ext_key = format!("mlcm:{}:{}", claim_id.trim(), m.external_id.trim());
+        let dup: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM chat_center_mensajechat WHERE id_mensaje_externo = ?",
+        )
+        .bind(&ext_key)
+        .fetch_one(pool)
+        .await?;
+        if dup > 0 {
+            continue;
+        }
+        let role_l = m.sender_role.to_ascii_lowercase();
+        let is_out = matches!(role_l.as_str(), "respondent" | "seller" | "vendedor");
+        let sender_disp = if !m.sender_name.trim().is_empty() {
+            m.sender_name.trim().to_string()
+        } else if role_l == "mediator" || role_l == "mediacion" {
+            "Mediación Mercado Libre".to_string()
+        } else if is_out {
+            "Koux (Vendedor)".to_string()
+        } else {
+            "Comprador ML".to_string()
+        };
+        let dt = m.date_utc.unwrap_or(now);
+        sqlx::query(
+            "INSERT INTO chat_center_mensajechat \
+             (direccion, tipo, texto, media_url, media_caption, id_mensaje_externo, \
+              estado_envio, error_detalle, remitente_nombre, fecha, raw_payload, conversacion_id, origen_respuesta) \
+             VALUES (?, 'text', ?, '', '', ?, ?, '', ?, ?, ?, ?, 'human')",
+        )
+        .bind(if is_out { "saliente" } else { "entrante" })
+        .bind(text)
+        .bind(&ext_key)
+        .bind(if is_out { "enviado" } else { "recibido" })
+        .bind(&sender_disp)
+        .bind(dt)
+        .bind(&m.raw_json)
+        .bind(conv_id)
+        .execute(pool)
+        .await?;
+        inserted += 1;
+    }
+    if inserted > 0 {
+        if let Some(last) = msgs.last() {
+            let dt = last.date_utc.unwrap_or(now);
+            let _ = sqlx::query(
+                "UPDATE chat_center_conversacionchat \
+                 SET ultimo_mensaje_texto = ?, fecha_ultimo_mensaje = GREATEST(COALESCE(fecha_ultimo_mensaje, ?), ?), actualizado_en = NOW(6) \
+                 WHERE id = ?",
+            )
+            .bind(last.text.trim())
+            .bind(dt)
+            .bind(dt)
+            .bind(conv_id)
+            .execute(pool)
+            .await;
+        }
+    }
+    Ok(inserted)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -663,6 +793,12 @@ pub struct ChatMlContext {
     pub pedido_id: Option<i64>,
     pub estado_envio: String,
     pub monto_total_ars: Option<Decimal>,
+    pub cliente_nombre: String,
+    pub fecha_venta: String,
+    pub fecha_envio: String,
+    pub tracking: String,
+    pub claim_status: String,
+    pub claim_type: String,
 }
 
 /// Obtiene el contexto directo del producto/orden de Mercado Libre vinculado a una conversación.
@@ -754,9 +890,43 @@ pub async fn chat_get_ml_context(pool: &MySqlPool, conv_id: i64) -> Result<Optio
 
     let mut estado_envio = String::new();
     let mut monto_total_ars = None;
+    let mut cliente_nombre = String::new();
+    let mut fecha_venta = String::new();
+    let mut fecha_envio = String::new();
+    let mut tracking = String::new();
+    let mut claim_status = String::new();
+    let mut claim_type = String::new();
+    let mut pedido_id = pedido_id;
+
+    // Si es un reclamo, enriquecer estado/tipo/pedido desde ventas_mlorderclaim
+    if !ml_claim_id.is_empty() {
+        if let Ok(Some(cr)) = sqlx::query(
+            "SELECT claim_type, status, pedido_id, DATE_FORMAT(COALESCE(date_created, created_at), '%d/%m/%Y %H:%i') AS f \
+             FROM ventas_mlorderclaim WHERE ml_claim_id = ? LIMIT 1",
+        )
+        .bind(&ml_claim_id)
+        .fetch_optional(pool)
+        .await
+        {
+            claim_type = cr.try_get("claim_type").unwrap_or_default();
+            claim_status = cr.try_get("status").unwrap_or_default();
+            if pedido_id.is_none() {
+                pedido_id = cr.try_get::<Option<i64>, _>("pedido_id").ok().flatten();
+            }
+            if fecha_venta.is_empty() {
+                fecha_venta = cr.try_get("f").unwrap_or_default();
+            }
+        }
+    }
+
     if let Some(pid) = pedido_id {
         if let Ok(Some(pr)) = sqlx::query(
-            "SELECT COALESCE(estado_envio, '') AS estado_envio, monto_total FROM ventas_pedido WHERE id = ?",
+            "SELECT COALESCE(p.estado_envio, '') AS estado_envio, p.monto_total, \
+                    COALESCE(cl.nombre, '') AS cliente_nombre, \
+                    DATE_FORMAT(p.fecha, '%d/%m/%Y %H:%i') AS fecha_venta \
+             FROM ventas_pedido p \
+             LEFT JOIN ventas_cliente cl ON cl.id = p.cliente_id \
+             WHERE p.id = ? LIMIT 1",
         )
         .bind(pid)
         .fetch_optional(pool)
@@ -764,6 +934,52 @@ pub async fn chat_get_ml_context(pool: &MySqlPool, conv_id: i64) -> Result<Optio
         {
             estado_envio = pr.get("estado_envio");
             monto_total_ars = Some(pr.get("monto_total"));
+            cliente_nombre = pr.try_get("cliente_nombre").unwrap_or_default();
+            let fv: String = pr.try_get("fecha_venta").unwrap_or_default();
+            if !fv.is_empty() {
+                fecha_venta = fv;
+            }
+        }
+
+        // Fecha de envío y tracking desde ventas_movimientoenvio
+        if let Ok(Some(mr)) = sqlx::query(
+            "SELECT DATE_FORMAT(COALESCE(fecha_envio, creado_en), '%d/%m/%Y %H:%i') AS f_env, \
+                    COALESCE(codigo_seguimiento, '') AS trk \
+             FROM ventas_movimientoenvio WHERE pedido_id = ? ORDER BY id DESC LIMIT 1",
+        )
+        .bind(pid)
+        .fetch_optional(pool)
+        .await
+        {
+            fecha_envio = mr.try_get("f_env").unwrap_or_default();
+            tracking = mr.try_get("trk").unwrap_or_default();
+        }
+
+        // Si todavía no tenemos campera/modelo, buscarla desde las unidades del pedido
+        if modelo_nombre.is_empty() {
+            if let Ok(Some(ur)) = sqlx::query(
+                "SELECT m.id, m.nombre, COALESCE(m.color, '') AS color, COALESCE(m.talle, '') AS talle, \
+                        COALESCE(m.imagen, '') AS imagen, m.precio_lista \
+                 FROM produccion_unidadfisica u \
+                 JOIN produccion_modelo m ON m.id = u.modelo_id \
+                 WHERE u.pedido_id = ? LIMIT 1",
+            )
+            .bind(pid)
+            .fetch_optional(pool)
+            .await
+            {
+                modelo_id = Some(ur.get("id"));
+                modelo_nombre = ur.get("nombre");
+                color = ur.get("color");
+                talle = ur.get("talle");
+                let img: String = ur.get("imagen");
+                imagen_url = if img.is_empty() || img.starts_with('/') || img.starts_with("http") {
+                    img
+                } else {
+                    format!("/media/{img}")
+                };
+                precio_lista_ars = Some(ur.get("precio_lista"));
+            }
         }
     }
 
@@ -783,6 +999,12 @@ pub async fn chat_get_ml_context(pool: &MySqlPool, conv_id: i64) -> Result<Optio
         pedido_id,
         estado_envio,
         monto_total_ars,
+        cliente_nombre,
+        fecha_venta,
+        fecha_envio,
+        tracking,
+        claim_status,
+        claim_type,
     }))
 }
 

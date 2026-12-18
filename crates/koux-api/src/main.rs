@@ -3403,6 +3403,20 @@ async fn api_chat_mensajes(
     }
 
     let since_id_val = q.since_id.unwrap_or(0);
+    // Si es un reclamo de ML y es apertura inicial (since_id == 0), traer mensajes reales desde proxy ML
+    if since_id_val == 0 {
+        if let Ok(Some((canal_chk, claim_chk))) = sqlx::query_as::<_, (String, String)>(
+            "SELECT canal, COALESCE(ml_claim_id, identificador_externo) FROM chat_center_conversacionchat WHERE id = ? LIMIT 1",
+        )
+        .bind(conv_id)
+        .fetch_optional(&st.pool)
+        .await
+        {
+            if canal_chk.eq_ignore_ascii_case("ml_reclamo") && !claim_chk.is_empty() {
+                let _ = chat2_routes::sync_ml_claim_messages_live(&st, conv_id, &claim_chk).await;
+            }
+        }
+    }
     let cache_key = format!("chat:msgs:{conv_id}:{since_id_val}");
     let cached = st
         .cache
