@@ -784,6 +784,8 @@ class Koux_Catalogo_Beta {
             'catalogo_beta_header_pills_shape',
             'catalogo_beta_header_pills_size_dt',
             'catalogo_beta_header_text_transform',
+            'catalogo_beta_initial_tab',
+            'catalogo_beta_category_config',
             'catalogo_beta_header_topbar_enabled',
             'catalogo_beta_header_topbar_text',
             'catalogo_beta_logo_desktop_collapsed_img_url',
@@ -1363,8 +1365,8 @@ class Koux_Catalogo_Beta {
         $clean['catalogo_beta_footer_show_payments'] = $bool_val('catalogo_beta_footer_show_payments');
         $clean['catalogo_beta_footer_show_shipping'] = $bool_val('catalogo_beta_footer_show_shipping');
 
-        // Editor de Categorías del Header (Aislar estrictamente: solo actualizar si la pestaña es header o all)
-        if (($active_category === null || $active_category === 'all' || $active_category === 'header') && isset($raw_post['catalogo_beta_category_config']) && is_array($raw_post['catalogo_beta_category_config'])) {
+        // Editor de Categorías del Header (Aislar estrictamente: solo actualizar si vino en POST y es válido)
+        if (isset($raw_post['catalogo_beta_category_config']) && is_array($raw_post['catalogo_beta_category_config'])) {
             $cat_config = $clean['catalogo_beta_category_config'] ?? ($existing['catalogo_beta_category_config'] ?? []);
             if (!is_array($cat_config)) $cat_config = [];
             foreach ($raw_post['catalogo_beta_category_config'] as $slug => $c_data) {
