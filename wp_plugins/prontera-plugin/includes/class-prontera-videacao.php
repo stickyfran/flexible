@@ -311,7 +311,7 @@ class Prontera_Videacao {
         $overlay_alpha = floatval(($cfg['bg_overlay_opacity'] ?? 35) / 100);
         $title_color = $cfg['title_color'] ?? '#ffffff';
 
-        $behind_css = $v_behind ? 'position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100vw !important; height: 100vh !important; min-height: 100vh !important; margin: 0 !important; padding: 0 !important; z-index: 1 !important;' : '';
+        $behind_css = $v_behind ? 'position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100vw !important; height: 100vh !important; height: 100dvh !important; min-height: 100dvh !important; margin: 0 !important; padding: 0 !important; z-index: 1 !important;' : '';
         ?>
         <style>
             <?php if ($v_behind): ?>
@@ -381,6 +381,7 @@ class Prontera_Videacao {
                 font-family: var(--font-main);
                 color: var(--color-white);
                 overscroll-behavior: none;
+                touch-action: pan-x;
                 box-sizing: border-box;
             }
 
@@ -410,13 +411,28 @@ class Prontera_Videacao {
                 position: absolute;
                 top: 0; left: 0; width: 100%; height: 100%;
                 opacity: 0; visibility: hidden;
-                transition: opacity 0.8s ease, visibility 0.8s ease;
+                transform: translate3d(0, 0, 0);
+                transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease, visibility 0.42s ease;
                 z-index: 1;
                 display: flex; <?php echo $align_css; ?> <?php echo $justify_css; ?>
             }
+            #<?php echo $wrapper_id; ?> .slide.v-animating { will-change: transform, opacity; }
+            #<?php echo $wrapper_id; ?> .slide.v-enter-next { transition: none; transform: translate3d(0, 7%, 0); opacity: 0; visibility: visible; }
+            #<?php echo $wrapper_id; ?> .slide.v-enter-prev { transition: none; transform: translate3d(0, -7%, 0); opacity: 0; visibility: visible; }
+            #<?php echo $wrapper_id; ?> .slide.v-exit-next { transform: translate3d(0, -7%, 0); opacity: 0; visibility: hidden; z-index: 1; }
+            #<?php echo $wrapper_id; ?> .slide.v-exit-prev { transform: translate3d(0, 7%, 0); opacity: 0; visibility: hidden; z-index: 1; }
 
             #<?php echo $wrapper_id; ?> .slide.active {
                 opacity: 1; visibility: visible; z-index: 2;
+                transform: translate3d(0, 0, 0);
+            }
+            @media (prefers-reduced-motion: reduce) {
+                #<?php echo $wrapper_id; ?> .slide,
+                #<?php echo $wrapper_id; ?>-modal,
+                #<?php echo $wrapper_id; ?>-modal .v-modal-box {
+                    transition: none !important;
+                    transform: none !important;
+                }
             }
 
             #<?php echo $wrapper_id; ?> .bg-video-container {
@@ -661,10 +677,22 @@ class Prontera_Videacao {
                 border-color: var(--cta-hover-bg, var(--cta-bg, #00d4aa)) !important;
             }
             
+            #<?php echo $wrapper_id; ?> .btn-view {
+                transition: background-color 0.22s ease, color 0.22s ease, border-color 0.22s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+                -webkit-tap-highlight-color: transparent;
+            }
             #<?php echo $wrapper_id; ?> .btn-view:hover {
-                background: <?php echo esc_html($cfg['cta_hover_bg'] ?? '#ffffff'); ?>;
-                color: <?php echo esc_html($cfg['cta_hover_color'] ?? '#0b0c18'); ?>;
-                border-color: <?php echo esc_html($cfg['cta_hover_bg'] ?? '#ffffff'); ?>;
+                background: <?php echo esc_html($cfg['cta_hover_bg'] ?? '#ffffff'); ?> !important;
+                color: <?php echo esc_html($cfg['cta_hover_color'] ?? '#0b0c18'); ?> !important;
+                border-color: <?php echo esc_html($cfg['cta_hover_bg'] ?? '#ffffff'); ?> !important;
+                transform: translateY(-1px) !important;
+            }
+            #<?php echo $wrapper_id; ?> .btn-view:focus-visible {
+                outline: 2px solid #ffffff !important;
+                outline-offset: 3px !important;
+            }
+            #<?php echo $wrapper_id; ?> .btn-view:active {
+                transform: scale(0.97) !important;
             }
 
             #<?php echo $wrapper_id; ?> .slide.active .label,
@@ -800,24 +828,48 @@ class Prontera_Videacao {
                 }
             }
 
-            /* Modal Video Lightbox */
+            /* Modal Video Lightbox (animación GPU + centrado 100dvh en desktop y móvil) */
             #<?php echo $wrapper_id; ?>-modal {
-                position: fixed; inset: 0; z-index: 99999;
-                background: rgba(0,0,0,0.92); backdrop-filter: blur(12px);
+                position: fixed; inset: 0; z-index: 999999;
+                width: 100vw; height: 100vh; height: 100dvh;
+                padding: max(56px, env(safe-area-inset-top, 16px)) 16px max(20px, env(safe-area-inset-bottom, 16px));
+                box-sizing: border-box;
+                background: rgba(0, 0, 0, 0.9); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
                 display: flex; align-items: center; justify-content: center;
-                opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0.3s ease;
+                opacity: 0; visibility: hidden; pointer-events: none;
+                transition: opacity 0.26s ease, visibility 0.26s ease;
             }
-            #<?php echo $wrapper_id; ?>-modal.active { opacity: 1; visibility: visible; }
+            #<?php echo $wrapper_id; ?>-modal.active { opacity: 1; visibility: visible; pointer-events: auto; }
             #<?php echo $wrapper_id; ?>-modal .v-modal-box {
-                position: relative; width: 90%; max-width: 1100px; aspect-ratio: 16 / 9;
+                position: relative;
+                width: min(94vw, 1100px);
+                max-height: calc(100dvh - 96px);
+                aspect-ratio: 16 / 9;
                 background: #000; border-radius: 14px; overflow: hidden;
-                box-shadow: 0 20px 50px rgba(0,0,0,0.8); border: 1px solid rgba(255,255,255,0.1);
+                box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+                border: 1px solid rgba(255, 255, 255, 0.14);
+                transform: scale(0.93) translate3d(0, 12px, 0);
+                opacity: 0;
+                transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+            }
+            #<?php echo $wrapper_id; ?>-modal.active .v-modal-box {
+                transform: scale(1) translate3d(0, 0, 0);
+                opacity: 1;
             }
             #<?php echo $wrapper_id; ?>-modal .v-modal-close {
-                position: absolute; top: -45px; right: 0; background: transparent; color: #fff;
-                border: none; font-size: 28px; cursor: pointer; opacity: 0.8; transition: opacity 0.2s;
+                position: fixed;
+                top: max(14px, env(safe-area-inset-top, 14px));
+                right: 16px;
+                z-index: 1000001;
+                width: 42px; height: 42px; border-radius: 9999px;
+                display: flex; align-items: center; justify-content: center;
+                background: rgba(15, 23, 42, 0.8); color: #fff;
+                border: 1px solid rgba(255, 255, 255, 0.22);
+                font-size: 22px; line-height: 1; cursor: pointer;
+                opacity: 0.9; transition: opacity 0.2s ease, transform 0.18s ease, background-color 0.2s ease;
             }
-            #<?php echo $wrapper_id; ?>-modal .v-modal-close:hover { opacity: 1; }
+            #<?php echo $wrapper_id; ?>-modal .v-modal-close:hover { opacity: 1; background: rgba(30, 41, 59, 0.95); transform: scale(1.06); }
+            #<?php echo $wrapper_id; ?>-modal .v-modal-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
         </style>
 
         <?php 
@@ -929,15 +981,39 @@ class Prontera_Videacao {
 
             function goToSlide(idx) {
                 if (total <= 1) return;
-                slides[currentIdx].classList.remove('active');
-                currentIdx = (idx + total) % total;
-                slides[currentIdx].classList.add('active');
+                var prevIdx = currentIdx;
+                var nextIdx = (idx + total) % total;
+                if (prevIdx === nextIdx) return;
+                var goingNext = idx > prevIdx;
+                var outEl = slides[prevIdx];
+                var inEl = slides[nextIdx];
+
+                outEl.classList.add('v-animating');
+                inEl.classList.add('v-animating');
+                outEl.classList.remove('active', 'v-enter-next', 'v-enter-prev', 'v-exit-next', 'v-exit-prev');
+                outEl.classList.add(goingNext ? 'v-exit-next' : 'v-exit-prev');
+
+                inEl.classList.remove('v-enter-next', 'v-enter-prev', 'v-exit-next', 'v-exit-prev');
+                inEl.classList.add(goingNext ? 'v-enter-next' : 'v-enter-prev');
+
+                requestAnimationFrame(function() {
+                    requestAnimationFrame(function() {
+                        inEl.classList.remove('v-enter-next', 'v-enter-prev');
+                        inEl.classList.add('active');
+                    });
+                });
+                setTimeout(function() {
+                    outEl.classList.remove('v-animating', 'v-exit-next', 'v-exit-prev');
+                    inEl.classList.remove('v-animating');
+                }, 460);
+
+                currentIdx = nextIdx;
                 if (currentEl) {
                     var padLen = <?php echo (($cfg['counter_style'] ?? '') === 'dash_three') ? '3' : '2'; ?>;
                     currentEl.textContent = String(currentIdx + 1).padStart(padLen, '0');
                 }
                 if (navigator.vibrate) {
-                    try { navigator.vibrate(35); } catch(e){}
+                    try { navigator.vibrate(25); } catch(e){}
                 }
             }
 
@@ -1084,14 +1160,25 @@ class Prontera_Videacao {
 
             if (modal) {
                 var closeBtn = modal.querySelector('.v-modal-close');
+                var closeTimer = null;
                 function closeModal() {
                     modal.classList.remove('active');
                     var body = modal.querySelector('.v-modal-body');
-                    if (body) body.innerHTML = '';
+                    if (body) {
+                        var vids = body.querySelectorAll('video');
+                        vids.forEach(function(v) { try { v.pause(); v.src = ''; } catch(e){} });
+                        clearTimeout(closeTimer);
+                        closeTimer = setTimeout(function() {
+                            if (!modal.classList.contains('active')) body.innerHTML = '';
+                        }, 240);
+                    }
                 }
                 if (closeBtn) closeBtn.addEventListener('click', closeModal);
                 modal.addEventListener('click', function(e) {
                     if (e.target === modal) closeModal();
+                });
+                document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape' && modal.classList.contains('active')) closeModal();
                 });
             }
             <?php if ($v_behind): ?>
