@@ -6464,7 +6464,7 @@ while (ob_get_level() > 0) {
     $g_btn_htxt   = $cb_opts['catalogo_beta_home_btn_hover_text'] ?? '';
     $g_badge_bg   = $cb_opts['catalogo_beta_home_badge_bg'] ?? '';
     ?>
-    <div id="cb-home-canvas" class="cb-home-canvas cb-anim-<?php echo esc_attr($cb_text_anim_val); ?><?php if (!empty($is_wholesale) || !empty($requested_product_id) || (!empty($initial_cat_slug) && $initial_cat_slug !== 'all' && empty($is_root_home))) echo ' hidden'; ?>" data-text-anim="<?php echo esc_attr($cb_text_anim_val); ?>">
+    <div id="cb-home-canvas" class="cb-home-canvas cb-anim-<?php echo esc_attr($cb_text_anim_val); ?><?php if (!empty($is_wholesale) || !empty($requested_product_id) || !empty($cb_opts['catalogo_beta_initial_tab']) || (!empty($initial_cat_slug) && $initial_cat_slug !== 'all' && empty($is_root_home))) echo ' hidden'; ?>" data-text-anim="<?php echo esc_attr($cb_text_anim_val); ?>">
         <?php
         $dots_display_class = '';
         if (($home_dots_display ?? 'all') === 'desktop') {
@@ -8808,6 +8808,36 @@ while (ob_get_level() > 0) {
 
         var isDirectCheckout = <?php echo !empty($is_direct_checkout) ? 'true' : 'false'; ?>;
         var pIdToOpen = <?php echo intval($requested_product_id ?? 0); ?>;
+        window.INITIAL_TAB_SLUG = <?php echo json_encode(sanitize_key($cb_opts['catalogo_beta_initial_tab'] ?? '')); ?>;
+        window.openConfiguredInitialTab = function() {
+            var slug = window.INITIAL_TAB_SLUG || '';
+            if (!slug) return false;
+            var info = (window.CB_PAGES_MAP && window.CB_PAGES_MAP[slug]) ? window.CB_PAGES_MAP[slug] : null;
+            var targetPill = document.querySelector('.cb-cat-pill[data-slug="' + slug + '"]');
+            if (!targetPill && info) {
+                if (info.page_slug) {
+                    targetPill = document.querySelector('.cb-cat-pill[data-slug="' + info.page_slug + '"]');
+                }
+                if (!targetPill && info.url) {
+                    targetPill = document.querySelector('.cb-cat-pill[data-page-url="' + info.url + '"]');
+                }
+                if (!targetPill && info.title) {
+                    var wantTitle = String(info.title).trim().toLowerCase();
+                    targetPill = Array.from(document.querySelectorAll('.cb-cat-pill')).find(function(p) {
+                        return (p.textContent || '').trim().toLowerCase() === wantTitle;
+                    }) || null;
+                }
+            }
+            if (targetPill) {
+                targetPill.click();
+                return true;
+            }
+            if (info && info.url && typeof openSidePage === 'function') {
+                openSidePage(info.url);
+                return true;
+            }
+            return false;
+        };
         if (isDirectCheckout || (window.location.pathname && (window.location.pathname.indexOf('/checkout') !== -1 || window.location.pathname.indexOf('/finalizar-compra') !== -1))) {
             setTimeout(function() {
                 if (typeof openCheckoutView === 'function') openCheckoutView();
@@ -8817,9 +8847,9 @@ while (ob_get_level() > 0) {
                 openProductView(pIdToOpen, window.location.pathname + window.location.search + window.location.hash, 'Producto', true);
             }, 50);
         } else if (IS_ROOT_HOME) {
-            setTimeout(function() {
-                if (typeof openSideIndex === 'function') openSideIndex();
-            }, 50);
+            if (!window.openConfiguredInitialTab() && typeof openSideIndex === 'function') {
+                openSideIndex();
+            }
         } else {
             if (window.history && !window.history.state) {
                 safeReplaceState({ cbCategory: state.currentCategory || 'all', isWholesale: IS_WHOLESALE }, '', window.location.href);
@@ -8866,7 +8896,7 @@ while (ob_get_level() > 0) {
             updateHeaderBreadcrumbPill('Pasarela de Pagos', false, null, cartBtn);
         }
 
-        safePushState({ cbCheckoutView: true }, '', '<?php echo esc_js(wc_get_checkout_url()); ?>');
+        safePushState({ cbCheckoutView: true }, '', '<?php echo esc_js(function_exists('wc_get_checkout_url') ? wc_get_checkout_url() : home_url('/checkout/')); ?>');
 
         document.body.classList.add('cb-checkout-open');
         if (drawer) drawer.classList.add('open');
@@ -10748,6 +10778,9 @@ while (ob_get_level() > 0) {
     };
 
     window.openSideIndex = function() {
+        if (typeof window.openConfiguredInitialTab === 'function' && window.openConfiguredInitialTab()) {
+            return;
+        }
         if (typeof closeSidePage === 'function') closeSidePage();
         if (typeof closeSideCart === 'function') closeSideCart();
         if (typeof closeProductView === 'function') closeProductView(true);

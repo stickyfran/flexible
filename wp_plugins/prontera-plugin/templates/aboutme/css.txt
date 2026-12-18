@@ -28,7 +28,7 @@
   position: relative !important;
   width: 100vw !important;
   margin-left: calc(50% - 50vw) !important;
-  min-height: calc(100vh - 155px) !important;
+  min-height: 100vh !important;
   background: linear-gradient(135deg, var(--dc-teal) 0%, var(--dc-teal-dark) 60%, var(--dc-teal-deep) 100%) !important;
   font-family: 'Montserrat', sans-serif !important;
   overflow: hidden !important;
