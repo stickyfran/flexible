@@ -6414,8 +6414,8 @@ class Koux_Catalogo_Beta {
                         </div>
                         <select id="cb-initial-tab-select" name="prontera_spa_options[catalogo_beta_initial_tab]" style="min-width:200px; background:#0b0b14; color:#f9fafb; border:1px solid #2d2d48; border-radius:6px; padding:6px 10px; font-size:12px;">
                             <option value="" <?php selected($cur_initial_tab, ''); ?>>Auto (Portada / WordPress)</option>
-                            <?php foreach ($active_items as $ai): if (in_array($ai['slug'], ['cart', 'logo', 'index'], true)) continue; ?>
-                            <option value="<?php echo esc_attr($ai['slug']); ?>" <?php selected($cur_initial_tab, $ai['slug']); ?>><?php echo esc_html($ai['label'] ?: $ai['name']); ?> (<?php echo esc_html($ai['slug']); ?>)</option>
+                            <?php foreach ($master_items as $ai): if (in_array($ai['slug'], ['cart', 'logo', 'index'], true)) continue; ?>
+                            <option value="<?php echo esc_attr($ai['slug']); ?>" <?php selected($cur_initial_tab, $ai['slug']); ?>><?php echo esc_html($ai['label'] ?: $ai['name']); ?> (<?php echo esc_html($ai['slug']); ?>)<?php echo empty($ai['is_active']) ? ' — inactivo' : ''; ?></option>
                             <?php endforeach; ?>
                         </select>
                     </div>
