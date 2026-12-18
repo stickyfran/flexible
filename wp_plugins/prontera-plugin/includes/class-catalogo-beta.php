@@ -5174,13 +5174,30 @@ class Koux_Catalogo_Beta {
                                         <?php endforeach; ?>
                                     </div>
                                 </div>
-                                <div class="cb-admin-field">
-                                    <label>Forma de las Píldoras / Botones</label>
-                                    <select name="prontera_spa_options[catalogo_beta_header_pills_shape]" onchange="updateCBPreview()">
-                                        <option value="pill" <?php selected(($d['catalogo_beta_header_pills_shape'] ?? 'pill'), 'pill'); ?>>💊 Píldora Redondeada (Pill UI - Ovalada)</option>
-                                        <option value="rectangular" <?php selected(($d['catalogo_beta_header_pills_shape'] ?? ''), 'rectangular'); ?>>🔲 Rectangular Moderno (Recomendado Minimal / 4px)</option>
-                                        <option value="sharp" <?php selected(($d['catalogo_beta_header_pills_shape'] ?? ''), 'sharp'); ?>>▪Rectangular Puro (Bordes rectos / Suizo / 0px)</option>
-                                    </select>
+                                <div class="cb-admin-field" style="grid-column: 1 / -1;">
+                                    <label style="margin-bottom:8px; display:block;">Forma de las Píldoras / Botones (hacé click para elegir)</label>
+                                    <?php
+                                    $cur_pill_shape = $d['catalogo_beta_header_pills_shape'] ?? 'pill';
+                                    $pill_shape_options = [
+                                        'pill'        => ['label' => 'Píldora Redondeada', 'desc' => 'Ovalada / Pill UI (999px)', 'radius' => '999px'],
+                                        'rectangular' => ['label' => 'Rectangular Moderno', 'desc' => 'Minimal suave (4px)', 'radius' => '4px'],
+                                        'sharp'       => ['label' => 'Rectangular Puro', 'desc' => 'Bordes rectos / Suizo (0px)', 'radius' => '0px'],
+                                    ];
+                                    ?>
+                                    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(175px, 1fr)); gap:8px;">
+                                        <?php foreach ($pill_shape_options as $opt_val => $opt_meta): $is_sel = ($cur_pill_shape === $opt_val); ?>
+                                        <label style="display:flex; flex-direction:column; gap:8px; padding:10px 12px; background:<?php echo $is_sel ? 'rgba(99,102,241,0.16)' : '#0f172a'; ?>; border:1.5px solid <?php echo $is_sel ? '#6366f1' : 'rgba(255,255,255,0.1)'; ?>; border-radius:8px; cursor:pointer; transition:all 0.15s ease;">
+                                            <div style="display:flex; align-items:center; gap:8px;">
+                                                <input type="radio" name="prontera_spa_options[catalogo_beta_header_pills_shape]" value="<?php echo esc_attr($opt_val); ?>" <?php checked($is_sel); ?> onchange="this.closest('div[style*=grid]').querySelectorAll('label').forEach(function(l){l.style.borderColor='rgba(255,255,255,0.1)';l.style.background='#0f172a';}); this.closest('label').style.borderColor='#6366f1'; this.closest('label').style.background='rgba(99,102,241,0.16)'; if(typeof updateCBPreview==='function') updateCBPreview();" style="margin:0;">
+                                                <span style="font-size:12px; font-weight:600; color:#f9fafb;"><?php echo esc_html($opt_meta['label']); ?></span>
+                                            </div>
+                                            <div style="display:flex; align-items:center; justify-content:center; min-height:34px; background:#09090b; border-radius:6px; padding:4px 8px;">
+                                                <span style="display:inline-block; padding:5px 14px; font-size:11px; line-height:1; color:#f9fafb; background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.3); border-radius:<?php echo esc_attr($opt_meta['radius']); ?>;">Categoría</span>
+                                            </div>
+                                            <span style="font-size:10px; color:#9ca3af;"><?php echo esc_html($opt_meta['desc']); ?></span>
+                                        </label>
+                                        <?php endforeach; ?>
+                                    </div>
                                 </div>
                                 <div class="cb-admin-field">
                                     <label>Alineación de Botones/Categorías Desktop</label>
