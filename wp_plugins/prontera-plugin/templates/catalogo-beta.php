@@ -6464,7 +6464,7 @@ while (ob_get_level() > 0) {
     $g_btn_htxt   = $cb_opts['catalogo_beta_home_btn_hover_text'] ?? '';
     $g_badge_bg   = $cb_opts['catalogo_beta_home_badge_bg'] ?? '';
     ?>
-    <div id="cb-home-canvas" class="cb-home-canvas cb-anim-<?php echo esc_attr($cb_text_anim_val); ?><?php if (!empty($is_wholesale) || !empty($requested_product_id) || (!empty($initial_cat_slug) && $initial_cat_slug !== 'all' && empty($is_root_home))) echo ' hidden'; ?>" data-text-anim="<?php echo esc_attr($cb_text_anim_val); ?>">
+    <div id="cb-home-canvas" class="cb-home-canvas cb-anim-<?php echo esc_attr($cb_text_anim_val); ?><?php if (!empty($is_wholesale) || !empty($requested_product_id) || !empty($cb_opts['catalogo_beta_initial_tab']) || (!empty($initial_cat_slug) && $initial_cat_slug !== 'all' && empty($is_root_home))) echo ' hidden'; ?>" data-text-anim="<?php echo esc_attr($cb_text_anim_val); ?>">
         <?php
         $dots_display_class = '';
         if (($home_dots_display ?? 'all') === 'desktop') {
