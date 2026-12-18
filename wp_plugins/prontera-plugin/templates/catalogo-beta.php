@@ -8866,7 +8866,7 @@ while (ob_get_level() > 0) {
             updateHeaderBreadcrumbPill('Pasarela de Pagos', false, null, cartBtn);
         }
 
-        safePushState({ cbCheckoutView: true }, '', '<?php echo esc_js(wc_get_checkout_url()); ?>');
+        safePushState({ cbCheckoutView: true }, '', '<?php echo esc_js(function_exists('wc_get_checkout_url') ? wc_get_checkout_url() : home_url('/checkout/')); ?>');
 
         document.body.classList.add('cb-checkout-open');
         if (drawer) drawer.classList.add('open');

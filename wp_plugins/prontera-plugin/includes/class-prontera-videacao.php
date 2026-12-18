@@ -876,6 +876,10 @@ class Prontera_Videacao {
                 </div>
                 <?php endif; ?>
 
+                <?php
+                $spa_opts_v = get_option('prontera_spa_options', []);
+                $use_global_scroll_btn = !isset($spa_opts_v['catalogo_beta_videacao_global_scroll_btn']) || !empty($spa_opts_v['catalogo_beta_videacao_global_scroll_btn']);
+                ?>
                 <?php if (!empty($cfg['show_next_arrow'])): ?>
                     <?php if (($cfg['arrow_style'] ?? 'bouncing_chevron') === 'pill'): ?>
                     <div class="v-scroll-indicator cb-scroll-indicator cb-scroll-indicator--pill next-arrow" role="button" aria-label="Deslizar a la siguiente diapositiva" title="Deslizar para explorar">
@@ -888,6 +892,16 @@ class Prontera_Videacao {
                             <path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/>
                         </svg>
                     </div>
+                    <?php endif; ?>
+                    <?php if ($use_global_scroll_btn): ?>
+                    <script>
+                    try {
+                        if (window.self !== window.top) {
+                            var _vOwnArrow = document.querySelector('#<?php echo $wrapper_id; ?> .v-scroll-indicator, #<?php echo $wrapper_id; ?> .next-arrow');
+                            if (_vOwnArrow) _vOwnArrow.style.display = 'none';
+                        }
+                    } catch(e) {}
+                    </script>
                     <?php endif; ?>
                 <?php endif; ?>
             </div>

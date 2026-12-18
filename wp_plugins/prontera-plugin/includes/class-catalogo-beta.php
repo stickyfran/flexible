@@ -396,6 +396,7 @@ class Koux_Catalogo_Beta {
             'catalogo_beta_show_scroll_arrow'   => true,
             'catalogo_beta_scroll_arrow_style'  => 'minimal',
             'catalogo_beta_scroll_arrow_autohide' => true,
+            'catalogo_beta_videacao_global_scroll_btn' => true,
             'catalogo_beta_controls_autofade'         => true,
             'catalogo_beta_controls_autofade_delay'   => 2500,
             'catalogo_beta_controls_autofade_opacity' => 20,
@@ -700,7 +701,9 @@ class Koux_Catalogo_Beta {
             'catalogo_beta_compact_spacing',
             'catalogo_beta_enable_horizontal_swipe',
             'catalogo_beta_show_scroll_arrow',
+            'catalogo_beta_videacao_global_scroll_btn',
             'catalogo_beta_scroll_arrow_autohide',
+            'catalogo_beta_videacao_global_scroll_btn',
             'catalogo_beta_intro_wiggle',
             'catalogo_beta_intro_bounce',
             'catalogo_beta_show_edge_arrows',
@@ -940,6 +943,7 @@ class Koux_Catalogo_Beta {
             'catalogo_beta_scale_price_desktop',
             'catalogo_beta_scale_title_desktop',
             'catalogo_beta_scroll_arrow_autohide',
+            'catalogo_beta_videacao_global_scroll_btn',
             'catalogo_beta_scroll_arrow_style',
             'catalogo_beta_show_all_categories',
             'catalogo_beta_show_category_filter',
@@ -947,6 +951,7 @@ class Koux_Catalogo_Beta {
             'catalogo_beta_show_gallery_dots',
             'catalogo_beta_show_installments',
             'catalogo_beta_show_scroll_arrow',
+            'catalogo_beta_videacao_global_scroll_btn',
             'catalogo_beta_single_design',
             'catalogo_beta_sneak_peek',
             'catalogo_beta_swipe_font_family',
@@ -1147,6 +1152,7 @@ class Koux_Catalogo_Beta {
         $arrow_styles = ['minimal', 'pill', 'chevron'];
         $clean['catalogo_beta_scroll_arrow_style']   = in_array($get_val('catalogo_beta_scroll_arrow_style', 'minimal'), $arrow_styles, true) ? $get_val('catalogo_beta_scroll_arrow_style', 'minimal') : 'minimal';
         $clean['catalogo_beta_scroll_arrow_autohide']= $bool_val('catalogo_beta_scroll_arrow_autohide');
+        $clean['catalogo_beta_videacao_global_scroll_btn'] = $bool_val('catalogo_beta_videacao_global_scroll_btn');
 
         // Gestos y Affordance Horizontal
         $clean['catalogo_beta_enable_horizontal_swipe'] = $bool_val('catalogo_beta_enable_horizontal_swipe');
@@ -1361,11 +1367,12 @@ class Koux_Catalogo_Beta {
             if (!is_array($cat_config)) $cat_config = [];
             foreach ($raw_post['catalogo_beta_category_config'] as $slug => $c_data) {
                 $slug_clean = sanitize_key($slug);
-                $cat_config[$slug_clean] = [
+                $prev_entry = (isset($cat_config[$slug_clean]) && is_array($cat_config[$slug_clean])) ? $cat_config[$slug_clean] : [];
+                $cat_config[$slug_clean] = array_merge($prev_entry, [
                     'enabled' => !empty($c_data['enabled']),
                     'label'   => sanitize_text_field($c_data['label'] ?? ''),
                     'order'   => intval($c_data['order'] ?? 0),
-                ];
+                ]);
             }
             if (isset($cat_config['cart'])) {
                 $clean['catalogo_beta_cart_button_enabled'] = !empty($cat_config['cart']['enabled']);
@@ -4107,6 +4114,14 @@ class Koux_Catalogo_Beta {
                         </div>
                         <div class="cb-toggle-row">
                             <label class="cb-toggle">
+                                <input type="checkbox" name="prontera_spa_options[catalogo_beta_videacao_global_scroll_btn]" value="1"
+                                    <?php checked(!isset($d['catalogo_beta_videacao_global_scroll_btn']) || !empty($d['catalogo_beta_videacao_global_scroll_btn'])); ?> onchange="updateCBPreview()">
+                                <span class="cb-toggle-slider"></span>
+                            </label>
+                            <span class="cb-toggle-label">Usar botón de scroll global en pestañas de Videação (oculta el propio)</span>
+                        </div>
+                        <div class="cb-toggle-row">
+                            <label class="cb-toggle">
                                 <input type="checkbox" name="prontera_spa_options[catalogo_beta_intro_wiggle]" value="1"
                                     <?php checked(!empty($d['catalogo_beta_intro_wiggle'])); ?> onchange="updateCBPreview()">
                                 <span class="cb-toggle-slider"></span>
@@ -5132,15 +5147,32 @@ class Koux_Catalogo_Beta {
                                            value="<?php echo esc_attr($d['catalogo_beta_header_cart_icon_size_dt'] ?? 20); ?>"
                                            min="12" max="60" step="1" onchange="updateCBPreview()">
                                 </div>
-                                <div class="cb-admin-field">
-                                    <label>Estilo Botones Desktop</label>
-                                    <select name="prontera_spa_options[catalogo_beta_header_button_style_dt]" onchange="updateCBPreview()">
-                                        <option value="minimal" <?php selected(($d['catalogo_beta_header_button_style_dt'] ?? 'minimal'), 'minimal'); ?>>🔤 Minimalista (Solo Texto Limpio - Recomendado)</option>
-                                        <option value="modern_uppercase" <?php selected(($d['catalogo_beta_header_button_style_dt'] ?? ''), 'modern_uppercase'); ?>>🔲 Moderno Uppercase (Rectangular sobrio)</option>
-                                        <option value="pill_solid" <?php selected(($d['catalogo_beta_header_button_style_dt'] ?? ''), 'pill_solid'); ?>>💊 Píldora Sólida Clásica</option>
-                                        <option value="outline_accent" <?php selected(($d['catalogo_beta_header_button_style_dt'] ?? ''), 'outline_accent'); ?>>🔳 Borde Acento Rectangular</option>
-                                        <option value="glass_morphism" <?php selected(($d['catalogo_beta_header_button_style_dt'] ?? ''), 'glass_morphism'); ?>>Translúcido Minimal (Fondo suave / Sin halo)</option>
-                                    </select>
+                                <div class="cb-admin-field" style="grid-column: 1 / -1;">
+                                    <label style="margin-bottom:8px; display:block;">Estilo Botones Desktop (hacé click para elegir)</label>
+                                    <?php
+                                    $cur_btn_dt = $d['catalogo_beta_header_button_style_dt'] ?? 'minimal';
+                                    $dt_btn_options = [
+                                        'minimal'          => ['label' => 'Minimalista', 'desc' => 'Solo texto limpio', 'preview' => 'color:#f9fafb; background:transparent; border:1px solid transparent;'],
+                                        'modern_uppercase' => ['label' => 'Moderno Uppercase', 'desc' => 'Rectangular sobrio', 'preview' => 'color:#f9fafb; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.18); border-radius:4px; text-transform:uppercase; font-size:10px; letter-spacing:0.08em;'],
+                                        'pill_solid'       => ['label' => 'Píldora Sólida', 'desc' => 'Clásica ovalada', 'preview' => 'color:#0a0a0a; background:#f9fafb; border:1px solid #f9fafb; border-radius:999px; font-weight:700;'],
+                                        'outline_accent'   => ['label' => 'Borde Acento', 'desc' => 'Rectangular con borde', 'preview' => 'color:#c9a84c; background:transparent; border:1.5px solid #c9a84c; border-radius:4px;'],
+                                        'glass_morphism'   => ['label' => 'Translúcido Minimal', 'desc' => 'Fondo suave / Sin halo', 'preview' => 'color:#f9fafb; background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); border-radius:8px; backdrop-filter:blur(6px);'],
+                                    ];
+                                    ?>
+                                    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(175px, 1fr)); gap:8px;">
+                                        <?php foreach ($dt_btn_options as $opt_val => $opt_meta): $is_sel = ($cur_btn_dt === $opt_val); ?>
+                                        <label style="display:flex; flex-direction:column; gap:8px; padding:10px 12px; background:<?php echo $is_sel ? 'rgba(99,102,241,0.16)' : '#0f172a'; ?>; border:1.5px solid <?php echo $is_sel ? '#6366f1' : 'rgba(255,255,255,0.1)'; ?>; border-radius:8px; cursor:pointer; transition:all 0.15s ease;">
+                                            <div style="display:flex; align-items:center; gap:8px;">
+                                                <input type="radio" name="prontera_spa_options[catalogo_beta_header_button_style_dt]" value="<?php echo esc_attr($opt_val); ?>" <?php checked($is_sel); ?> onchange="this.closest('div[style*=grid]').querySelectorAll('label').forEach(function(l){l.style.borderColor='rgba(255,255,255,0.1)';l.style.background='#0f172a';}); this.closest('label').style.borderColor='#6366f1'; this.closest('label').style.background='rgba(99,102,241,0.16)'; if(typeof updateCBPreview==='function') updateCBPreview();" style="margin:0;">
+                                                <span style="font-size:12px; font-weight:600; color:#f9fafb;"><?php echo esc_html($opt_meta['label']); ?></span>
+                                            </div>
+                                            <div style="display:flex; align-items:center; justify-content:center; min-height:34px; background:#09090b; border-radius:6px; padding:4px 8px;">
+                                                <span style="display:inline-block; padding:5px 12px; font-size:11px; line-height:1; <?php echo esc_attr($opt_meta['preview']); ?>">Categoría</span>
+                                            </div>
+                                            <span style="font-size:10px; color:#9ca3af;"><?php echo esc_html($opt_meta['desc']); ?></span>
+                                        </label>
+                                        <?php endforeach; ?>
+                                    </div>
                                 </div>
                                 <div class="cb-admin-field">
                                     <label>Forma de las Píldoras / Botones</label>
@@ -5184,17 +5216,34 @@ class Koux_Catalogo_Beta {
                         <p style="color:#9ca3af; font-size:11px; margin-bottom:16px;">Dimensiones, paddings compactos, estilos de botones táctiles y comportamiento de colapso para celulares y pantallas reducidas (<= 640px).</p>
 
                         <div class="cb-admin-grid" style="margin-bottom:16px;">
-                            <div class="cb-admin-field">
-                                <label>Estilo Botones / Píldoras Mobile</label>
-                                <select name="prontera_spa_options[catalogo_beta_header_button_style_mb]" onchange="updateCBPreview()">
-                                    <option value="inherit" <?php selected(($d['catalogo_beta_header_button_style_mb'] ?? 'inherit'), 'inherit'); ?>>Heredar de Desktop</option>
-                                    <option value="text_glow" <?php selected(($d['catalogo_beta_header_button_style_mb'] ?? ''), 'text_glow'); ?>>Texto Luminoso (Contraste alto)</option>
-                                    <option value="minimal" <?php selected(($d['catalogo_beta_header_button_style_mb'] ?? ''), 'minimal'); ?>>🔤 Minimalista (Solo texto limpio - Recomendado)</option>
-                                    <option value="modern_uppercase" <?php selected(($d['catalogo_beta_header_button_style_mb'] ?? ''), 'modern_uppercase'); ?>>🔲 Rectangular Moderno (4px sobrio)</option>
-                                    <option value="outline_accent" <?php selected(($d['catalogo_beta_header_button_style_mb'] ?? ''), 'outline_accent'); ?>>🔳 Borde Acento Rectangular</option>
-                                    <option value="pill_solid" <?php selected(($d['catalogo_beta_header_button_style_mb'] ?? ''), 'pill_solid'); ?>>💊 Píldora Sólida Redondeada</option>
-                                    <option value="glass_morphism" <?php selected(($d['catalogo_beta_header_button_style_mb'] ?? ''), 'glass_morphism'); ?>>Translúcido Minimal (Fondo suave / Sin halo)</option>
-                                </select>
+                            <div class="cb-admin-field" style="grid-column: 1 / -1;">
+                                <label style="margin-bottom:8px; display:block;">Estilo Botones / Píldoras Mobile (hacé click para elegir)</label>
+                                <?php
+                                $cur_btn_mb = $d['catalogo_beta_header_button_style_mb'] ?? 'inherit';
+                                $mb_btn_options = [
+                                    'inherit'          => ['label' => 'Heredar de Desktop', 'desc' => 'Usa el mismo estilo', 'preview' => 'color:#a5b4fc; background:rgba(99,102,241,0.12); border:1px dashed #6366f1; border-radius:6px;'],
+                                    'text_glow'        => ['label' => 'Texto Luminoso', 'desc' => 'Contraste alto', 'preview' => 'color:#ffffff; background:transparent; border:1px solid transparent; font-weight:700; letter-spacing:0.04em;'],
+                                    'minimal'          => ['label' => 'Minimalista', 'desc' => 'Solo texto limpio', 'preview' => 'color:#f9fafb; background:transparent; border:1px solid transparent;'],
+                                    'modern_uppercase' => ['label' => 'Rectangular Moderno', 'desc' => '4px sobrio', 'preview' => 'color:#f9fafb; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.18); border-radius:4px; text-transform:uppercase; font-size:10px; letter-spacing:0.08em;'],
+                                    'outline_accent'   => ['label' => 'Borde Acento', 'desc' => 'Rectangular con borde', 'preview' => 'color:#c9a84c; background:transparent; border:1.5px solid #c9a84c; border-radius:4px;'],
+                                    'pill_solid'       => ['label' => 'Píldora Sólida', 'desc' => 'Redondeada clásica', 'preview' => 'color:#0a0a0a; background:#f9fafb; border:1px solid #f9fafb; border-radius:999px; font-weight:700;'],
+                                    'glass_morphism'   => ['label' => 'Translúcido Minimal', 'desc' => 'Fondo suave / Sin halo', 'preview' => 'color:#f9fafb; background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.22); border-radius:8px; backdrop-filter:blur(6px);'],
+                                ];
+                                ?>
+                                <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(175px, 1fr)); gap:8px;">
+                                    <?php foreach ($mb_btn_options as $opt_val => $opt_meta): $is_sel = ($cur_btn_mb === $opt_val); ?>
+                                    <label style="display:flex; flex-direction:column; gap:8px; padding:10px 12px; background:<?php echo $is_sel ? 'rgba(99,102,241,0.16)' : '#0f172a'; ?>; border:1.5px solid <?php echo $is_sel ? '#6366f1' : 'rgba(255,255,255,0.1)'; ?>; border-radius:8px; cursor:pointer; transition:all 0.15s ease;">
+                                        <div style="display:flex; align-items:center; gap:8px;">
+                                            <input type="radio" name="prontera_spa_options[catalogo_beta_header_button_style_mb]" value="<?php echo esc_attr($opt_val); ?>" <?php checked($is_sel); ?> onchange="this.closest('div[style*=grid]').querySelectorAll('label').forEach(function(l){l.style.borderColor='rgba(255,255,255,0.1)';l.style.background='#0f172a';}); this.closest('label').style.borderColor='#6366f1'; this.closest('label').style.background='rgba(99,102,241,0.16)'; if(typeof updateCBPreview==='function') updateCBPreview();" style="margin:0;">
+                                            <span style="font-size:12px; font-weight:600; color:#f9fafb;"><?php echo esc_html($opt_meta['label']); ?></span>
+                                        </div>
+                                        <div style="display:flex; align-items:center; justify-content:center; min-height:34px; background:#09090b; border-radius:6px; padding:4px 8px;">
+                                            <span style="display:inline-block; padding:5px 12px; font-size:11px; line-height:1; <?php echo esc_attr($opt_meta['preview']); ?>">Categoría</span>
+                                        </div>
+                                        <span style="font-size:10px; color:#9ca3af;"><?php echo esc_html($opt_meta['desc']); ?></span>
+                                    </label>
+                                    <?php endforeach; ?>
+                                </div>
                             </div>
                             <div class="cb-admin-field">
                                 <label>Altura Header Mobile (px)</label>
