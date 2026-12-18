@@ -54,6 +54,7 @@ class Koux_Catalogo_Beta {
         
         add_action('wp_ajax_koux_catalogo_add_to_cart',        [__CLASS__, 'ajax_add_to_cart']);
         add_action('wp_ajax_nopriv_koux_catalogo_add_to_cart', [__CLASS__, 'ajax_add_to_cart']);
+        add_action('wp_ajax_prontera_apply_command',           [__CLASS__, 'ajax_apply_command']);
 
         add_filter('woocommerce_add_to_cart_fragments', [__CLASS__, 'add_to_cart_fragments']);
         
@@ -2660,6 +2661,29 @@ class Koux_Catalogo_Beta {
         }
     }
 
+    public static function ajax_apply_command() {
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => 'Permisos insuficientes.'], 403);
+        }
+        check_ajax_referer('prontera_cmd_nonce', 'nonce');
+        $raw = isset($_POST['command']) ? wp_unslash($_POST['command']) : '';
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded) || empty($decoded)) {
+            wp_send_json_error(['message' => 'JSON inválido. Debe ser un objeto como {"clave": valor}.']);
+        }
+        $opts = get_option('prontera_spa_options', []);
+        if (!is_array($opts)) $opts = [];
+        $updated = [];
+        foreach ($decoded as $k => $v) {
+            $key = sanitize_key($k);
+            if ($key === '') continue;
+            $opts[$key] = is_string($v) ? sanitize_text_field($v) : $v;
+            $updated[] = $key;
+        }
+        update_option('prontera_spa_options', $opts);
+        wp_send_json_success(['updated' => $updated, 'message' => 'Aplicado correctamente (' . count($updated) . ' opciones). Recargando...']);
+    }
+
     public static function ajax_add_to_cart() {
         if (!headers_sent()) {
             header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
@@ -3536,6 +3560,16 @@ class Koux_Catalogo_Beta {
         };
         ?>
         <div class="cb-admin-wrap" data-active-category="<?php echo esc_attr($active_category); ?>">
+            <details style="margin:0 0 14px; background:#0f172a; border:1px solid rgba(99,102,241,0.35); border-radius:10px; padding:10px 14px;">
+                <summary style="cursor:pointer; font-size:12px; font-weight:700; color:#a5b4fc; user-select:none;">⚡ Área de Comandos (pegar JSON para aplicar opciones rápido)</summary>
+                <div style="margin-top:10px; display:flex; flex-direction:column; gap:8px;">
+                    <textarea id="cb-cmd-input" rows="4" placeholder='{"catalogo_beta_header_bg_static": "transparent", "catalogo_beta_header_border_bottom": false}' style="width:100%; font-family:monospace; font-size:12px; background:#09090b; color:#e5e7eb; border:1px solid #2d2d48; border-radius:6px; padding:8px;"></textarea>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <button type="button" id="cb-cmd-apply-btn" class="button button-primary" onclick="(function(){var txt=document.getElementById('cb-cmd-input').value.trim();var st=document.getElementById('cb-cmd-status');st.style.color='#9ca3af';st.textContent='Aplicando...';var fd=new FormData();fd.append('action','prontera_apply_command');fd.append('nonce','<?php echo esc_js(wp_create_nonce('prontera_cmd_nonce')); ?>');fd.append('command',txt);fetch(ajaxurl,{method:'POST',body:fd}).then(function(r){return r.json();}).then(function(res){if(res&&res.success){st.style.color='#34d399';st.textContent=res.data.message;setTimeout(function(){location.reload();},800);}else{st.style.color='#f87171';st.textContent=(res&&res.data&&res.data.message)||'Error al aplicar.';}}).catch(function(){st.style.color='#f87171';st.textContent='Error de red.';});})();">Aplicar Comando</button>
+                        <span id="cb-cmd-status" style="font-size:12px;"></span>
+                    </div>
+                </div>
+            </details>
             <form method="post" action="<?php echo esc_url($form_url); ?>" id="cb-admin-form">
                 <?php settings_fields('prontera_spa'); ?>
                 <input type="hidden" name="prontera_spa_options[_catalogo_form_submitted]" value="1">
