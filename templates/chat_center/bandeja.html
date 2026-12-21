@@ -9,7 +9,31 @@
 {% endblock %}
 
 {% block content %}
-<div class="h-[calc(100vh-130px)] min-h-[580px] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden font-sans">
+<!-- BARRA DE TABS UNIFICADOS DE CANALES Y PUBLICACIONES (CARGA LAZY) -->
+<div class="mb-3 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" id="chat-hub-tabs">
+    <button type="button" data-hub-tab="bandeja" onclick="window.switchChatHubTab('bandeja')"
+            class="chat-hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap inline-flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm cursor-pointer">
+        <i class="fas fa-comments"></i> <span>Bandeja Chat</span>
+    </button>
+    <button type="button" data-hub-tab="meta-pubs" onclick="window.switchChatHubTab('meta-pubs')"
+            class="chat-hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition whitespace-nowrap inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+        <i class="fab fa-instagram text-pink-500"></i> <span>Meta Publicaciones</span>
+    </button>
+    <button type="button" data-hub-tab="meta-ads" onclick="window.switchChatHubTab('meta-ads')"
+            class="chat-hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition whitespace-nowrap inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+        <i class="fas fa-bullhorn text-indigo-500"></i> <span>Meta Ads</span>
+    </button>
+    <button type="button" data-hub-tab="ml-pubs" onclick="window.switchChatHubTab('ml-pubs')"
+            class="chat-hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition whitespace-nowrap inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+        <i class="fas fa-handshake text-yellow-500"></i> <span>Publicaciones ML</span>
+    </button>
+    <button type="button" data-hub-tab="woo-pubs" onclick="window.switchChatHubTab('woo-pubs')"
+            class="chat-hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition whitespace-nowrap inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+        <i class="fab fa-wordpress text-purple-600"></i> <span>WordPress / Woo</span>
+    </button>
+</div>
+
+<div id="chat-hub-panel-bandeja" class="chat-hub-panel h-[calc(100vh-175px)] min-h-[540px] flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden font-sans">
 
     <!-- BARRA SUPERIOR DE CONTROL Y FILTROS -->
     <div class="px-4 py-3 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0">
@@ -314,6 +338,12 @@
     </div>
 </div>
 
+<!-- PANELES LAZY PARA LOS 4 TABS UNIFICADOS -->
+<div id="chat-hub-panel-meta-pubs" class="chat-hub-panel hidden" data-lazy-url="/partials/channels/meta-publicaciones"></div>
+<div id="chat-hub-panel-meta-ads" class="chat-hub-panel hidden" data-lazy-url="/partials/channels/meta-ads"></div>
+<div id="chat-hub-panel-ml-pubs" class="chat-hub-panel hidden" data-lazy-url="/partials/channels/ml-publicaciones"></div>
+<div id="chat-hub-panel-woo-pubs" class="chat-hub-panel hidden" data-lazy-url="/partials/channels/woo-publicaciones"></div>
+
 <!-- CSRF Token invisible para peticiones AJAX -->
 <div class="hidden">
     
@@ -333,6 +363,57 @@
     var currentOrigenRespuesta = 'human';
     var autoOpenedOnce = false;
     var chatEventSource = null;
+    var chatHubLoadedTabs = {};
+
+    window.kouxReloadMlPubs = function(rootEl, qVal, estVal) {
+        var box = (rootEl && rootEl.parentElement) || document.getElementById('chat-hub-panel-ml-pubs');
+        if (!box) return;
+        var params = new URLSearchParams({ q: qVal || '', estado: estVal || 'all' });
+        fetch('/partials/channels/ml-publicaciones?' + params.toString(), { credentials: 'same-origin' })
+            .then(function(r) { return r.text(); })
+            .then(function(html) { box.innerHTML = html; })
+            .catch(function() { box.innerHTML = '<div class="p-6 text-center text-xs text-rose-500">Error cargando publicaciones ML.</div>'; });
+    };
+
+    window.kouxReloadWooPubs = function(rootEl, qVal, estVal) {
+        var box = (rootEl && rootEl.parentElement) || document.getElementById('chat-hub-panel-woo-pubs');
+        if (!box) return;
+        var params = new URLSearchParams({ q: qVal || '', estado: estVal || 'all' });
+        fetch('/partials/channels/woo-publicaciones?' + params.toString(), { credentials: 'same-origin' })
+            .then(function(r) { return r.text(); })
+            .then(function(html) { box.innerHTML = html; })
+            .catch(function() { box.innerHTML = '<div class="p-6 text-center text-xs text-rose-500">Error cargando publicaciones WooCommerce.</div>'; });
+    };
+
+    window.switchChatHubTab = function(tabKey) {
+        document.querySelectorAll('.chat-hub-panel').forEach(function(p) {
+            p.classList.toggle('hidden', p.id !== ('chat-hub-panel-' + tabKey));
+        });
+        document.querySelectorAll('.chat-hub-tab-btn').forEach(function(btn) {
+            var isAct = btn.getAttribute('data-hub-tab') === tabKey;
+            if (isAct) {
+                btn.className = 'chat-hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap inline-flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm cursor-pointer';
+            } else {
+                btn.className = 'chat-hub-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold transition whitespace-nowrap inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer';
+            }
+        });
+        if (tabKey !== 'bandeja' && !chatHubLoadedTabs[tabKey]) {
+            var panel = document.getElementById('chat-hub-panel-' + tabKey);
+            var url = panel && panel.getAttribute('data-lazy-url');
+            if (panel && url) {
+                panel.innerHTML = '<div class="koux-card p-8 text-center text-xs text-slate-500"><i class="fas fa-spinner fa-spin text-indigo-500 text-lg mb-2"></i><div>Cargando…</div></div>';
+                fetch(url, { credentials: 'same-origin' })
+                    .then(function(r) { return r.ok ? r.text() : Promise.reject(r.status); })
+                    .then(function(html) {
+                        panel.innerHTML = html;
+                        chatHubLoadedTabs[tabKey] = true;
+                    })
+                    .catch(function() {
+                        panel.innerHTML = '<div class="koux-card p-6 text-center text-xs text-rose-500">No se pudo cargar este panel.</div>';
+                    });
+            }
+        }
+    };
     var debounceTimer = null;
 
     var csrfToken = document.querySelector('input[name=csrfmiddlewaretoken]')?.value || '';

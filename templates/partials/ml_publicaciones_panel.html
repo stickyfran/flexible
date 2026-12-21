@@ -1,0 +1,109 @@
+<div class="space-y-3" data-ml-pubs-root>
+    <div class="koux-card p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-bold uppercase tracking-wide flex items-center gap-1.5">
+                <i class="fas fa-boxes text-yellow-500"></i> Publicaciones Mercado Libre
+            </span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800">{{ stats.total }} total</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300">{{ stats.activos }} activas</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">{{ stats.pausados }} pausadas</span>
+            {% if stats.desfasados > 0 %}
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300">{{ stats.desfasados }} con dif. precio</span>
+            {% endif %}
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+            <input type="text" value="{{ q }}" placeholder="Buscar MLA, modelo o SKU..."
+                   onkeydown="if(event.key==='Enter'){event.preventDefault();window.kouxReloadMlPubs && window.kouxReloadMlPubs(this.closest('[data-ml-pubs-root]'), this.value, '{{ estado }}');}"
+                   class="koux-input px-2.5 py-1 text-xs w-48">
+            <select onchange="window.kouxReloadMlPubs && window.kouxReloadMlPubs(this.closest('[data-ml-pubs-root]'), '{{ q }}', this.value)"
+                    class="koux-input px-2 py-1 text-xs">
+                <option value="all" {% if estado == 'all' %}selected{% endif %}>Todos</option>
+                <option value="active" {% if estado == 'active' %}selected{% endif %}>Activas</option>
+                <option value="paused" {% if estado == 'paused' %}selected{% endif %}>Pausadas</option>
+                <option value="diff" {% if estado == 'diff' %}selected{% endif %}>Dif. precio</option>
+            </select>
+            <form method="post" action="/ml/publicaciones/push-precios" class="inline">
+                <button type="submit" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold cursor-pointer">
+                    <i class="fas fa-tags mr-1"></i>Push Precios
+                </button>
+            </form>
+            <a href="/ml/pendientes" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">
+                <i class="fas fa-link mr-1"></i>Vincular ({{ stats.pending_vinculo }})
+            </a>
+        </div>
+    </div>
+
+    <div class="koux-card overflow-hidden">
+        {% if items %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-800 text-[10px] uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                        <th class="px-3 py-2 text-left">Publicación / Modelo</th>
+                        <th class="px-3 py-2 text-center">Estado</th>
+                        <th class="px-3 py-2 text-center">Stock Local / ML</th>
+                        <th class="px-3 py-2 text-right">Precio Koux</th>
+                        <th class="px-3 py-2 text-right">Precio ML</th>
+                        <th class="px-3 py-2 text-right">Comisión (~14%)</th>
+                        <th class="px-3 py-2 text-right">Neto / Margen</th>
+                        <th class="px-3 py-2 text-right">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    {% for it in items %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td class="px-3 py-2">
+                            <div class="flex items-center gap-2.5">
+                                {% if it.imagen_url %}
+                                <img src="{{ it.imagen_url }}" alt="" class="w-9 h-9 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0">
+                                {% else %}
+                                <div class="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 shrink-0"><i class="fas fa-tshirt"></i></div>
+                                {% endif %}
+                                <div class="min-w-0">
+                                    <div class="font-bold text-slate-800 dark:text-slate-100 truncate max-w-[260px]">{{ it.titulo }}</div>
+                                    <div class="text-[10px] text-slate-500 flex items-center gap-1.5 flex-wrap">
+                                        <span class="font-mono font-semibold text-amber-600">{{ it.ml_item_id }}</span>
+                                        <span>·</span>
+                                        <a href="/modelos/{{ it.modelo_id }}" class="text-indigo-600 hover:underline font-semibold">{{ it.modelo_nombre }}</a>
+                                        {% if it.sku %}<span class="font-mono">SKU {{ it.sku }}</span>{% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-3 py-2 text-center whitespace-nowrap">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {% if it.is_active %}bg-emerald-100 text-emerald-700{% else %}bg-amber-100 text-amber-700{% endif %}">
+                                {{ it.ml_status }}
+                            </span>
+                        </td>
+                        <td class="px-3 py-2 text-center whitespace-nowrap font-mono">
+                            <span class="font-bold {% if it.stock_local > 0 %}text-emerald-600{% else %}text-rose-500{% endif %}">{{ it.stock_local }}</span>
+                            <span class="text-slate-400">/</span>
+                            <span>{{ it.ml_stock }}</span>
+                        </td>
+                        <td class="px-3 py-2 text-right font-mono whitespace-nowrap">${{ it.precio_koux|pesos }}</td>
+                        <td class="px-3 py-2 text-right font-mono font-bold whitespace-nowrap {% if it.price_diff %}text-rose-600{% endif %}">${{ it.ml_price|pesos }}</td>
+                        <td class="px-3 py-2 text-right font-mono text-slate-500 whitespace-nowrap">-${{ it.comision_ml|pesos }}</td>
+                        <td class="px-3 py-2 text-right font-mono whitespace-nowrap">
+                            <span class="font-bold text-emerald-600">${{ it.neto_ml|pesos }}</span>
+                            <span class="text-[10px] text-slate-400 ml-1">({{ it.margen_pct }}%)</span>
+                        </td>
+                        <td class="px-3 py-2 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-2">
+                                <a href="/modelos/{{ it.modelo_id }}" class="text-indigo-600 hover:underline font-semibold">Modelo</a>
+                                {% if it.permalink %}
+                                <a href="{{ it.permalink }}" target="_blank" rel="noopener" class="text-amber-600 hover:text-amber-700" title="Abrir en Mercado Libre"><i class="fas fa-external-link-alt"></i></a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-8 text-center text-xs text-slate-500">
+            No hay publicaciones vinculadas con estos filtros. Podés vincular desde <a href="/ml/pendientes" class="text-indigo-600 font-bold hover:underline">Pendientes ML</a>.
+        </div>
+        {% endif %}
+    </div>
+</div>

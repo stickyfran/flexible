@@ -186,12 +186,11 @@
         </div>
     </div>
 
-    <!-- PANEL 2: PUBLICACIONES -->
+    <!-- PANEL 2: PUBLICACIONES (cargado dinámicamente 1:1 con Python, compartido con /chat) -->
     <div id="ml-panel-publicaciones" class="ml-tab-panel hidden">
-        <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-6 text-center text-xs text-slate-500">
-            <a href="/ml/precios" class="inline-flex items-center gap-2 btn-action-indigo px-4 py-2 rounded-xl font-bold">
-                <i class="fas fa-boxes"></i> Ver Publicaciones Vinculadas
-            </a>
+        <div id="ml-publications-container" class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-8 text-center text-xs text-slate-500">
+            <i class="fas fa-spinner fa-spin text-yellow-500 text-lg mb-2"></i>
+            <div>Cargando publicaciones de Mercado Libre…</div>
         </div>
     </div>
 
@@ -326,11 +325,28 @@
             <div class="divide-y divide-slate-100 dark:divide-slate-800">
                 {% for q in questions %}
                 <div class="p-4 flex flex-col gap-2">
-                    <div class="flex justify-between text-xs">
-                        <span class="font-bold text-indigo-600">{{ q.ml_item_id }}</span>
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div class="flex items-center gap-2">
+                            <span class="font-mono font-bold text-indigo-600">{{ q.ml_item_id }}</span>
+                            {% if q.ml_item_title %}<span class="font-semibold text-slate-700 dark:text-slate-200">{{ q.ml_item_title }}</span>{% endif %}
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {% if q.status|lower == 'unanswered' %}bg-amber-100 text-amber-800{% else %}bg-emerald-100 text-emerald-700{% endif %}">
+                                {% if q.status|lower == 'unanswered' %}Sin responder{% else %}Respondida{% endif %}
+                            </span>
+                        </div>
                         <span class="text-[11px] text-slate-400">{{ q.date_created|default("—") }}</span>
                     </div>
                     <div class="bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs">{{ q.question_text }}</div>
+                    {% if q.answer_text %}
+                    <div class="bg-emerald-50/70 dark:bg-emerald-950/30 px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200">
+                        <i class="fas fa-reply mr-1"></i> {{ q.answer_text }}
+                    </div>
+                    {% else %}
+                    <div class="flex items-center justify-end">
+                        <a href="/chat" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold inline-flex items-center gap-1">
+                            <i class="fas fa-reply"></i> Responder en Chat
+                        </a>
+                    </div>
+                    {% endif %}
                 </div>
                 {% endfor %}
             </div>
@@ -386,6 +402,17 @@
         });
     });
 
+    var mlPubsLoaded = false;
+    window.kouxReloadMlPubs = function(rootEl, qVal, estVal) {
+        var box = (rootEl && rootEl.parentElement) || document.getElementById('ml-publications-container');
+        if (!box) return;
+        var params = new URLSearchParams({ q: qVal || '', estado: estVal || 'all' });
+        fetch('/partials/channels/ml-publicaciones?' + params.toString(), { credentials: 'same-origin' })
+            .then(function(r) { return r.text(); })
+            .then(function(html) { box.innerHTML = html; mlPubsLoaded = true; })
+            .catch(function() { box.innerHTML = '<div class="p-6 text-center text-xs text-rose-500">Error cargando publicaciones.</div>'; });
+    };
+
     window.switchMlTab = function(tab) {
         const activeCls = ['is-active', 'bg-yellow-500', 'text-white', 'shadow-xs', 'font-bold'];
         const inactiveCls = ['text-slate-600', 'dark:text-slate-300', 'hover:bg-yellow-200', 'hover:text-yellow-900', 'font-semibold'];
@@ -399,6 +426,9 @@
         });
         const filters = document.getElementById('ordersHeaderFilters');
         if (filters) filters.classList.toggle('hidden', tab !== 'orders');
+        if (tab === 'publicaciones' && !mlPubsLoaded) {
+            window.kouxReloadMlPubs(null, '', 'all');
+        }
     };
 
     var urlVista = new URLSearchParams(window.location.search).get('vista');

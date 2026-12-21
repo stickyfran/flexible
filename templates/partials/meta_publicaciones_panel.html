@@ -1,0 +1,80 @@
+<div class="space-y-3">
+    <div class="koux-card p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-bold uppercase tracking-wide flex items-center gap-1.5">
+                <i class="fab fa-instagram text-pink-500"></i> Meta Suite — Publicaciones Orgánicas (IG / FB)
+            </span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800">{{ publicaciones|length }} publicaciones</span>
+            {% if not meta_configured %}
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Token Meta sin configurar</span>
+            {% endif %}
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+            <a href="/meta/publicaciones/nueva" class="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
+                <i class="fas fa-plus"></i> Nueva Publicación
+            </a>
+            <a href="/meta/publicaciones" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+                Vista completa
+            </a>
+            <a href="/meta/configuracion" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+                <i class="fas fa-cog"></i> Config Meta
+            </a>
+        </div>
+    </div>
+
+    <div class="koux-card overflow-hidden">
+        {% if publicaciones %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-800 text-[10px] uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                        <th class="px-3 py-2 text-left">Red / Copy</th>
+                        <th class="px-3 py-2 text-center">Estado</th>
+                        <th class="px-3 py-2 text-left">Programada / Fecha</th>
+                        <th class="px-3 py-2 text-right">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    {% for p in publicaciones %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td class="px-3 py-2">
+                            <div class="flex items-center gap-2.5">
+                                {% if p.media_url %}
+                                <img src="{{ p.media_url }}" alt="" class="w-9 h-9 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0">
+                                {% endif %}
+                                <div class="min-w-0">
+                                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase bg-pink-100 text-pink-700 mr-1">{{ p.plataforma }}</span>
+                                    <span class="font-semibold text-slate-800 dark:text-slate-100">{{ p.caption|default("(Sin copy)") }}</span>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-3 py-2 text-center whitespace-nowrap">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold {% if p.estado == 'publicado' %}bg-emerald-100 text-emerald-700{% elif p.estado == 'error' %}bg-rose-100 text-rose-700{% else %}bg-amber-100 text-amber-700{% endif %}">
+                                {{ p.estado }}
+                            </span>
+                        </td>
+                        <td class="px-3 py-2 text-slate-500 whitespace-nowrap">{{ p.programada_para|default(p.creado_en) }}</td>
+                        <td class="px-3 py-2 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1.5">
+                                {% if p.estado != 'publicado' %}
+                                <form method="post" action="/meta/publicaciones/{{ p.id }}/publicar" class="inline">
+                                    <button type="submit" class="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer">Publicar</button>
+                                </form>
+                                {% endif %}
+                                <form method="post" action="/meta/publicaciones/{{ p.id }}/eliminar" class="inline" onsubmit="return confirm('¿Eliminar publicación?')">
+                                    <button type="submit" class="px-2 py-1 rounded bg-rose-50 text-rose-600 hover:bg-rose-100 text-[10px] font-bold cursor-pointer">Eliminar</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-8 text-center text-xs text-slate-500">
+            Todavía no hay publicaciones orgánicas creadas. <a href="/meta/publicaciones/nueva" class="text-pink-600 font-bold hover:underline">Crear primera publicación</a>.
+        </div>
+        {% endif %}
+    </div>
+</div>

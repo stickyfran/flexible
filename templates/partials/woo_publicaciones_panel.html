@@ -1,0 +1,95 @@
+<div class="space-y-3" data-woo-pubs-root>
+    <div class="koux-card p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs font-bold uppercase tracking-wide flex items-center gap-1.5">
+                <i class="fab fa-wordpress text-purple-600"></i> Publicaciones WordPress / WooCommerce
+            </span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800">{{ stats.total }} modelos</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300">{{ stats.vinculados }} vinculados</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300">{{ stats.sin_vincular }} sin vincular</span>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+            <input type="text" value="{{ q }}" placeholder="Buscar modelo o SKU..."
+                   onkeydown="if(event.key==='Enter'){event.preventDefault();window.kouxReloadWooPubs && window.kouxReloadWooPubs(this.closest('[data-woo-pubs-root]'), this.value, '{{ estado }}');}"
+                   class="koux-input px-2.5 py-1 text-xs w-44">
+            <select onchange="window.kouxReloadWooPubs && window.kouxReloadWooPubs(this.closest('[data-woo-pubs-root]'), '{{ q }}', this.value)"
+                    class="koux-input px-2 py-1 text-xs">
+                <option value="all" {% if estado == 'all' %}selected{% endif %}>Todos</option>
+                <option value="linked" {% if estado == 'linked' %}selected{% endif %}>Vinculados Woo</option>
+                <option value="unlinked" {% if estado == 'unlinked' %}selected{% endif %}>Sin vincular</option>
+            </select>
+            <form method="post" action="/woo/push-precios" class="inline">
+                <button type="submit" class="px-2.5 py-1 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold cursor-pointer">
+                    <i class="fas fa-tags mr-1"></i>Push Precios Woo
+                </button>
+            </form>
+            <form method="post" action="/importaciones/woocommerce/pull-live" class="inline">
+                <button type="submit" class="px-2.5 py-1 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer">
+                    <i class="fas fa-sync-alt mr-1"></i>Sync Live
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="koux-card overflow-hidden">
+        {% if items %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-800 text-[10px] uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                        <th class="px-3 py-2 text-left">Modelo / SKU</th>
+                        <th class="px-3 py-2 text-center">Estado Woo</th>
+                        <th class="px-3 py-2 text-center">Stock Local</th>
+                        <th class="px-3 py-2 text-right">Precio Koux</th>
+                        <th class="px-3 py-2 text-right">Precio Web / Woo</th>
+                        <th class="px-3 py-2 text-right">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    {% for it in items %}
+                    <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                        <td class="px-3 py-2">
+                            <div class="flex items-center gap-2.5">
+                                {% if it.imagen_url %}
+                                <img src="{{ it.imagen_url }}" alt="" class="w-9 h-9 rounded-lg object-cover border border-slate-200 dark:border-slate-700 shrink-0">
+                                {% else %}
+                                <div class="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 shrink-0"><i class="fab fa-wordpress"></i></div>
+                                {% endif %}
+                                <div class="min-w-0">
+                                    <div class="font-bold text-slate-800 dark:text-slate-100 truncate max-w-[260px]">{{ it.nombre }}</div>
+                                    <div class="text-[10px] text-slate-500 flex items-center gap-1.5">
+                                        {% if it.sku %}<span class="font-mono">SKU {{ it.sku }}</span>{% endif %}
+                                        {% if it.woo_sku %}<span class="font-mono text-purple-600">Woo: {{ it.woo_sku }}</span>{% endif %}
+                                        {% if it.color or it.talle %}<span>{{ it.color }} {{ it.talle }}</span>{% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="px-3 py-2 text-center whitespace-nowrap">
+                            {% if it.is_linked %}
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-700">ID #{{ it.woo_id }}</span>
+                            {% else %}
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-500">Sin vincular</span>
+                            {% endif %}
+                        </td>
+                        <td class="px-3 py-2 text-center font-mono font-bold {% if it.stock_local > 0 %}text-emerald-600{% else %}text-rose-500{% endif %}">{{ it.stock_local }}</td>
+                        <td class="px-3 py-2 text-right font-mono">${{ it.precio_koux|pesos }}</td>
+                        <td class="px-3 py-2 text-right font-mono font-bold">${{ it.precio_woo|pesos }}</td>
+                        <td class="px-3 py-2 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-2">
+                                <a href="/modelos/{{ it.id }}" class="text-indigo-600 hover:underline font-semibold">Editar</a>
+                                {% if it.admin_url %}
+                                <a href="{{ it.admin_url }}" target="_blank" rel="noopener" class="text-purple-600 hover:text-purple-700" title="Abrir en WP Admin"><i class="fas fa-external-link-alt"></i></a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-8 text-center text-xs text-slate-500">No se encontraron modelos con ese filtro.</div>
+        {% endif %}
+    </div>
+</div>

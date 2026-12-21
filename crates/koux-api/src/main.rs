@@ -1,4 +1,5 @@
 mod cache;
+mod channels_routes;
 mod chat2_routes;
 mod correo_routes;
 mod meta_routes;
@@ -15365,9 +15366,13 @@ async fn ui_importaciones_ml(State(st): State<AppState>) -> Result<Html<String>,
     }
 
     let claims_rows = sqlx::query(
-        "SELECT ml_claim_id, ml_order_id, pedido_id, COALESCE(claim_type, 'Reclamo') AS claim_type, \
-         COALESCE(status, 'open') AS status, DATE_FORMAT(date_created, '%d/%m/%Y %H:%i') AS fecha \
-         FROM ventas_mlorderclaim ORDER BY id DESC LIMIT 50",
+        "SELECT c.ml_claim_id, c.ml_order_id, c.pedido_id, COALESCE(c.claim_type, 'Reclamo') AS claim_type, \
+         COALESCE(c.status, 'open') AS status, DATE_FORMAT(c.date_created, '%d/%m/%Y %H:%i') AS fecha, \
+         COALESCE(cl.nombre, '') AS cliente_nombre \
+         FROM ventas_mlorderclaim c \
+         LEFT JOIN ventas_pedido p ON p.id = c.pedido_id \
+         LEFT JOIN ventas_cliente cl ON cl.id = p.cliente_id \
+         ORDER BY c.id DESC LIMIT 80",
     )
     .fetch_all(&st.pool)
     .await
@@ -15379,6 +15384,7 @@ async fn ui_importaciones_ml(State(st): State<AppState>) -> Result<Html<String>,
                 "ml_claim_id": r.try_get::<String, _>("ml_claim_id").unwrap_or_default(),
                 "ml_order_id": r.try_get::<String, _>("ml_order_id").unwrap_or_default(),
                 "pedido_id": r.try_get::<Option<i64>, _>("pedido_id").ok().flatten(),
+                "cliente_nombre": r.try_get::<String, _>("cliente_nombre").unwrap_or_default(),
                 "claim_type": r.try_get::<String, _>("claim_type").unwrap_or_default(),
                 "status": r.try_get::<String, _>("status").unwrap_or_default(),
                 "date_created": r.try_get::<Option<String>, _>("fecha").ok().flatten(),
@@ -15387,9 +15393,11 @@ async fn ui_importaciones_ml(State(st): State<AppState>) -> Result<Html<String>,
         .collect();
 
     let msg_rows = sqlx::query(
-        "SELECT pedido_id, COALESCE(sender_name, 'Comprador') AS sender_name, \
-         COALESCE(message_text, '') AS message_text, DATE_FORMAT(date_created, '%d/%m/%Y %H:%i') AS fecha \
-         FROM ventas_mlordermessage ORDER BY id DESC LIMIT 50",
+        "SELECT pedido_id, COALESCE(ml_order_id, '') AS ml_order_id, \
+         COALESCE(sender_name, 'Comprador') AS sender_name, COALESCE(sender_role, '') AS sender_role, \
+         is_unread, COALESCE(message_text, '') AS message_text, \
+         DATE_FORMAT(date_created, '%d/%m/%Y %H:%i') AS fecha \
+         FROM ventas_mlordermessage ORDER BY id DESC LIMIT 80",
     )
     .fetch_all(&st.pool)
     .await
@@ -15399,7 +15407,10 @@ async fn ui_importaciones_ml(State(st): State<AppState>) -> Result<Html<String>,
         .map(|r| {
             serde_json::json!({
                 "pedido_id": r.try_get::<Option<i64>, _>("pedido_id").ok().flatten(),
+                "ml_order_id": r.try_get::<String, _>("ml_order_id").unwrap_or_default(),
                 "sender_name": r.try_get::<String, _>("sender_name").unwrap_or_default(),
+                "sender_role": r.try_get::<String, _>("sender_role").unwrap_or_default(),
+                "is_unread": r.try_get::<i8, _>("is_unread").unwrap_or(0) != 0,
                 "message_text": r.try_get::<String, _>("message_text").unwrap_or_default(),
                 "date_created": r.try_get::<Option<String>, _>("fecha").ok().flatten(),
             })
@@ -15407,9 +15418,11 @@ async fn ui_importaciones_ml(State(st): State<AppState>) -> Result<Html<String>,
         .collect();
 
     let q_rows = sqlx::query(
-        "SELECT COALESCE(ml_item_id, '') AS ml_item_id, COALESCE(question_text, '') AS question_text, \
+        "SELECT id, COALESCE(ml_question_id, '') AS ml_question_id, COALESCE(ml_item_id, '') AS ml_item_id, \
+         COALESCE(ml_item_title, '') AS ml_item_title, COALESCE(question_text, '') AS question_text, \
+         COALESCE(answer_text, '') AS answer_text, COALESCE(status, 'UNANSWERED') AS status, \
          DATE_FORMAT(DATE_SUB(date_created, INTERVAL 3 HOUR), '%d/%m/%Y %H:%i') AS fecha \
-         FROM ventas_mlquestion WHERE status = 'UNANSWERED' ORDER BY id DESC LIMIT 50",
+         FROM ventas_mlquestion ORDER BY (CASE WHEN LOWER(status) = 'unanswered' THEN 0 ELSE 1 END) ASC, id DESC LIMIT 80",
     )
     .fetch_all(&st.pool)
     .await
@@ -15418,8 +15431,13 @@ async fn ui_importaciones_ml(State(st): State<AppState>) -> Result<Html<String>,
         .into_iter()
         .map(|r| {
             serde_json::json!({
+                "id": r.try_get::<i64, _>("id").unwrap_or(0),
+                "ml_question_id": r.try_get::<String, _>("ml_question_id").unwrap_or_default(),
                 "ml_item_id": r.try_get::<String, _>("ml_item_id").unwrap_or_default(),
+                "ml_item_title": r.try_get::<String, _>("ml_item_title").unwrap_or_default(),
                 "question_text": r.try_get::<String, _>("question_text").unwrap_or_default(),
+                "answer_text": r.try_get::<String, _>("answer_text").unwrap_or_default(),
+                "status": r.try_get::<String, _>("status").unwrap_or_default(),
                 "date_created": r.try_get::<Option<String>, _>("fecha").ok().flatten(),
             })
         })
@@ -18108,6 +18126,12 @@ async fn main() -> Result<()> {
         .route("/usuarios/perfil", get(ui_perfil))
         .route("/usuarios/perfil/pin", post(pin_routes::ui_perfil_pin_post))
         .route("/usuarios/{id}/pin", post(pin_routes::ui_admin_usuario_pin_post))
+        .route("/api/channels/ml-publicaciones", get(channels_routes::api_channels_ml_publicaciones))
+        .route("/partials/channels/ml-publicaciones", get(channels_routes::partial_channels_ml_publicaciones))
+        .route("/api/channels/woo-publicaciones", get(channels_routes::api_channels_woo_publicaciones))
+        .route("/partials/channels/woo-publicaciones", get(channels_routes::partial_channels_woo_publicaciones))
+        .route("/partials/channels/meta-publicaciones", get(channels_routes::partial_channels_meta_publicaciones))
+        .route("/partials/channels/meta-ads", get(channels_routes::partial_channels_meta_ads))
         .route("/chat/api/conversaciones/{id}/sugerir-respuesta/", post(chat2_routes::api_chat_sugerir_respuesta_post))
         .route("/chat/api/auto-reply-rules", get(chat2_routes::api_chat_autoreply_rules_get).post(chat2_routes::api_chat_autoreply_rules_post))
         .route("/chat/api/stream", get(chat2_routes::api_chat_stream))
