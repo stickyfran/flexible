@@ -675,7 +675,22 @@
         }
         return emptyHtml;
     }
-    function kouxRefreshHeaderIntegrations() {
+    function kouxApplyIntegHtml(mlHtml, wooHtml) {
+        var mlTxt = document.getElementById('ml-header-text');
+        var wooTxt = document.getElementById('woo-header-text');
+        var mlTxtM = document.getElementById('ml-header-text-mobile');
+        var wooTxtM = document.getElementById('woo-header-text-mobile');
+        if (mlTxt && mlHtml) mlTxt.innerHTML = mlHtml;
+        if (mlTxtM && mlHtml) mlTxtM.innerHTML = mlHtml;
+        if (wooTxt && wooHtml) wooTxt.innerHTML = wooHtml;
+        if (wooTxtM && wooHtml) wooTxtM.innerHTML = wooHtml;
+    }
+    function kouxRefreshHeaderIntegrations(force) {
+        var cache = window.__kouxIntegCache;
+        if (cache && cache.mlHtml && cache.wooHtml) {
+            kouxApplyIntegHtml(cache.mlHtml, cache.wooHtml);
+            if (!force && (Date.now() - cache.ts) < 8000) return;
+        }
         var mlTxt = document.getElementById('ml-header-text');
         var wooTxt = document.getElementById('woo-header-text');
         var mlTxtM = document.getElementById('ml-header-text-mobile');
@@ -697,10 +712,8 @@
                 var wooHtml = kouxBuildIntegHtml({
                     toShip: woo.to_ship || 0
                 }, '<span class="inline-flex items-center gap-1"><i class="fab fa-wordpress text-[10px]"></i> No hay acciones para realizar en WooCommerce</span>');
-                if (mlTxt) mlTxt.innerHTML = mlHtml;
-                if (mlTxtM) mlTxtM.innerHTML = mlHtml;
-                if (wooTxt) wooTxt.innerHTML = wooHtml;
-                if (wooTxtM) wooTxtM.innerHTML = wooHtml;
+                window.__kouxIntegCache = { mlHtml: mlHtml, wooHtml: wooHtml, ts: Date.now() };
+                kouxApplyIntegHtml(mlHtml, wooHtml);
             })
             .catch(function() {});
     }
@@ -710,16 +723,17 @@
             var cur = document.documentElement.getAttribute('data-theme');
             if (cur) sel.value = cur;
         }
-        kouxRefreshHeaderIntegrations();
+        kouxRefreshHeaderIntegrations(true);
     });
     document.body.addEventListener('htmx:afterSettle', function() {
-        kouxRefreshHeaderIntegrations();
+        kouxRefreshHeaderIntegrations(false);
     });
     document.body.addEventListener('htmx:configRequest', function(evt) {
         var m = document.cookie.match(/(?:^|;\s*)koux_csrf=([^;]+)/);
         if (m) evt.detail.headers['X-CSRFToken'] = decodeURIComponent(m[1]);
     });
     var _kouxBarTimer = null;
+    var _kouxBarDelayTimer = null;
     document.body.addEventListener('htmx:beforeRequest', function(evt) {
         if (!evt.detail || !evt.detail.boosted) return;
         closeMobileSidebar();
@@ -727,20 +741,57 @@
         if (reqPath) {
             kouxHighlightNav(reqPath.split('?')[0]);
         }
-        var mainEl = document.getElementById('main-content');
-        if (mainEl) mainEl.classList.add('koux-leaving');
         var bar = document.getElementById('koux-nav-progress');
         if (bar) {
             clearTimeout(_kouxBarTimer);
-            bar.style.transition = 'none';
-            bar.style.width = '0%';
-            bar.style.opacity = '1';
-            requestAnimationFrame(function() {
-                bar.style.transition = 'width 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease';
-                bar.style.width = '72%';
-            });
+            clearTimeout(_kouxBarDelayTimer);
+            // Solo mostrar barra si la navegación tarda >140ms (cero parpadeo en respuestas cacheadas)
+            _kouxBarDelayTimer = setTimeout(function() {
+                bar.style.transition = 'none';
+                bar.style.width = '0%';
+                bar.style.opacity = '1';
+                requestAnimationFrame(function() {
+                    bar.style.transition = 'width 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease';
+                    bar.style.width = '72%';
+                });
+            }, 140);
         }
     });
+    document.body.addEventListener('htmx:afterSwap', function(evt) {
+        clearTimeout(_kouxBarDelayTimer);
+        var mainEl = document.getElementById('main-content');
+        if (mainEl) {
+            mainEl.classList.add('koux-enter');
+            requestAnimationFrame(function() {
+                mainEl.classList.remove('koux-enter');
+            });
+        }
+        if (window.__kouxIntegCache) {
+            kouxApplyIntegHtml(window.__kouxIntegCache.mlHtml, window.__kouxIntegCache.wooHtml);
+        }
+    });
+    // Prefetch inteligente (mouseenter en desktop, touchstart en móvil) para calentar ReactiveCache
+    (function initKouxPrefetch() {
+        if (window.__kouxPrefetchBound) return;
+        window.__kouxPrefetchBound = true;
+        var seen = {};
+        var lastAt = 0;
+        function maybePrefetch(evt) {
+            var a = evt.target && evt.target.closest ? evt.target.closest('#sidebar a[href], #bottom-nav a[href]') : null;
+            if (!a) return;
+            if (a.getAttribute('hx-boost') === 'false' || a.hasAttribute('download') || a.target === '_blank') return;
+            var href = a.getAttribute('href') || '';
+            if (!href || href.charAt(0) !== '/' || href.indexOf('/logout') === 0 || href.indexOf('/imprimir') !== -1 || href.indexOf('/etiqueta') !== -1) return;
+            var now = Date.now();
+            if (now - lastAt < 120) return;
+            if (seen[href] && (now - seen[href]) < 25000) return;
+            lastAt = now;
+            seen[href] = now;
+            fetch(href, { credentials: 'same-origin', headers: { 'X-Koux-Prefetch': '1' } }).catch(function() {});
+        }
+        document.addEventListener('mouseenter', maybePrefetch, true);
+        document.addEventListener('touchstart', maybePrefetch, { passive: true, capture: true });
+    })();
     function finishNavProgress() {
         var mainEl = document.getElementById('main-content');
         if (mainEl) mainEl.classList.remove('koux-leaving');

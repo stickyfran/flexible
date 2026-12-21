@@ -230,6 +230,17 @@ async fn require_auth(State(st): State<AppState>, mut req: Request, next: Next) 
         .into_response()
 }
 
+async fn static_cache_headers_mw(req: Request, next: Next) -> Response {
+    let mut resp = next.run(req).await;
+    if resp.status().is_success() {
+        resp.headers_mut().insert(
+            axum::http::header::CACHE_CONTROL,
+            axum::http::HeaderValue::from_static("public, max-age=31536000, immutable"),
+        );
+    }
+    resp
+}
+
 async fn reactive_cache_invalidation_mw(
     State(st): State<AppState>,
     req: Request,
@@ -237,6 +248,82 @@ async fn reactive_cache_invalidation_mw(
 ) -> Response {
     let method = req.method().clone();
     let path = req.uri().path().to_string();
+
+    // 1) Lecturas GET cacheables por usuario + URI completa (sin cruzar datos entre usuarios)
+    if method == axum::http::Method::GET {
+        if let Some(tags) = cache::tags_for_read_path(&path) {
+            let uid = req
+                .extensions()
+                .get::<AuthSession>()
+                .map(|s| s.user_id)
+                .unwrap_or(0);
+            let cache_key = format!("http:{uid}:{}", req.uri());
+
+            if let Some(cached) = st.cache.try_get_fresh(&cache_key) {
+                if cached.len() >= 2 {
+                    let ct_len = u16::from_be_bytes([cached[0], cached[1]]) as usize;
+                    if cached.len() >= 2 + ct_len {
+                        let ct = std::str::from_utf8(&cached[2..2 + ct_len])
+                            .unwrap_or("text/html; charset=utf-8");
+                        let body = cached[2 + ct_len..].to_vec();
+                        st.cache.record_hit();
+                        let mut resp = Response::new(axum::body::Body::from(body));
+                        if let Ok(v) = axum::http::HeaderValue::from_str(ct) {
+                            resp.headers_mut().insert(axum::http::header::CONTENT_TYPE, v);
+                        }
+                        resp.headers_mut().insert(
+                            axum::http::header::CACHE_CONTROL,
+                            axum::http::HeaderValue::from_static("no-store"),
+                        );
+                        resp.headers_mut().insert(
+                            axum::http::HeaderName::from_static("x-koux-cache"),
+                            axum::http::HeaderValue::from_static("HIT"),
+                        );
+                        return resp;
+                    }
+                }
+            }
+
+            let snapshot = st.cache.snapshot(&tags);
+            let resp = next.run(req).await;
+            if resp.status() == StatusCode::OK {
+                let ct_str = resp
+                    .headers()
+                    .get(axum::http::header::CONTENT_TYPE)
+                    .and_then(|v| v.to_str().ok())
+                    .unwrap_or("")
+                    .to_string();
+                let cacheable_ct = ct_str.starts_with("text/html") || ct_str.starts_with("application/json");
+                if cacheable_ct {
+                    let (mut parts, body) = resp.into_parts();
+                    if let Ok(collected) = axum::body::to_bytes(body, 4 * 1024 * 1024).await {
+                        let ct_bytes = ct_str.as_bytes();
+                        if ct_bytes.len() <= u16::MAX as usize {
+                            let mut packed = Vec::with_capacity(2 + ct_bytes.len() + collected.len());
+                            packed.extend_from_slice(&(ct_bytes.len() as u16).to_be_bytes());
+                            packed.extend_from_slice(ct_bytes);
+                            packed.extend_from_slice(&collected);
+                            st.cache.record_miss();
+                            st.cache.insert_if_fresh(&cache_key, packed, snapshot);
+                        }
+                        parts.headers.insert(
+                            axum::http::header::CACHE_CONTROL,
+                            axum::http::HeaderValue::from_static("no-store"),
+                        );
+                        parts.headers.insert(
+                            axum::http::HeaderName::from_static("x-koux-cache"),
+                            axum::http::HeaderValue::from_static("MISS"),
+                        );
+                        return Response::from_parts(parts, axum::body::Body::from(collected));
+                    }
+                    return Response::new(axum::body::Body::empty());
+                }
+            }
+            return resp;
+        }
+    }
+
+    // 2) Mutaciones POST/PUT/PATCH/DELETE: invalidar exactamente los tags afectados
     let resp = next.run(req).await;
     if matches!(
         method,
@@ -248,7 +335,11 @@ async fn reactive_cache_invalidation_mw(
     {
         let tags = cache::tags_for_mutation_path(&path);
         if !tags.is_empty() {
+            let has_chat = tags.contains(&cache::CacheTag::ChatUnread);
             st.cache.invalidate(&tags);
+            if has_chat {
+                chat2_routes::emit_chat_event(&st, "data_mutated", None, None);
+            }
         }
     }
     resp
@@ -18360,7 +18451,12 @@ async fn main() -> Result<()> {
     });
 
     let app = Router::new()
-        .nest_service("/static", tower_http::services::ServeDir::new(&static_dir))
+        .nest_service(
+            "/static",
+            axum::Router::new()
+                .fallback_service(tower_http::services::ServeDir::new(&static_dir))
+                .layer(middleware::from_fn(static_cache_headers_mw)),
+        )
         .nest_service("/media", tower_http::services::ServeDir::new(&media_dir))
         .route("/", get(chat2_routes::ui_home_redirect))
         .route("/ui", get(|| async { axum::response::Redirect::permanent("/") }))

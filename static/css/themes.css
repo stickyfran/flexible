@@ -221,3 +221,42 @@ html[data-theme="warm-leather"] {
 @media (min-width: 768px) {
   #koux-mobile-integ-bar { display: none; }
 }
+
+
+/* ── App Nativa: Cero titileos, respuesta táctil inmediata y GPU-only ── */
+a, button, [role="button"], input, select, summary {
+  touch-action: manipulation;
+}
+
+.koux-integ-btn {
+  min-height: 30px;
+}
+
+.koux-integ-btn-mobile {
+  min-height: 28px;
+}
+
+/* Evitar que :hover apague o pise el color del ítem activo en el sidebar */
+#sidebar .sb-link.sb-active,
+#sidebar .sb-link.sb-active:hover {
+  background-color: var(--sb-active-bg, #2563eb) !important;
+  color: #ffffff !important;
+}
+
+/* Micro-transición de entrada continua sin pantalla en blanco ni frames vacíos */
+#main-content {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
+}
+#main-content.koux-enter {
+  opacity: 0.96;
+  transform: translate3d(0, 3px, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

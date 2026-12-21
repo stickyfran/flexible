@@ -21,10 +21,19 @@ pub enum CacheTag {
     Fiscal,
     Competencia,
     Meta,
+    WooCommerce,
+    MercadoLibre,
+    Depositos,
+    Clientes,
+    Reportes,
+    Correo,
+    Usuarios,
 }
 
+const TAG_COUNT: usize = 20;
+
 impl CacheTag {
-    pub const ALL: [CacheTag; 13] = [
+    pub const ALL: [CacheTag; TAG_COUNT] = [
         CacheTag::Ventas,
         CacheTag::Pedidos,
         CacheTag::Stock,
@@ -38,6 +47,13 @@ impl CacheTag {
         CacheTag::Fiscal,
         CacheTag::Competencia,
         CacheTag::Meta,
+        CacheTag::WooCommerce,
+        CacheTag::MercadoLibre,
+        CacheTag::Depositos,
+        CacheTag::Clientes,
+        CacheTag::Reportes,
+        CacheTag::Correo,
+        CacheTag::Usuarios,
     ];
 
     pub const fn idx(self) -> usize {
@@ -59,6 +75,13 @@ impl CacheTag {
             CacheTag::Fiscal => "fiscal",
             CacheTag::Competencia => "competencia",
             CacheTag::Meta => "meta",
+            CacheTag::WooCommerce => "woocommerce",
+            CacheTag::MercadoLibre => "mercadolibre",
+            CacheTag::Depositos => "depositos",
+            CacheTag::Clientes => "clientes",
+            CacheTag::Reportes => "reportes",
+            CacheTag::Correo => "correo",
+            CacheTag::Usuarios => "usuarios",
         }
     }
 }
@@ -87,10 +110,10 @@ pub struct CacheStats {
 }
 
 /// Motor de caché reactivo por epochs/dependencias (sin expiración ciega por TTL),
-/// con Singleflight / Coalescing para evitar cache stampede.
+/// con Singleflight / Coalescing y pruning inteligente de épocas vencidas.
 pub struct ReactiveCache {
-    epochs: [AtomicU64; 13],
-    invalidations: [AtomicU64; 13],
+    epochs: [AtomicU64; TAG_COUNT],
+    invalidations: [AtomicU64; TAG_COUNT],
     hits: AtomicU64,
     misses: AtomicU64,
     coalesced: AtomicU64,
@@ -122,6 +145,10 @@ impl ReactiveCache {
         self.epochs[tag.idx()].load(Ordering::Acquire)
     }
 
+    pub fn snapshot(&self, tags: &[CacheTag]) -> Vec<(CacheTag, u64)> {
+        tags.iter().map(|&t| (t, self.epoch(t))).collect()
+    }
+
     /// Incrementa únicamente los epochs de los tags afectados y descarta entradas dependientes.
     pub fn invalidate(&self, tags: &[CacheTag]) {
         if tags.is_empty() {
@@ -132,12 +159,7 @@ impl ReactiveCache {
             self.invalidations[t.idx()].fetch_add(1, Ordering::Relaxed);
         }
         if let Ok(mut map) = self.entries.write() {
-            map.retain(|_, entry| {
-                entry
-                    .tag_epochs
-                    .iter()
-                    .all(|(t, ep)| self.epoch(*t) == *ep)
-            });
+            map.retain(|_, entry| entry.tag_epochs.iter().all(|(t, ep)| self.epoch(*t) == *ep));
         }
     }
 
@@ -145,17 +167,48 @@ impl ReactiveCache {
         self.invalidate(&CacheTag::ALL);
     }
 
-    fn try_get_fresh(&self, key: &str) -> Option<Arc<Vec<u8>>> {
+    pub fn try_get_fresh(&self, key: &str) -> Option<Arc<Vec<u8>>> {
         let map = self.entries.read().ok()?;
         let entry = map.get(key)?;
-        let fresh = entry
-            .tag_epochs
-            .iter()
-            .all(|(t, ep)| self.epoch(*t) == *ep);
+        let fresh = entry.tag_epochs.iter().all(|(t, ep)| self.epoch(*t) == *ep);
         if fresh {
             Some(entry.payload.clone())
         } else {
             None
+        }
+    }
+
+    pub fn record_hit(&self) {
+        self.hits.fetch_add(1, Ordering::Relaxed);
+    }
+
+    pub fn record_miss(&self) {
+        self.misses.fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// Almacena bytes solo si el snapshot capturado ANTES de cargar sigue vigente.
+    pub fn insert_if_fresh(&self, key: &str, bytes: Vec<u8>, snapshot: Vec<(CacheTag, u64)>) {
+        if !snapshot.iter().all(|(t, ep)| self.epoch(*t) == *ep) {
+            return;
+        }
+        if let Ok(mut map) = self.entries.write() {
+            if map.len() > 2048 {
+                map.retain(|_, entry| entry.tag_epochs.iter().all(|(t, ep)| self.epoch(*t) == *ep));
+                if map.len() > 2048 {
+                    let excess = map.len() - 1536;
+                    let keys_to_drop: Vec<String> = map.keys().take(excess).cloned().collect();
+                    for k in keys_to_drop {
+                        map.remove(&k);
+                    }
+                }
+            }
+            map.insert(
+                key.to_string(),
+                CacheEntry {
+                    payload: Arc::new(bytes),
+                    tag_epochs: snapshot,
+                },
+            );
         }
     }
 
@@ -176,7 +229,6 @@ impl ReactiveCache {
             return Ok(hit);
         }
 
-        // Singleflight / Coalescing
         let wait_notify: Option<Arc<Notify>> = {
             let mut inf = self.inflight.lock().unwrap();
             if let Some(existing) = inf.get(key) {
@@ -194,17 +246,13 @@ impl ReactiveCache {
                 self.hits.fetch_add(1, Ordering::Relaxed);
                 return Ok(hit);
             }
-            // Fallback si el líder falló o se invalidó durante la espera
             self.misses.fetch_add(1, Ordering::Relaxed);
             let data = loader().await?;
             return Ok(Arc::new(data));
         }
 
         self.misses.fetch_add(1, Ordering::Relaxed);
-        // Capturamos epochs ANTES de ejecutar la query: si ocurre una mutación en vuelo,
-        // la entrada no quedará marcada como fresca respecto del nuevo epoch.
-        let snapshot: Vec<(CacheTag, u64)> = tags.iter().map(|&t| (t, self.epoch(t))).collect();
-
+        let snapshot = self.snapshot(tags);
         let res = loader().await;
 
         let notify_done = {
@@ -214,23 +262,8 @@ impl ReactiveCache {
 
         match res {
             Ok(bytes) => {
-                let arc = Arc::new(bytes);
-                let still_valid = snapshot.iter().all(|(t, ep)| self.epoch(*t) == *ep);
-                if still_valid {
-                    if let Ok(mut map) = self.entries.write() {
-                        // Límite defensivo de memoria
-                        if map.len() > 2048 {
-                            map.clear();
-                        }
-                        map.insert(
-                            key.to_string(),
-                            CacheEntry {
-                                payload: arc.clone(),
-                                tag_epochs: snapshot,
-                            },
-                        );
-                    }
-                }
+                let arc = Arc::new(bytes.clone());
+                self.insert_if_fresh(key, bytes, snapshot);
                 if let Some(n) = notify_done {
                     n.notify_waiters();
                 }
@@ -311,24 +344,132 @@ impl ReactiveCache {
     }
 }
 
+/// Mapeo declarativo de rutas de lectura GET cacheables en `ReactiveCache` (por usuario + URI).
+/// Devuelve `None` para rutas dinámicas de auth, streaming SSE, diagnósticos de caché o descargas binarias.
+pub fn tags_for_read_path(path: &str) -> Option<Vec<CacheTag>> {
+    let p = path.to_ascii_lowercase();
+    if p == "/"
+        || p.starts_with("/static/")
+        || p.starts_with("/media/")
+        || p.starts_with("/login")
+        || p.starts_with("/logout")
+        || p.starts_with("/api/cache/")
+        || p.starts_with("/api/auth/")
+        || p.starts_with("/chat/api/")
+        || p.starts_with("/webhooks/")
+        || p.contains("/imprimir")
+        || p.contains("/etiqueta")
+        || p.contains("/descargar")
+        || p.contains("/exportar")
+        || p.contains("/test-conexion")
+        || p.contains("/prefill")
+    {
+        return None;
+    }
+
+    if p.starts_with("/partials/channels/ml-") || p.starts_with("/api/channels/ml-") {
+        return Some(vec![CacheTag::MercadoLibre, CacheTag::Modelos, CacheTag::Stock, CacheTag::Precios]);
+    }
+    if p.starts_with("/partials/channels/woo-") || p.starts_with("/api/channels/woo-") {
+        return Some(vec![CacheTag::WooCommerce, CacheTag::Modelos, CacheTag::Stock, CacheTag::Precios]);
+    }
+    if p.starts_with("/partials/channels/meta-") || p.starts_with("/meta") || p.starts_with("/api/meta/") {
+        return Some(vec![CacheTag::Meta, CacheTag::Modelos, CacheTag::Configuracion]);
+    }
+    if p.starts_with("/ventas/importaciones/mercadolibre") || p.starts_with("/importaciones/mercadolibre") || p.starts_with("/ml/") {
+        return Some(vec![CacheTag::MercadoLibre, CacheTag::Pedidos, CacheTag::Ventas, CacheTag::Modelos, CacheTag::Precios, CacheTag::ChatUnread]);
+    }
+    if p.starts_with("/ventas/importaciones/woocommerce") || p.starts_with("/importaciones/woocommerce") || p.starts_with("/woo/") {
+        return Some(vec![CacheTag::WooCommerce, CacheTag::Pedidos, CacheTag::Ventas, CacheTag::Modelos, CacheTag::Precios]);
+    }
+    if p.starts_with("/ventas/reportes") || p.starts_with("/reportes") {
+        return Some(vec![CacheTag::Reportes, CacheTag::Ventas, CacheTag::Pedidos, CacheTag::CostosOrInsumos()]);
+    }
+    if p.starts_with("/ventas") {
+        return Some(vec![CacheTag::Ventas, CacheTag::Pedidos, CacheTag::Stock, CacheTag::Clientes, CacheTag::Configuracion]);
+    }
+    if p.starts_with("/pedidos") {
+        return Some(vec![CacheTag::Pedidos, CacheTag::Ventas, CacheTag::Stock, CacheTag::Clientes, CacheTag::Correo]);
+    }
+    if p.starts_with("/clientes") {
+        return Some(vec![CacheTag::Clientes, CacheTag::Pedidos, CacheTag::Ventas]);
+    }
+    if p.starts_with("/logistica") {
+        return Some(vec![CacheTag::Correo, CacheTag::Pedidos, CacheTag::Ventas]);
+    }
+    if p.starts_with("/depositos") {
+        return Some(vec![CacheTag::Depositos, CacheTag::Stock, CacheTag::Modelos]);
+    }
+    if p.starts_with("/stock") || p.starts_with("/unidades") {
+        return Some(vec![CacheTag::Stock, CacheTag::Modelos, CacheTag::Depositos, CacheTag::Talleres]);
+    }
+    if p.starts_with("/modelos") || p.starts_with("/admin/modelos") || p.starts_with("/precios") || p.starts_with("/admin/precios") {
+        return Some(vec![CacheTag::Modelos, CacheTag::Stock, CacheTag::Precios, CacheTag::WooCommerce, CacheTag::MercadoLibre]);
+    }
+    if p.starts_with("/talleres") || p.starts_with("/produccion") {
+        return Some(vec![CacheTag::Talleres, CacheTag::Stock, CacheTag::Modelos, CacheTag::Insumos]);
+    }
+    if p.starts_with("/insumos") || p.starts_with("/proveedores") || p.starts_with("/costos") {
+        return Some(vec![CacheTag::Insumos, CacheTag::Precios, CacheTag::Modelos, CacheTag::Reportes]);
+    }
+    if p.starts_with("/fiscal") {
+        return Some(vec![CacheTag::Fiscal, CacheTag::Ventas, CacheTag::Pedidos]);
+    }
+    if p.starts_with("/competencia") {
+        return Some(vec![CacheTag::Competencia, CacheTag::Precios]);
+    }
+    if p.starts_with("/notificaciones") {
+        return Some(vec![CacheTag::Notificaciones]);
+    }
+    if p.starts_with("/auditoria") {
+        return Some(vec![CacheTag::Pedidos, CacheTag::Ventas, CacheTag::Modelos, CacheTag::Precios, CacheTag::Usuarios]);
+    }
+    if p.starts_with("/chat") {
+        return Some(vec![CacheTag::ChatUnread, CacheTag::Configuracion]);
+    }
+    if p.starts_with("/admin/ajustes") || p.starts_with("/ajustes") {
+        return Some(vec![CacheTag::Configuracion, CacheTag::Correo, CacheTag::MercadoLibre, CacheTag::WooCommerce]);
+    }
+    if p.starts_with("/usuarios") || p.starts_with("/perfil") {
+        return Some(vec![CacheTag::Usuarios, CacheTag::Configuracion]);
+    }
+    None
+}
+
+impl CacheTag {
+    #[allow(non_snake_case)]
+    const fn CostosOrInsumos() -> CacheTag {
+        CacheTag::Insumos
+    }
+}
+
 /// Mapeo declarativo de rutas mutantes (POST/PUT/PATCH/DELETE) a tags de dependencia afectados.
 pub fn tags_for_mutation_path(path: &str) -> Vec<CacheTag> {
     let p = path.to_ascii_lowercase();
     let mut tags = Vec::new();
     if p.contains("/pedidos") || p.contains("/ventas") || p.contains("/detalles") || p.contains("/devoluciones") {
-        tags.extend([CacheTag::Pedidos, CacheTag::Ventas, CacheTag::Stock, CacheTag::Notificaciones]);
+        tags.extend([CacheTag::Pedidos, CacheTag::Ventas, CacheTag::Stock, CacheTag::Reportes, CacheTag::Clientes, CacheTag::Notificaciones]);
     }
-    if p.contains("/stock") || p.contains("/unidades") || p.contains("/depositos") || p.contains("/enviar-a-") {
-        tags.extend([CacheTag::Stock, CacheTag::Modelos, CacheTag::Talleres, CacheTag::Notificaciones]);
+    if p.contains("/clientes") {
+        tags.extend([CacheTag::Clientes, CacheTag::Pedidos, CacheTag::Ventas]);
+    }
+    if p.contains("/depositos") {
+        tags.extend([CacheTag::Depositos, CacheTag::Stock, CacheTag::Modelos]);
+    }
+    if p.contains("/stock") || p.contains("/unidades") || p.contains("/enviar-a-") || p.contains("/produccion") {
+        tags.extend([CacheTag::Stock, CacheTag::Modelos, CacheTag::Talleres, CacheTag::Depositos, CacheTag::Notificaciones]);
     }
     if p.contains("/modelos") || p.contains("/precios") || p.contains("/tipo-cambio") || p.contains("/canales") {
-        tags.extend([CacheTag::Modelos, CacheTag::Precios, CacheTag::Ventas]);
+        tags.extend([CacheTag::Modelos, CacheTag::Precios, CacheTag::Ventas, CacheTag::WooCommerce, CacheTag::MercadoLibre, CacheTag::Reportes]);
     }
     if p.contains("/talleres") {
-        tags.extend([CacheTag::Talleres, CacheTag::Stock]);
+        tags.extend([CacheTag::Talleres, CacheTag::Stock, CacheTag::Modelos]);
     }
     if p.contains("/insumos") || p.contains("/proveedores") || p.contains("/costos") {
-        tags.extend([CacheTag::Insumos, CacheTag::Precios, CacheTag::Modelos]);
+        tags.extend([CacheTag::Insumos, CacheTag::Precios, CacheTag::Modelos, CacheTag::Reportes]);
+    }
+    if p.contains("/correo") || p.contains("/logistica") || p.contains("/envio") {
+        tags.extend([CacheTag::Correo, CacheTag::Pedidos, CacheTag::Ventas]);
     }
     if p.contains("/chat") || p.contains("/webhooks/meta") {
         tags.push(CacheTag::ChatUnread);
@@ -337,19 +478,25 @@ pub fn tags_for_mutation_path(path: &str) -> Vec<CacheTag> {
         tags.push(CacheTag::Notificaciones);
     }
     if p.contains("/fiscal") {
-        tags.extend([CacheTag::Fiscal, CacheTag::Ventas]);
+        tags.extend([CacheTag::Fiscal, CacheTag::Ventas, CacheTag::Pedidos, CacheTag::Reportes]);
     }
     if p.contains("/competencia") {
-        tags.push(CacheTag::Competencia);
+        tags.extend([CacheTag::Competencia, CacheTag::Precios]);
     }
     if p.contains("/meta") {
         tags.extend([CacheTag::Meta, CacheTag::Configuracion, CacheTag::ChatUnread]);
     }
-    if p.contains("/ajustes") || p.contains("/configuracion") || p.contains("/usuarios") {
-        tags.push(CacheTag::Configuracion);
+    if p.contains("/usuarios") || p.contains("/perfil") || p.contains("/pin") {
+        tags.extend([CacheTag::Usuarios, CacheTag::Configuracion]);
     }
-    if p.contains("/importaciones") || p.contains("/ml/") || p.contains("/woo/") {
-        tags.extend([CacheTag::Pedidos, CacheTag::Ventas, CacheTag::Precios, CacheTag::ChatUnread]);
+    if p.contains("/ajustes") || p.contains("/configuracion") {
+        tags.extend([CacheTag::Configuracion, CacheTag::Correo, CacheTag::MercadoLibre, CacheTag::WooCommerce]);
+    }
+    if p.contains("/importaciones") || p.contains("/ml/") || p.contains("/mercadolibre") {
+        tags.extend([CacheTag::MercadoLibre, CacheTag::Pedidos, CacheTag::Ventas, CacheTag::Precios, CacheTag::ChatUnread]);
+    }
+    if p.contains("/woo") || p.contains("/woocommerce") || p.contains("/prontera") {
+        tags.extend([CacheTag::WooCommerce, CacheTag::Pedidos, CacheTag::Ventas, CacheTag::Precios, CacheTag::Modelos]);
     }
     tags
 }
@@ -374,7 +521,6 @@ mod tests {
         assert_eq!(v1, "v1");
         assert_eq!(calls.load(Ordering::SeqCst), 1);
 
-        // Hit sin invalidación
         let c2 = calls.clone();
         let v2 = cache
             .get_or_load_string("k1", &[CacheTag::Ventas, CacheTag::Pedidos], || async move {
@@ -386,7 +532,6 @@ mod tests {
         assert_eq!(v2, "v1");
         assert_eq!(calls.load(Ordering::SeqCst), 1);
 
-        // Invalidar tag no relacionado NO descarta k1
         cache.invalidate(&[CacheTag::Talleres]);
         let v3 = cache
             .get_or_load_string("k1", &[CacheTag::Ventas, CacheTag::Pedidos], || async move {
@@ -396,7 +541,6 @@ mod tests {
             .unwrap();
         assert_eq!(v3, "v1");
 
-        // Invalidar tag dependiente SÍ recalcula k1
         cache.invalidate(&[CacheTag::Pedidos]);
         let c4 = calls.clone();
         let v4 = cache
