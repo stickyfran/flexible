@@ -1,0 +1,493 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   KOUX FLEXIBLE — MOTION & TRANSITIONS SYSTEM
+   Fase 0: Tokens de movimiento
+   Fase 1: Entrada suave (splash sin flash + stagger + badges sin salto)
+   Fase 2: View Transitions API (crossfade, push/pop direccional, morph, pills)
+   Fase 3: Transiciones in-page (filtros, acordeones grid, tabs, modales, toasts)
+   Fase 4: Específico móvil (swipe-back, bottom-nav bounce, PTR elástico)
+   Fase 5: Específico desktop (hover elevation, dropdown popover, sidebar fade)
+   Fase 6: prefers-reduced-motion
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Fase 0: Motion tokens ─────────────────────────────────────────────────── */
+:root {
+  --dur-xs: 90ms;
+  --dur-sm: 160ms;
+  --dur-md: 240ms;
+  --dur-lg: 320ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --motion-shift-sm: 4px;
+  --motion-shift-md: 18px;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --dur-xs: 75ms;
+    --dur-sm: 136ms;
+    --dur-md: 204ms;
+    --dur-lg: 272ms;
+    --motion-shift-md: 24px;
+  }
+}
+
+/* ── Fase 1: Entrada a la app y stagger inicial ────────────────────────────── */
+@keyframes kouxAppEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes kouxStaggerIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes kouxBadgeFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* El shell no se anima; solo #main-content hace fade-up cuando JS marca ready */
+html.koux-app-entering #main-content {
+  animation: kouxAppEnter var(--dur-md) var(--ease-out) both;
+}
+
+/* Stagger en las primeras cards/filas (tope de 200ms con 8 elementos x 25ms) */
+.koux-stagger-item {
+  opacity: 0;
+  animation: kouxStaggerIn var(--dur-sm) var(--ease-out) forwards;
+  animation-delay: min(calc(var(--i, 0) * 25ms), 200ms);
+}
+
+/* Badges que aparecen sin salto dentro de un espacio ya reservado */
+#chat-unread-badge > *,
+#notif-badge > *,
+#koux-ch-badge:not(.hidden),
+#bottom-nav-chat-badge:not(.hidden) {
+  animation: kouxBadgeFadeIn var(--dur-sm) var(--ease-spring) both;
+}
+
+/* ── Fase 2.1: View Transitions API con shell fijo ─────────────────────────── */
+#app-header {
+  view-transition-name: app-header;
+}
+#sidebar {
+  view-transition-name: app-sidebar;
+}
+#bottom-nav {
+  view-transition-name: bottom-nav;
+}
+#main-content {
+  view-transition-name: app-content;
+}
+
+/* Shell fijo: no animar header, sidebar ni bottom-nav */
+::view-transition-old(app-header),
+::view-transition-new(app-header),
+::view-transition-old(app-sidebar),
+::view-transition-new(app-sidebar),
+::view-transition-old(bottom-nav),
+::view-transition-new(bottom-nav) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Asegurar que el shell quede siempre por encima del contenido */
+::view-transition-group(app-header),
+::view-transition-group(app-sidebar),
+::view-transition-group(bottom-nav) {
+  z-index: 60;
+}
+::view-transition-group(app-content) {
+  z-index: 10;
+}
+
+/* Fade base entre categorías hermanas (data-nav-dir="fade" o default) */
+@keyframes kouxVtFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes kouxVtFadeIn {
+  from { opacity: 0; transform: translateY(var(--motion-shift-sm)); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+::view-transition-old(app-content) {
+  animation: kouxVtFadeOut var(--dur-sm) var(--ease-in) both;
+}
+::view-transition-new(app-content) {
+  animation: kouxVtFadeIn var(--dur-sm) var(--ease-out) both;
+}
+
+/* ── Fase 2.2: Dirección push / pop según jerarquía ────────────────────────── */
+@keyframes kouxVtPushOut {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(calc(var(--motion-shift-md) * -0.7)); }
+}
+@keyframes kouxVtPushIn {
+  from { opacity: 0; transform: translateX(var(--motion-shift-md)); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes kouxVtPopOut {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(var(--motion-shift-md)); }
+}
+@keyframes kouxVtPopIn {
+  from { opacity: 0; transform: translateX(calc(var(--motion-shift-md) * -0.7)); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+html[data-nav-dir="push"]::view-transition-old(app-content) {
+  animation: kouxVtPushOut var(--dur-sm) var(--ease-in) both;
+}
+html[data-nav-dir="push"]::view-transition-new(app-content) {
+  animation: kouxVtPushIn var(--dur-md) var(--ease-out) both;
+}
+
+html[data-nav-dir="pop"]::view-transition-old(app-content) {
+  animation: kouxVtPopOut var(--dur-sm) var(--ease-in) both;
+}
+html[data-nav-dir="pop"]::view-transition-new(app-content) {
+  animation: kouxVtPopIn var(--dur-md) var(--ease-out) both;
+}
+
+/* Fallback CSS para navegadores sin View Transitions (ej. Firefox) */
+@keyframes kouxFallbackEnter {
+  from { opacity: 0; transform: translateY(var(--motion-shift-sm)); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes kouxFallbackPush {
+  from { opacity: 0; transform: translateX(var(--motion-shift-md)); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes kouxFallbackPop {
+  from { opacity: 0; transform: translateX(calc(var(--motion-shift-md) * -1)); }
+  to { opacity: 1; transform: translateX(0); }
+}
+#main-content.koux-nav-enter {
+  animation: kouxFallbackEnter var(--dur-sm) var(--ease-out) both;
+}
+html[data-nav-dir="push"] #main-content.koux-nav-enter {
+  animation: kouxFallbackPush var(--dur-md) var(--ease-out) both;
+}
+html[data-nav-dir="pop"] #main-content.koux-nav-enter {
+  animation: kouxFallbackPop var(--dur-md) var(--ease-out) both;
+}
+
+/* ── Fase 2.4: Morph de elemento compartido (card → detalle) ───────────────── */
+::view-transition-group(pedido-morph) {
+  animation-duration: var(--dur-md);
+  animation-timing-function: var(--ease-out);
+  z-index: 40;
+}
+::view-transition-old(pedido-morph),
+::view-transition-new(pedido-morph) {
+  animation-duration: var(--dur-md);
+  animation-timing-function: var(--ease-out);
+  overflow: clip;
+  border-radius: 12px;
+}
+
+/* ── Fase 2.3: Indicador activo animado (sidebar + bottom-nav) ─────────────── */
+#sidebar-nav {
+  position: relative;
+}
+#sidebar-active-pill {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  top: 0;
+  height: 0;
+  border-radius: 0.5rem;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background-color: var(--sb-pill-bg, #2563eb);
+  box-shadow: 0 10px 15px -3px var(--sb-pill-shadow, rgba(37, 99, 235, 0.35));
+  transition: transform var(--dur-md) var(--ease-spring),
+              height var(--dur-sm) var(--ease-out),
+              background-color var(--dur-sm) ease,
+              box-shadow var(--dur-sm) ease,
+              opacity var(--dur-xs) ease;
+  will-change: transform;
+}
+#sidebar-nav .sb-link {
+  position: relative;
+  z-index: 1;
+}
+#sidebar-nav.has-active-pill .sb-link.sb-active {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+#bottom-nav .bottom-nav-inner {
+  position: relative;
+}
+#bottom-nav-pill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  width: 0;
+  border-radius: 12px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background-color: color-mix(in srgb, var(--bnav-pill-c, #4f46e5) 13%, transparent);
+  transition: transform var(--dur-md) var(--ease-spring),
+              width var(--dur-sm) var(--ease-out),
+              background-color var(--dur-sm) ease,
+              opacity var(--dur-xs) ease;
+  will-change: transform;
+}
+html.dark #bottom-nav-pill {
+  background-color: color-mix(in srgb, var(--bnav-pill-c, #818cf8) 20%, transparent);
+}
+#bottom-nav .bottom-nav-item {
+  position: relative;
+  z-index: 1;
+}
+#bottom-nav .bottom-nav-inner.has-active-pill .bottom-nav-item.active {
+  background-color: transparent !important;
+}
+
+/* Feedback táctil instantáneo (≤50ms) */
+.sb-link:active,
+.bottom-nav-item:active,
+button:active,
+[role="button"]:active {
+  transform: scale(0.97);
+  transition-duration: 50ms;
+}
+
+/* ── Fase 3: Transiciones dentro de la página ──────────────────────────────── */
+/* Filtros / búsqueda htmx: la lista baja a opacity .5 mientras carga */
+#main-content.htmx-request,
+.htmx-swapping #main-content {
+  opacity: 0.52;
+  transition: opacity var(--dur-xs) ease;
+}
+
+/* Acordeones suaves basados en grid-template-rows */
+.koux-accordion {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--dur-md) var(--ease-out),
+              opacity var(--dur-sm) ease;
+  opacity: 1;
+}
+.koux-accordion.collapsed {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.koux-accordion > div,
+.koux-accordion > .koux-accordion-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Tabs con subrayado deslizante */
+.koux-tabs {
+  position: relative;
+}
+.koux-tab-indicator {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: #4f46e5;
+  transition: transform var(--dur-md) var(--ease-spring),
+              width var(--dur-sm) var(--ease-out);
+  pointer-events: none;
+}
+
+/* Modales & sheets */
+@keyframes kouxModalBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes kouxModalScaleIn {
+  from { opacity: 0; transform: scale(0.96) translateY(6px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes kouxSheetSlideUp {
+  from { opacity: 0; transform: translateY(100%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+#koux-pin-modal[style*="display: flex"],
+#agregar-item-modal:not(.hidden) {
+  animation: kouxModalBackdropIn var(--dur-sm) var(--ease-out) both;
+}
+@media (min-width: 768px) {
+  #koux-pin-modal[style*="display: flex"] .koux-sheet-panel,
+  #agregar-item-modal:not(.hidden) > div {
+    animation: kouxModalScaleIn var(--dur-md) var(--ease-out) both;
+  }
+}
+@media (max-width: 767px) {
+  #koux-pin-modal[style*="display: flex"] .koux-sheet-panel,
+  #koux-ch-drawer:not(.hidden) {
+    animation: kouxSheetSlideUp var(--dur-md) var(--ease-out) both;
+  }
+}
+
+/* Toasts apilables */
+#koux-toast-stack {
+  position: fixed;
+  left: 50%;
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 98;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  max-width: calc(100vw - 24px);
+}
+@media (min-width: 768px) {
+  #koux-toast-stack {
+    left: auto;
+    right: 20px;
+    bottom: 20px;
+    transform: none;
+    align-items: flex-end;
+  }
+}
+@keyframes kouxToastIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.95); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes kouxToastOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(8px) scale(0.96); }
+}
+.koux-toast {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.28);
+  animation: kouxToastIn var(--dur-md) var(--ease-spring) both;
+  white-space: nowrap;
+}
+.koux-toast.is-leaving {
+  animation: kouxToastOut var(--dur-sm) var(--ease-in) forwards;
+}
+
+/* ── Fase 4: Móvil (bottom-nav bounce, PTR elástico, swipe-back) ───────────── */
+@keyframes kouxIconBounce {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.18) translateY(-2px); }
+  100% { transform: scale(1.08); }
+}
+.bottom-nav-item.active .bottom-nav-icon {
+  animation: kouxIconBounce var(--dur-md) var(--ease-spring) both;
+}
+
+#koux-ptr-indicator {
+  transition: transform var(--dur-md) var(--ease-spring),
+              opacity var(--dur-sm) var(--ease-out),
+              color var(--dur-xs) ease;
+}
+
+#app-main.koux-swiping-back {
+  transition: none !important;
+  will-change: transform;
+}
+#app-main.koux-swipe-settle {
+  transition: transform var(--dur-md) var(--ease-spring);
+}
+
+/* ── Fase 5: Desktop (hover elevation, dropdown popover, sidebar label fade) ─ */
+@media (min-width: 768px) {
+  .koux-hover-lift,
+  #main-content tbody tr[onclick] {
+    transition: transform 120ms var(--ease-out),
+                box-shadow 120ms var(--ease-out),
+                background-color 120ms ease;
+  }
+  .koux-hover-lift:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px -10px rgba(15, 23, 42, 0.16);
+  }
+  #sidebar .sb-label,
+  #sidebar .sidebar-footer-info {
+    transition: opacity var(--dur-xs) ease;
+  }
+  html.sidebar-collapsed #sidebar .sb-label,
+  html.sidebar-collapsed #sidebar .sidebar-footer-info {
+    opacity: 0;
+  }
+}
+
+/* Dropdowns & popovers desde su origen */
+@keyframes kouxPopoverIn {
+  from { opacity: 0; transform: scale(0.98) translateY(-4px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+#dropdownCanalFilter:not(.hidden),
+#searchFormFloating:not(.hidden) {
+  transform-origin: top center;
+  animation: kouxPopoverIn var(--dur-xs) var(--ease-out) both;
+}
+#searchFormFloating:not(.hidden) {
+  transform-origin: top right;
+}
+
+/* ── Fase 6: Accesibilidad (prefers-reduced-motion) ────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-xs: 1ms;
+    --dur-sm: 60ms;
+    --dur-md: 80ms;
+    --dur-lg: 80ms;
+    --motion-shift-sm: 0px;
+    --motion-shift-md: 0px;
+  }
+  ::view-transition-old(app-content),
+  ::view-transition-new(app-content),
+  ::view-transition-old(pedido-morph),
+  ::view-transition-new(pedido-morph) {
+    animation-duration: 80ms !important;
+  }
+  .koux-stagger-item {
+    opacity: 1 !important;
+    animation: none !important;
+  }
+  .bottom-nav-item.active .bottom-nav-icon,
+  #koux-pin-modal .koux-sheet-panel,
+  #koux-ch-drawer,
+  .koux-toast {
+    animation: none !important;
+  }
+  #sidebar-active-pill,
+  #bottom-nav-pill {
+    transition-duration: 60ms !important;
+  }
+}

@@ -530,7 +530,8 @@
 /* Mobile Responsive */
 @media (max-width: 820px) {
   .dc-about {
-    min-height: auto !important;
+    min-height: 100vh !important;
+    min-height: 100dvh !important;
   }
 
   .dc-about__grid {

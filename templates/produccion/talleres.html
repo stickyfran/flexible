@@ -35,7 +35,8 @@
         </div>
     </button>
 
-    <div id="sugerencias-content" class="hidden">
+    <div id="sugerencias-content" class="koux-accordion collapsed">
+      <div class="koux-accordion-inner">
         <!-- Mobile Card View (<640px) - 2 líneas ultra-compactas -->
         <div class="sm:hidden p-2 space-y-1.5">
             {% for sug in sugerencias %}
@@ -152,6 +153,7 @@
             </tbody>
         </table>
     </div>
+      </div>
 </div>
 </div>
 
@@ -162,16 +164,10 @@ function toggleSugerenciasPanel() {
     var text = document.getElementById('sugerencias-toggle-text');
     if (!content) return;
 
-    var isHidden = content.classList.contains('hidden');
-    if (isHidden) {
-        content.classList.remove('hidden');
-        if (chevron) chevron.classList.add('rotate-180');
-        if (text) text.textContent = 'Ocultar';
-    } else {
-        content.classList.add('hidden');
-        if (chevron) chevron.classList.remove('rotate-180');
-        if (text) text.textContent = 'Mostrar';
-    }
+    var isCollapsed = content.classList.contains('collapsed');
+    content.classList.toggle('collapsed', !isCollapsed);
+    if (chevron) chevron.classList.toggle('rotate-180', isCollapsed);
+    if (text) text.textContent = isCollapsed ? 'Ocultar' : 'Mostrar';
 }
 </script>
 {% endif %}

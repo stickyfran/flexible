@@ -96,6 +96,13 @@ pub struct MlClaimRow {
     pub id: i64,
     pub ml_claim_id: String,
     pub ml_order_id: String,
+    pub pedido_id: Option<i64>,
+    pub cliente_nombre: String,
+    pub modelo_linkeado: String,
+    pub talle_ml: String,
+    pub conv_id: Option<i64>,
+    pub ultimo_mensaje: String,
+    pub msg_count: i64,
     pub claim_type: String,
     pub status: String,
 }
@@ -129,8 +136,37 @@ pub async fn ml_reclamos_y_preguntas(
         .await?;
 
     let c_rows = sqlx::query(
-        "SELECT id, ml_claim_id, ml_order_id, claim_type, status \
-         FROM ventas_mlorderclaim ORDER BY date_created DESC, id DESC LIMIT ?",
+        "SELECT c.id, c.ml_claim_id, c.ml_order_id, c.pedido_id, c.claim_type, c.status, \
+                COALESCE(cl.nombre, '') AS cliente_nombre, \
+                COALESCE( \
+                  (SELECT CONCAT(m.nombre, IF(COALESCE(m.color, '') != '', CONCAT(' ', m.color), ''), IF(COALESCE(m.talle, '') != '', CONCAT(' T:', m.talle), '')) \
+                   FROM ventas_detallepedido dp \
+                   JOIN produccion_unidadfisica uf ON uf.id = dp.unidad_fisica_id \
+                   JOIN produccion_modelo m ON m.id = uf.modelo_id \
+                   WHERE dp.pedido_id = c.pedido_id AND dp.is_deleted = 0 LIMIT 1), \
+                  (SELECT COALESCE(vml.ml_title, m2.nombre, '') \
+                   FROM ventas_modelomercadolibre vml \
+                   LEFT JOIN produccion_modelo m2 ON m2.id = vml.modelo_id \
+                   WHERE vml.ml_item_id = (SELECT pi.ml_item_id FROM ventas_mlpendingitem pi WHERE pi.ml_order_id = c.ml_order_id LIMIT 1) LIMIT 1), \
+                  (SELECT pi2.ml_item_title FROM ventas_mlpendingitem pi2 WHERE pi2.ml_order_id = c.ml_order_id LIMIT 1), \
+                  '' \
+                ) AS modelo_linkeado, \
+                COALESCE( \
+                  (SELECT m.talle \
+                   FROM ventas_detallepedido dp \
+                   JOIN produccion_unidadfisica uf ON uf.id = dp.unidad_fisica_id \
+                   JOIN produccion_modelo m ON m.id = uf.modelo_id \
+                   WHERE dp.pedido_id = c.pedido_id AND dp.is_deleted = 0 LIMIT 1), \
+                  '' \
+                ) AS talle_ml, \
+                conv.id AS conv_id, \
+                COALESCE(conv.ultimo_mensaje_texto, '') AS ultimo_mensaje, \
+                (SELECT COUNT(*) FROM chat_center_mensajechat cm WHERE cm.conversacion_id = conv.id) AS msg_count \
+         FROM ventas_mlorderclaim c \
+         LEFT JOIN ventas_pedido p ON p.id = c.pedido_id \
+         LEFT JOIN ventas_cliente cl ON cl.id = p.cliente_id \
+         LEFT JOIN chat_center_conversacionchat conv ON conv.canal = 'ml_reclamo' AND conv.identificador_externo = c.ml_claim_id \
+         ORDER BY c.date_created DESC, c.id DESC LIMIT ?",
     )
     .bind(limite as i64)
     .fetch_all(pool)
@@ -153,6 +189,13 @@ pub async fn ml_reclamos_y_preguntas(
                 id: r.get("id"),
                 ml_claim_id: r.get("ml_claim_id"),
                 ml_order_id: r.get("ml_order_id"),
+                pedido_id: r.try_get("pedido_id").ok().flatten(),
+                cliente_nombre: r.try_get("cliente_nombre").unwrap_or_default(),
+                modelo_linkeado: r.try_get("modelo_linkeado").unwrap_or_default(),
+                talle_ml: r.try_get("talle_ml").unwrap_or_default(),
+                conv_id: r.try_get("conv_id").ok().flatten(),
+                ultimo_mensaje: r.try_get("ultimo_mensaje").unwrap_or_default(),
+                msg_count: r.try_get("msg_count").unwrap_or(0),
                 claim_type: r.get("claim_type"),
                 status: r.get("status"),
             })

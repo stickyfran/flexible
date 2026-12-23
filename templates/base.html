@@ -2,10 +2,15 @@
 <html lang="es" class="h-full overflow-x-hidden">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-    <meta name="theme-color" content="#4f46e5">
-    <meta name="view-transition" content="same-origin">
-    <meta name="htmx-config" content='{"historyCacheSize": 0}'>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="theme-color" content="#000000">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Koux">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/icons/apple-touch-icon.png?v=9">
+    <meta name="htmx-config" content='{"historyCacheSize": 15, "scrollIntoViewOnBoost": false}'>
     <script>
     (function(){
         var html = document.documentElement;
@@ -22,18 +27,23 @@
             var isDark = storedMode ? (storedMode === 'dark') : (savedDaisy ? !!darkThemes[savedDaisy] : false);
             html.setAttribute('data-theme', isDark ? darkPref : lightPref);
             if (isDark) html.classList.add('dark'); else html.classList.remove('dark');
+            html.style.backgroundColor = isDark ? '#0f172a' : '#f8fafc';
+            var tc = document.querySelector('meta[name="theme-color"]');
+            if (tc) tc.setAttribute('content', isDark ? '#0f172a' : '#4f46e5');
             var savedAccent = localStorage.getItem('koux-accent');
             if (savedAccent && savedAccent !== 'indigo') html.setAttribute('data-accent', savedAccent);
         } catch(e) {}
     })();
     </script>
-    <script src="/static/js/theme-registry.js"></script>
-    <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
+    <script src="/static/js/theme-registry.js?v=8" defer></script>
+    <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png?v=9">
     <title>{% block title %}{{ app_name }}{% endblock %}</title>
-    <link rel="stylesheet" href="/static/css/output.css?v=6">
-    <link rel="stylesheet" href="/static/css/dark-mode.css?v=6">
-    <link rel="stylesheet" href="/static/css/themes.css?v=1">
-    <link rel="stylesheet" href="/static/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/output.css?v=8">
+    <link rel="stylesheet" href="/static/css/dark-mode.css?v=8">
+    <link rel="stylesheet" href="/static/css/themes.css?v=2">
+    <link rel="stylesheet" href="/static/css/motion.css?v=8">
+    <link rel="stylesheet" href="/static/fontawesome/css/all.min.css?v=8">
+    {% block extra_css %}{% endblock %}
     <script>
     window.kouxReady = function(fn) {
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fn, { once: true });
@@ -131,8 +141,8 @@
         return { parse: parse, set: set, attach: attach, init: init, bindForms: bindForms, validate: validate, showError: showError, clearError: clearError };
     })();
     </script>
-    <script src="/static/js/htmx.min.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js" defer></script>
+    <script src="/static/js/htmx.min.js?v=8" defer></script>
+    <script src="/static/js/native-mobile.js?v=8" defer></script>
     <style>
       :root { --sidebar-offset: 0px; }
       @media (min-width: 768px) {
@@ -231,13 +241,125 @@
         margin-top: 2px;
       }
       .bottom-nav-item.active .bottom-nav-dot { display: block; }
-      @view-transition { navigation: auto; }
+      /* ── Native mobile feel & CLS prevention ── */
+      html, body {
+        overscroll-behavior-y: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      a, button, summary, [role="button"], input, select {
+        touch-action: manipulation;
+      }
+      #app-header {
+        padding-top: env(safe-area-inset-top, 0px);
+      }
+      #chat-unread-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 1.5rem;
+        height: 1.25rem;
+      }
+      #notif-badge {
+        min-width: 0.75rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .htmx-request:not(body):not(#app-page-slot) {
+        opacity: 0.7;
+        pointer-events: none;
+        transition: opacity 0.12s ease;
+      }
+      /* ── Skeleton shimmer ── */
+      @keyframes kouxShimmer {
+        0% { background-position: -200% 0; }
+        100% { background-position: 200% 0; }
+      }
+      .koux-sk {
+        background: linear-gradient(90deg, rgba(226,232,240,0.65) 25%, rgba(241,245,249,0.95) 50%, rgba(226,232,240,0.65) 75%);
+        background-size: 200% 100%;
+        animation: kouxShimmer 1.2s ease-in-out infinite;
+      }
+      html.dark .koux-sk {
+        background: linear-gradient(90deg, rgba(30,41,59,0.8) 25%, rgba(51,65,85,0.85) 50%, rgba(30,41,59,0.8) 75%);
+        background-size: 200% 100%;
+      }
+      /* ── Pull-to-refresh indicator ── */
+      #koux-ptr-indicator {
+        position: fixed;
+        top: 0;
+        left: 50%;
+        z-index: 90;
+        width: 34px;
+        height: 34px;
+        border-radius: 9999px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #ffffff;
+        color: #4f46e5;
+        box-shadow: 0 6px 20px rgba(15,23,42,0.18);
+        border: 1px solid rgba(226,232,240,0.9);
+        transform: translate(-50%, -60px);
+        opacity: 0;
+        pointer-events: none;
+        transition: transform 0.16s ease, opacity 0.16s ease, color 0.15s ease;
+      }
+      html.dark #koux-ptr-indicator {
+        background: #1e293b;
+        color: #818cf8;
+        border-color: rgba(51,65,85,0.9);
+      }
+      #koux-ptr-indicator.ready { color: #059669; }
+      /* ── Mobile header auto-hide ── */
+      #app-header {
+        transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      }
+      #app-header.koux-header-scrolled-away {
+        transform: translateY(-100%);
+      }
+      /* ── Mobile bottom-sheet style for PIN modal & chat drawer ── */
+      .koux-sheet-handle {
+        display: none;
+        width: 38px;
+        height: 4px;
+        border-radius: 9999px;
+        background: rgba(148,163,184,0.65);
+        margin: 8px auto 2px;
+      }
+      @media (max-width: 767px) {
+        #koux-pin-modal {
+          align-items: flex-end !important;
+          padding: 0 !important;
+        }
+        #koux-pin-modal .koux-sheet-panel {
+          max-width: 100% !important;
+          border-bottom-left-radius: 0 !important;
+          border-bottom-right-radius: 0 !important;
+          padding-bottom: env(safe-area-inset-bottom, 0px);
+          transition: transform 0.18s ease-out;
+        }
+        #koux-pin-modal .koux-sheet-handle,
+        #koux-ch-drawer .koux-sheet-handle {
+          display: block;
+        }
+        #koux-ch-drawer {
+          position: fixed !important;
+          left: 0 !important;
+          right: 0 !important;
+          bottom: calc(56px + env(safe-area-inset-bottom, 0px)) !important;
+          width: 100% !important;
+          max-width: 100% !important;
+          height: 68dvh !important;
+          border-bottom-left-radius: 0 !important;
+          border-bottom-right-radius: 0 !important;
+          transition: transform 0.18s ease-out;
+        }
+      }
       @keyframes kouxPageEnter {
         from { opacity: 0; transform: translateY(6px); }
         to { opacity: 1; transform: translateY(0); }
       }
-      #sidebar { view-transition-name: sidebar; }
-      #app-header { view-transition-name: app-header; }
       @keyframes kouxHeaderCollapse {
         from { max-height: 4.5rem; opacity: 1; transform: translateY(0); border-bottom-width: 1px; }
         to { max-height: 0; opacity: 0; transform: translateY(-100%); border-bottom-width: 0; }
@@ -247,15 +369,16 @@
         pointer-events: none;
         animation: kouxHeaderCollapse 0.22s cubic-bezier(0.4, 0, 0.2, 1) forwards;
       }
-      #main-content {
-        view-transition-name: main-content;
-        animation: kouxPageEnter 0.11s cubic-bezier(0.22, 1, 0.36, 1);
-        transition: opacity 0.08s ease-out, transform 0.08s ease-out;
+      /* ── Critical collapsed rules (avoid FOUC before bottom <style> tags parse) ── */
+      .procesando-tbody.collapsed,
+      .procesando-mobile-container.collapsed,
+      .mes-mobile-container.collapsed,
+      .ventas-mes-mobile-container.collapsed,
+      .mes-tbody-desktop.collapsed {
+        display: none !important;
       }
-      #main-content.koux-leaving {
-        opacity: 0.25;
-        transform: translateY(3px);
-        pointer-events: none;
+      #main-content.koux-nav-enter {
+        animation: kouxPageEnter 0.14s cubic-bezier(0.22, 1, 0.36, 1);
       }
       #koux-nav-progress {
         position: fixed; top: 0; left: 0; height: 2.5px; width: 0%;
@@ -336,8 +459,9 @@
             </button>
         </div>
         <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm">
+            <div id="sidebar-active-pill" aria-hidden="true"></div>
             <a href="/ventas" data-nav="ventas" data-color="#2563eb" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-chart-line w-5 text-center"></i> <span class="sb-label">Ventas</span></a>
-            <a href="/chat" data-nav="chat" data-color="#4f46e5" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-comments w-5 text-center text-indigo-400"></i> <span class="sb-label flex-1">Chat</span><span id="chat-unread-badge" hx-push-url="false" hx-select="unset" hx-get="/chat/unread-badge" hx-trigger="load, every 30s" hx-target="this" hx-swap="innerHTML"></span></a>
+            <a href="/chat" data-nav="chat" data-color="#4f46e5" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-comments w-5 text-center text-indigo-400"></i> <span class="sb-label flex-1">Chat</span><span id="chat-unread-badge"></span></a>
             <a href="/modelos" data-nav="modelos" data-color="#059669" class="sb-link flex items-center space-x-3 p-3 rounded-lg transition text-slate-400 hover:bg-slate-800 hover:text-white"><i class="fas fa-tshirt w-5 text-center"></i> <span class="sb-label">Modelos</span></a>
             <div class="mb-1">
                 <div class="flex items-center">
@@ -407,35 +531,22 @@
         </div>
     </aside>
 
-    <div id="app-main" class="min-h-screen flex flex-col min-w-0 max-w-full overflow-x-hidden">
+    <div id="app-main" class="min-h-dvh flex flex-col min-w-0 max-w-full overflow-x-hidden">
         <header id="app-header" class="koux-header bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10 shrink-0 {% block header_class %}{% endblock %}">
           <div class="min-h-[3.5rem] md:min-h-[4rem] py-2 flex items-center justify-between gap-2 px-3 md:px-6 relative">
             <div class="flex items-center gap-2 min-w-0 flex-1 sm:flex-initial">
                 <button type="button" onclick="toggleSidebar()" class="md:hidden text-slate-500 dark:text-slate-400 hover:text-slate-700 p-2 rounded-lg cursor-pointer" title="Menú">
                     <i class="fas fa-bars text-lg"></i>
                 </button>
-                <h1 class="text-sm md:text-base font-bold text-slate-700 dark:text-slate-100 truncate">{% block page_title %}{% block breadcrumb %}{% block header_title %}{% endblock %}{% endblock %}{% endblock %}</h1>
-                {% block header_left %}{% endblock %}
-                <div id="header-left-cluster" class="hidden md:flex items-center gap-1.5 shrink-0">
-                    <a href="/ventas/importaciones/mercadolibre" id="ml-header-btn"
-                       class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-yellow px-3 py-2 text-xs font-bold rounded-lg whitespace-nowrap no-underline hover:scale-[1.03]"
-                       style="min-height: 32px; min-width: 36px; color: #ffffff;"
-                       title="Mercado Libre">
-                        <span id="ml-header-text"><i class="fas fa-handshake text-[10px]"></i> Mercado Libre</span>
-                    </a>
-                    <a href="/ventas/importaciones/woocommerce" id="woo-header-btn"
-                       class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-purple px-3 py-2 text-xs font-bold rounded-lg whitespace-nowrap no-underline hover:scale-[1.03]"
-                       style="min-height: 32px; min-width: 36px; color: #ffffff;"
-                       title="WooCommerce">
-                        <span id="woo-header-text"><i class="fab fa-wordpress text-[10px]"></i> WooCommerce</span>
-                    </a>
-                </div>
+                <h1 id="app-header-title" class="text-sm md:text-base font-bold text-slate-700 dark:text-slate-100 truncate">{% block page_title %}{% block breadcrumb %}{% block header_title %}{% endblock %}{% endblock %}{% endblock %}</h1>
+                <div id="app-header-left" class="flex items-center gap-2 min-w-0">{% block header_left %}{% endblock %}</div>
+                <div id="header-left-cluster" class="hidden"></div>
             </div>
-            <div class="hidden sm:flex items-center gap-1.5 flex-1 min-w-0 overflow-x-auto no-scrollbar mx-2">
+            <div id="app-header-filters" class="hidden sm:flex items-center gap-1.5 flex-1 min-w-0 overflow-x-auto no-scrollbar mx-2">
                 {% block header_filters %}{% endblock %}
             </div>
             <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
-                {% block header_actions %}{% endblock %}
+                <div id="app-header-actions" class="flex items-center gap-1.5 md:gap-2 shrink-0">{% block header_actions %}{% endblock %}</div>
                 <button type="button" id="btnSearchToggle" onclick="var f=document.getElementById('searchFormFloating');if(f){f.classList.toggle('hidden');var i=f.querySelector('input');if(i&&!f.classList.contains('hidden'))i.focus();}"
                         class="text-slate-400 dark:text-slate-500 hover:text-slate-600 transition p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer" title="Buscar">
                     <i class="fas fa-search text-sm"></i>
@@ -452,7 +563,7 @@
                 </button>
                 <a href="/notificaciones" title="Alertas" class="hidden sm:inline-flex relative px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800">
                     <i class="fas fa-bell"></i>
-                    <span id="notif-badge" hx-push-url="false" hx-select="unset" hx-get="/notificaciones/badge" hx-trigger="load, every 60s" hx-target="this" hx-swap="innerHTML"></span>
+                    <span id="notif-badge"></span>
                 </a>
                 <button type="button" title="Modo Privacidad" onclick="(function(){var h=document.documentElement;var p=h.classList.toggle('privacy-mode');h.classList.toggle('koux-privacy-mode',p);localStorage.setItem('koux-privacy-mode',p?'1':'0');})()"
                         class="hidden sm:inline-block px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
@@ -486,25 +597,21 @@
                 </div>
             </form>
           </div>
-          <div id="koux-mobile-integ-bar" class="flex md:hidden items-center gap-1.5 px-3 pb-2 overflow-x-auto no-scrollbar border-t border-slate-100 dark:border-slate-800/80 pt-1.5">
-              <a href="/ventas/importaciones/mercadolibre" id="ml-header-btn-mobile" class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-yellow px-2.5 py-1.5 text-[11px] font-bold rounded-lg whitespace-nowrap no-underline" style="color: #ffffff;" title="Mercado Libre">
-                  <span id="ml-header-text-mobile"><i class="fas fa-handshake text-[10px]"></i> Mercado Libre</span>
-              </a>
-              <a href="/ventas/importaciones/woocommerce" id="woo-header-btn-mobile" class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-purple px-2.5 py-1.5 text-[11px] font-bold rounded-lg whitespace-nowrap no-underline" style="color: #ffffff;" title="WooCommerce">
-                  <span id="woo-header-text-mobile"><i class="fab fa-wordpress text-[10px]"></i> WooCommerce</span>
-              </a>
-          </div>
+          <div id="koux-mobile-integ-bar" class="hidden"></div>
         </header>
-        <main id="main-content" class="flex-1 min-w-0 max-w-full overflow-x-hidden {% block content_padding %}p-4 sm:p-6 lg:p-8{% endblock %}">
-            {% block content %}{% endblock %}
-        </main>
-        {% block floating_buttons %}{% endblock %}
-        {% block extra_js %}{% endblock %}
+        <div id="app-page-slot" class="flex-1 flex flex-col min-w-0 max-w-full" data-header-class="{% block header_class_meta %}{% endblock %}">
+            <main id="main-content" class="flex-1 min-w-0 max-w-full overflow-x-hidden {% block content_padding %}p-4 sm:p-6 lg:p-8{% endblock %}">
+                {% block content %}{% endblock %}
+            </main>
+            {% block floating_buttons %}{% endblock %}
+            {% block extra_js %}{% endblock %}
+        </div>
     </div>
 
     <!-- ═══════════ BOTTOM NAV (mobile only) ═══════════ -->
     <nav id="bottom-nav">
         <div class="bottom-nav-inner">
+            <div id="bottom-nav-pill" aria-hidden="true"></div>
             <a href="/ventas" data-bnav="ventas" style="--btn-c: #2563eb;" class="bottom-nav-item">
                 <i class="fas fa-chart-line bottom-nav-icon"></i>
                 <span class="bottom-nav-label">Ventas</span>
@@ -648,9 +755,13 @@
         document.querySelectorAll('.bottom-nav-item').forEach(function(a) {
             a.classList.toggle('active', a.getAttribute('data-bnav') === key);
         });
+        if (typeof window.kouxSyncNavPills === 'function') window.kouxSyncNavPills();
     }
     kouxHighlightNav();
-    window.addEventListener('popstate', function() { kouxHighlightNav(); });
+    window.addEventListener('popstate', function() {
+        document.documentElement.dataset.navDir = 'pop';
+        kouxHighlightNav();
+    });
     function kouxBuildIntegHtml(opts, emptyHtml) {
         var parts = [];
         if (opts.toShip > 0) {
@@ -689,7 +800,7 @@
         var cache = window.__kouxIntegCache;
         if (cache && cache.mlHtml && cache.wooHtml) {
             kouxApplyIntegHtml(cache.mlHtml, cache.wooHtml);
-            if (!force && (Date.now() - cache.ts) < 8000) return;
+            if (!force && (Date.now() - cache.ts) < 30000) return;
         }
         var mlTxt = document.getElementById('ml-header-text');
         var wooTxt = document.getElementById('woo-header-text');
@@ -734,12 +845,52 @@
     });
     var _kouxBarTimer = null;
     var _kouxBarDelayTimer = null;
+    function kouxSyncHeaderState(targetPath) {
+        var hdr = document.getElementById('app-header');
+        if (!hdr) return;
+        var p = targetPath || window.location.pathname || '';
+        var slot = document.getElementById('app-page-slot');
+        var metaCls = (slot && slot.getAttribute('data-header-class')) || '';
+        var shouldHide = metaCls.indexOf('koux-hide-header') !== -1 || p.indexOf('/ventas/nuevo-pedido') === 0;
+        hdr.classList.toggle('koux-hide-header', shouldHide);
+    }
+    var _kouxScrollMap = {};
+    try { _kouxScrollMap = JSON.parse(sessionStorage.getItem('koux_scroll_map') || '{}') || {}; } catch (e) {}
+    function kouxSaveScroll() {
+        try {
+            var key = window.location.pathname + window.location.search;
+            _kouxScrollMap[key] = window.scrollY || 0;
+            sessionStorage.setItem('koux_scroll_map', JSON.stringify(_kouxScrollMap));
+        } catch (e) {}
+    }
+    function kouxRestoreScroll() {
+        try {
+            var key = window.location.pathname + window.location.search;
+            var y = _kouxScrollMap[key];
+            if (typeof y === 'number' && y >= 0) {
+                requestAnimationFrame(function() { window.scrollTo(0, y); });
+            }
+        } catch (e) {}
+    }
+    function kouxRouteDepth(path) {
+        var clean = String(path || '/').split('?')[0].split('#')[0].replace(/\/+$/, '') || '/';
+        if (/^\/(ventas|pedidos|modelos|talleres|depositos|chat|fiscal|proveedores|reportes|competencia|auditoria|admin\/ajustes|notificaciones|perfil)$/.test(clean)) return 1;
+        return clean.split('/').filter(Boolean).length;
+    }
     document.body.addEventListener('htmx:beforeRequest', function(evt) {
         if (!evt.detail || !evt.detail.boosted) return;
+        kouxSaveScroll();
         closeMobileSidebar();
         var reqPath = (evt.detail.pathInfo && evt.detail.pathInfo.requestPath) || '';
         if (reqPath) {
-            kouxHighlightNav(reqPath.split('?')[0]);
+            var cleanPath = reqPath.split('?')[0];
+            var curDepth = kouxRouteDepth(window.location.pathname || '/');
+            var nextDepth = kouxRouteDepth(cleanPath);
+            if (nextDepth > curDepth) document.documentElement.dataset.navDir = 'push';
+            else if (nextDepth < curDepth) document.documentElement.dataset.navDir = 'pop';
+            else document.documentElement.dataset.navDir = 'fade';
+            kouxHighlightNav(cleanPath);
+            kouxSyncHeaderState(cleanPath);
         }
         var bar = document.getElementById('koux-nav-progress');
         if (bar) {
@@ -759,16 +910,25 @@
     });
     document.body.addEventListener('htmx:afterSwap', function(evt) {
         clearTimeout(_kouxBarDelayTimer);
-        var mainEl = document.getElementById('main-content');
-        if (mainEl) {
-            mainEl.classList.add('koux-enter');
-            requestAnimationFrame(function() {
-                mainEl.classList.remove('koux-enter');
-            });
-        }
+        kouxSyncHeaderState();
         if (window.__kouxIntegCache) {
             kouxApplyIntegHtml(window.__kouxIntegCache.mlHtml, window.__kouxIntegCache.wooHtml);
         }
+        // Reset scroll to top on forward navigation (historyRestore restores saved scroll)
+        if (evt.detail && evt.detail.boosted && !evt.detail.isHistoryRestore) {
+            window.scrollTo(0, 0);
+            var mc = document.getElementById('main-content');
+            if (mc) {
+                mc.classList.remove('koux-nav-enter');
+                void mc.offsetWidth;
+                mc.classList.add('koux-nav-enter');
+            }
+        }
+    });
+    document.body.addEventListener('htmx:historyRestore', function() {
+        kouxSyncHeaderState();
+        kouxHighlightNav();
+        kouxRestoreScroll();
     });
     // Prefetch inteligente (mouseenter en desktop, touchstart en móvil) para calentar ReactiveCache
     (function initKouxPrefetch() {
@@ -813,20 +973,22 @@
     function kouxBindBoostedLinks(scope) {
         (scope || document).querySelectorAll('aside a[href^="/"], #sidebar-nav a[href^="/"], #bottom-nav a[href^="/"], #app-main a[href^="/"]').forEach(function(a) {
             if (a.hasAttribute('hx-get') || a.hasAttribute('hx-post') || a.hasAttribute('hx-target') || a.getAttribute('target') === '_blank' || a.getAttribute('hx-boost') === 'false' || a.hasAttribute('download')) return;
-            a.setAttribute('hx-target', '#app-main');
-            a.setAttribute('hx-select', '#app-main');
+            a.setAttribute('hx-target', '#app-page-slot');
+            a.setAttribute('hx-select', '#app-page-slot');
             a.setAttribute('hx-swap', 'outerHTML');
+            a.setAttribute('hx-select-oob', '#app-header-title,#app-header-left,#app-header-filters,#app-header-actions,#koux-mobile-integ-bar');
         });
     }
     document.body.addEventListener('htmx:afterSettle', function(evt) {
         finishNavProgress();
         kouxHighlightNav();
-        var appMain = document.getElementById('app-main');
-        if (appMain) {
-            kouxBindBoostedLinks(appMain);
+        kouxSyncHeaderState();
+        var pageSlot = document.getElementById('app-page-slot') || document.getElementById('app-main');
+        if (pageSlot) {
+            kouxBindBoostedLinks(pageSlot);
             if (typeof PrecioFormatter !== 'undefined') {
-                PrecioFormatter.init(appMain);
-                PrecioFormatter.bindForms(appMain);
+                PrecioFormatter.init(pageSlot);
+                PrecioFormatter.bindForms(pageSlot);
             }
         }
     });
@@ -841,9 +1003,19 @@
     kouxReady(function() {
         if (typeof htmx !== 'undefined') {
             htmx.config.defaultSettleDelay = 0;
-            htmx.config.historyCacheSize = 0;
+            htmx.config.historyCacheSize = 15;
+            htmx.config.scrollIntoViewOnBoost = false;
+            var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            htmx.config.globalViewTransitions = !!(document.startViewTransition && !reduced);
         }
         kouxBindBoostedLinks(document);
+        kouxSyncHeaderState();
+        if (typeof window.kouxSyncNavPills === 'function') window.kouxSyncNavPills();
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function() {});
+            }, { once: true });
+        }
     });
     </script>
 
@@ -856,7 +1028,8 @@
     <div id="koux-floating-dock">
     <div id="koux-chat-heads-root" class="flex flex-col items-end gap-2 hidden">
         <!-- Mini-drawer de respuesta rápida -->
-        <div id="koux-ch-drawer" class="hidden w-80 sm:w-96 h-[430px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+        <div id="koux-ch-drawer" class="koux-sheet-panel hidden w-80 sm:w-96 h-[430px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">
+            <div class="koux-sheet-handle shrink-0"></div>
             <div class="px-3.5 py-2.5 bg-indigo-600 text-white flex items-center justify-between gap-2 shrink-0">
                 <div class="min-w-0">
                     <div id="koux-ch-title" class="text-xs font-bold truncate">Chat rápido</div>
@@ -1046,6 +1219,19 @@
             refreshWidget();
             if (typeof EventSource !== 'undefined' && !state.sse) {
                 state.sse = new EventSource('/chat/api/stream');
+                state.sse.addEventListener('badges', function(ev) {
+                    try {
+                        var b = JSON.parse(ev.data || '{}');
+                        var cb = document.getElementById('chat-unread-badge');
+                        if (cb && typeof b.chat_html === 'string' && cb.innerHTML !== b.chat_html) {
+                            cb.innerHTML = b.chat_html;
+                        }
+                        var nb = document.getElementById('notif-badge');
+                        if (nb && typeof b.notif_html === 'string' && nb.innerHTML !== b.notif_html) {
+                            nb.innerHTML = b.notif_html;
+                        }
+                    } catch (e) {}
+                });
                 state.sse.addEventListener('chat', function(ev) {
                     refreshWidget();
                     if (state.activeConvId) {
@@ -1057,13 +1243,17 @@
                         } catch (e) {}
                     }
                 });
+            } else {
+                fetch('/chat/unread-badge', { credentials: 'same-origin' }).then(function(r){ return r.ok ? r.text() : ''; }).then(function(h){ var cb=document.getElementById('chat-unread-badge'); if(cb) cb.innerHTML=h; }).catch(function(){});
+                fetch('/notificaciones/badge', { credentials: 'same-origin' }).then(function(r){ return r.ok ? r.text() : ''; }).then(function(h){ var nb=document.getElementById('notif-badge'); if(nb) nb.innerHTML=h; }).catch(function(){});
             }
         });
     })();
     </script>
     <!-- ═══════════ MODAL GLOBAL DE CAMBIO RÁPIDO DE OPERADOR POR PIN (FUERA DE #app-main) ═══════════ -->
     <div id="koux-pin-modal" style="display:none;position:fixed;inset:0;z-index:80;background:rgba(15,23,42,0.65);backdrop-filter:blur(3px);align-items:center;justify-content:center;padding:1rem;">
-        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+        <div class="koux-sheet-panel bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="koux-sheet-handle"></div>
             <div class="px-5 py-3.5 bg-indigo-600 text-white flex items-center justify-between">
                 <div class="flex items-center gap-2">
                     <i class="fas fa-user-lock"></i>
@@ -1204,8 +1394,71 @@
                 window.location.reload();
             }
         };
-        window.kouxReady(function() { loadStatus(true); });
-        document.body.addEventListener('htmx:afterSettle', function() { loadStatus(true); });
+        var _lastPinCheck = 0;
+        function checkPinStatusThrottled(autoOpenIfExpired) {
+            var now = Date.now();
+            if (now - _lastPinCheck < 300000 && _lastPinCheck > 0) return;
+            _lastPinCheck = now;
+            loadStatus(autoOpenIfExpired);
+        }
+        window.kouxReady(function() { checkPinStatusThrottled(true); });
+        document.addEventListener('visibilitychange', function() {
+            if (!document.hidden) checkPinStatusThrottled(true);
+        });
+    })();
+    </script>
+    <script>
+    // Precarga en segundo plano de publicaciones ML y WooCommerce (compartida por /chat y el resto de Flexible vía hx-boost)
+    (function() {
+        if (window.__kouxChannelsPrefetchInit) return;
+        window.__kouxChannelsPrefetchInit = true;
+        window.__kouxChannelsCache = window.__kouxChannelsCache || { mlHtml: null, wooHtml: null, ts: 0 };
+        window.__kouxChannelsInflight = window.__kouxChannelsInflight || {};
+        var CACHE_MAX_AGE_MS = 120000;
+
+        window.kouxFetchChannelPartial = function(key, url, force) {
+            var cache = window.__kouxChannelsCache;
+            var cached = key === 'ml-pubs' ? cache.mlHtml : (key === 'woo-pubs' ? cache.wooHtml : null);
+            if (!force && cached && (Date.now() - cache.ts) < CACHE_MAX_AGE_MS) {
+                return Promise.resolve(cached);
+            }
+            if (window.__kouxChannelsInflight[key]) {
+                return window.__kouxChannelsInflight[key];
+            }
+            var p = fetch(url, { credentials: 'same-origin', priority: 'low' })
+                .then(function(r) { return r.ok ? r.text() : Promise.reject(r.status); })
+                .then(function(html) {
+                    if (key === 'ml-pubs') { cache.mlHtml = html; cache.ts = Date.now(); }
+                    if (key === 'woo-pubs') { cache.wooHtml = html; cache.ts = Date.now(); }
+                    delete window.__kouxChannelsInflight[key];
+                    return html;
+                })
+                .catch(function(err) {
+                    delete window.__kouxChannelsInflight[key];
+                    throw err;
+                });
+            window.__kouxChannelsInflight[key] = p;
+            return p;
+        };
+
+        function warmChannelsInBackground() {
+            // Solo precargar publicaciones ML/Woo cuando el usuario entra a /chat
+            if ((window.location.pathname || '').indexOf('/chat') !== 0) return;
+            var cache = window.__kouxChannelsCache;
+            if ((Date.now() - cache.ts) < CACHE_MAX_AGE_MS && cache.mlHtml && cache.wooHtml) return;
+            window.kouxFetchChannelPartial('ml-pubs', '/partials/channels/ml-publicaciones', false).catch(function() {});
+            window.kouxFetchChannelPartial('woo-pubs', '/partials/channels/woo-publicaciones', false).catch(function() {});
+        }
+
+        function scheduleWarm() {
+            if (window.requestIdleCallback) {
+                window.requestIdleCallback(warmChannelsInBackground, { timeout: 2500 });
+            } else {
+                setTimeout(warmChannelsInBackground, 1500);
+            }
+        }
+        window.kouxReady(scheduleWarm);
+        document.body.addEventListener('htmx:afterSettle', scheduleWarm);
     })();
     </script>
 </body>

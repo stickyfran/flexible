@@ -745,12 +745,28 @@ while (ob_get_level() > 0) {
         opacity: 1;
     }
     #cb-page-iframe.cb-animating { will-change: transform, opacity; }
+    #cb-page-iframe.cb-h-dragging { transition: none !important; will-change: transform; }
     #cb-page-iframe.cb-slide-out-left { transform: translate3d(-28px, 0, 0); opacity: 0; }
     #cb-page-iframe.cb-slide-out-right { transform: translate3d(28px, 0, 0); opacity: 0; }
     #cb-page-iframe.cb-slide-in-from-right { transition: none; transform: translate3d(28px, 0, 0); opacity: 0; }
     #cb-page-iframe.cb-slide-in-from-left { transition: none; transform: translate3d(-28px, 0, 0); opacity: 0; }
+    .cb-edge-arrow.cb-peek-active {
+        opacity: 1 !important;
+        padding: 8px 14px !important;
+        gap: 6px !important;
+        border-color: rgba(255, 255, 255, 0.35) !important;
+    }
+    .cb-edge-arrow.cb-peek-active .cb-edge-label {
+        max-width: 240px !important;
+        opacity: 1 !important;
+    }
+    .cb-edge-arrow.cb-peek-ready {
+        background: var(--cb-accent, #ffffff) !important;
+        border-color: var(--cb-accent, #ffffff) !important;
+        color: #000000 !important;
+    }
     @media (prefers-reduced-motion: reduce) {
-        #cb-page-iframe { transition: none !important; transform: none !important; opacity: 1 !important; }
+        #cb-page-iframe { transition: none !important; transform: none !important; }
     }
 
     #cb-header .cb-cat-pill,
@@ -2867,6 +2883,32 @@ while (ob_get_level() > 0) {
     }
     .cb-side-index.open {
         left: 0;
+    }
+    #cb-side-page-close {
+        position: absolute;
+        top: calc(var(--cb-header-h, 60px) + 12px);
+        right: 16px;
+        z-index: 10000;
+        width: 36px;
+        height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.65);
+        color: #fff;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        opacity: 0.85;
+        transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    #cb-side-page-close:hover {
+        opacity: 1;
+        transform: scale(1.06);
+    }
+    #cb-side-page[data-is-home="1"] #cb-side-page-close {
+        display: none !important;
     }
     #cb-index-overlay,
     #cb-page-overlay {
@@ -5401,6 +5443,58 @@ while (ob_get_level() > 0) {
         .cb-scroll-indicator:hover svg {
             transform: scaleY(1.35) translateY(1px);
         }
+        .cb-scroll-indicator.has-next-label:hover {
+            padding: 8px 14px;
+            gap: 8px;
+        }
+        .cb-scroll-indicator.has-next-label:hover .cb-scroll-next-label {
+            max-width: min(72vw, 320px);
+            opacity: 1;
+            margin-right: 0;
+        }
+    }
+    .cb-scroll-indicator {
+        background: rgba(20, 20, 20, 0.88);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        border-radius: <?php echo ($hdr_pills_shape === 'sharp') ? '0px' : (($hdr_pills_shape === 'rectangular') ? '4px' : '24px'); ?>;
+        font-family: var(--cb-swipe-font);
+        font-weight: var(--cb-swipe-weight);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+        max-width: calc(100vw - 32px);
+        white-space: nowrap;
+        overflow: hidden;
+        transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), padding 0.25s ease, gap 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+    }
+    .cb-pill-shape-rectangular .cb-scroll-indicator,
+    .cb-pill-shape-rectangular .cb-edge-arrow { border-radius: 4px !important; }
+    .cb-pill-shape-sharp .cb-scroll-indicator,
+    .cb-pill-shape-sharp .cb-edge-arrow { border-radius: 0px !important; }
+    .cb-scroll-next-label {
+        display: inline-block;
+        max-width: 0;
+        opacity: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 12px;
+        line-height: 1.1;
+        letter-spacing: 0.02em;
+        color: #ffffff;
+        transition: max-width 0.32s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+        pointer-events: none;
+    }
+    .cb-scroll-indicator.cb-scroll-peeking {
+        opacity: 1 !important;
+        padding: 8px 14px !important;
+        gap: 8px !important;
+        border-color: var(--cb-accent, rgba(255,255,255,0.4)) !important;
+        box-shadow: 0 8px 28px rgba(0,0,0,0.65) !important;
+    }
+    .cb-scroll-indicator.cb-scroll-peeking .cb-scroll-next-label {
+        max-width: min(72vw, 320px) !important;
+        opacity: 1 !important;
     }
     .cb-scroll-indicator.hidden {
         opacity: 0;
@@ -5530,7 +5624,7 @@ while (ob_get_level() > 0) {
         border: 1px solid rgba(255, 255, 255, 0.15);
         color: var(--cb-text);
         padding: 8px 14px;
-        border-radius: 24px;
+        border-radius: <?php echo ($hdr_pills_shape === 'sharp') ? '0px' : (($hdr_pills_shape === 'rectangular') ? '4px' : '24px'); ?>;
         font-size: var(--cb-arrow-h-size-mb, 14px);
         font-family: var(--cb-swipe-font);
         font-weight: var(--cb-swipe-weight);
@@ -6748,6 +6842,7 @@ while (ob_get_level() > 0) {
 <!-- ─── Flecha Indicadora de Scroll ────────────────────────────────────────── -->
 <?php if ($show_arrow): ?>
 <div id="cb-scroll-indicator" class="cb-scroll-indicator cb-scroll-indicator--<?php echo esc_attr($arrow_style); ?>" role="button" aria-label="Deslizar a la siguiente fila">
+    <span class="cb-scroll-next-label" id="cb-scroll-next-label"></span>
     <?php if ($arrow_style === 'pill'): ?>
         <span>Deslizá para explorar</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M19 12l-7 7-7-7"/></svg>
@@ -8570,7 +8665,43 @@ while (ob_get_level() > 0) {
 
     // ─── Flecha de Scroll / Swype Vertical Unificada (Prontera SPA + Videacao + Drawers) ──
     var scrollArrow = document.getElementById('cb-scroll-indicator');
+    var scrollNextLabelEl = document.getElementById('cb-scroll-next-label');
     if (scrollArrow) {
+        window.cbSetScrollNextLabel = function(title, isPeeking) {
+            if (!scrollNextLabelEl) scrollNextLabelEl = document.getElementById('cb-scroll-next-label');
+            if (title) {
+                if (scrollNextLabelEl) scrollNextLabelEl.textContent = title;
+                scrollArrow.classList.add('has-next-label');
+                scrollArrow.setAttribute('title', title);
+                if (isPeeking) {
+                    scrollArrow.classList.add('cb-scroll-peeking');
+                } else {
+                    scrollArrow.classList.remove('cb-scroll-peeking');
+                }
+            } else {
+                if (scrollNextLabelEl) scrollNextLabelEl.textContent = '';
+                scrollArrow.classList.remove('has-next-label', 'cb-scroll-peeking');
+                scrollArrow.removeAttribute('title');
+            }
+        };
+
+        function syncGlobalScrollNextTitle() {
+            var sidePage = document.getElementById('cb-side-page');
+            var pageIframe = document.getElementById('cb-page-iframe');
+            var nextTitle = '';
+            if (sidePage && sidePage.classList.contains('open') && pageIframe) {
+                try {
+                    var iWin = pageIframe.contentWindow;
+                    if (iWin && typeof iWin.pronteraGetNextSlideTitle === 'function') {
+                        nextTitle = iWin.pronteraGetNextSlideTitle() || '';
+                    }
+                } catch(e) {}
+            }
+            window.cbSetScrollNextLabel(nextTitle, false);
+        }
+        scrollArrow.addEventListener('mouseenter', syncGlobalScrollNextTitle);
+        scrollArrow.addEventListener('focus', syncGlobalScrollNextTitle);
+
         scrollArrow.addEventListener('click', function() {
             var viewDrawer = document.getElementById('cb-product-view');
             var sidePage = document.getElementById('cb-side-page');
@@ -8583,6 +8714,18 @@ while (ob_get_level() > 0) {
                     if (iWin) {
                         if (typeof iWin.pronteraNextSlide === 'function') {
                             iWin.pronteraNextSlide();
+                            setTimeout(function() {
+                                var nextT = (typeof iWin.pronteraGetNextSlideTitle === 'function') ? (iWin.pronteraGetNextSlideTitle() || '') : '';
+                                if (nextT) {
+                                    window.cbSetScrollNextLabel(nextT, true);
+                                    clearTimeout(window._cbScrollPeekTimer);
+                                    window._cbScrollPeekTimer = setTimeout(function() {
+                                        if (scrollArrow) scrollArrow.classList.remove('cb-scroll-peeking');
+                                    }, 1600);
+                                } else {
+                                    syncGlobalScrollNextTitle();
+                                }
+                            }, 40);
                             return;
                         }
                         var iArrow = iWin.document.querySelector('.v-scroll-indicator, .next-arrow');
@@ -11788,16 +11931,28 @@ while (ob_get_level() > 0) {
                     if (doc) {
                         var sidePage = document.getElementById('cb-side-page');
                         var isHome = sidePage && sidePage.getAttribute('data-is-home') === '1';
+                        var hasAbout = !!doc.querySelector('.dc-about, .dc-about__deco, .aboutme-hero, .am-container, .aboutme-container, .aboutme-wrapper');
+                        var hasVideo = !!doc.querySelector('.prontera-videacao-slider');
+                        var iframePath = '';
+                        try { iframePath = (pageIframe.contentWindow && pageIframe.contentWindow.location && pageIframe.contentWindow.location.pathname) || ''; } catch(e){}
+                        var isFullBleed = isHome || hasVideo || hasAbout || /\/(about|about-me|aboutme|films|tvshows|commercials|others)\/?$/i.test(iframePath);
+                        var hdrEl = document.getElementById('cb-header');
+                        var hdrH = hdrEl ? Math.ceil(hdrEl.getBoundingClientRect().height) : 60;
 
-                        var isFullBleed = isHome || !!doc.querySelector('.prontera-videacao-slider, .aboutme-hero, .am-container, .aboutme-container, .aboutme-wrapper');
                         var style = doc.createElement('style');
+                        var hideChrome = 'header, #cb-header, #site-header, .site-header, #masthead, .elementor-location-header, .wh-header, nav.main-navigation, footer, .site-footer, #wpadminbar { display: none !important; } ';
+                        var resetWrappers = 'html, body, #page, #content, .site, .site-content, .site-main, #primary, main, .ast-container, article, .entry-content, .wp-site-blocks, .wp-block-post-content, .wp-block-group, .elementor-section-wrap, .elementor, .elementor-section, .elementor-top-section, .rev_slider_wrapper, rs-module-wrap { padding-top: 0 !important; margin-top: 0 !important; } ';
                         if (isFullBleed) {
-                            style.innerHTML = 'header, #cb-header, #site-header, .site-header, #masthead, .elementor-location-header, .wh-header, nav.main-navigation, footer, .site-footer, #wpadminbar { display: none !important; } ' +
-                                'html, body, #page, #content, .site-content, #primary, main, .ast-container, article, .entry-content, .elementor-section-wrap, .elementor, .elementor-section, .elementor-top-section, .rev_slider_wrapper, rs-module-wrap { padding-top: 0 !important; margin-top: 0 !important; background: transparent !important; } ' +
-                                'html, body { min-height: 100vh !important; min-height: 100dvh !important; overflow: auto !important; -webkit-overflow-scrolling: touch !important; }';
+                            var aboutPadCss = hasAbout
+                                ? '.dc-about { padding-top: ' + hdrH + 'px !important; min-height: 100vh !important; min-height: 100dvh !important; } '
+                                : '';
+                            style.innerHTML = hideChrome + resetWrappers +
+                                'html, body, #page, #content, .site-content, #primary, main, .ast-container, article, .entry-content { background: transparent !important; } ' +
+                                'html, body { min-height: 100vh !important; min-height: 100dvh !important; overflow: auto !important; -webkit-overflow-scrolling: touch !important; } ' +
+                                aboutPadCss;
                         } else {
-                            style.innerHTML = 'header, #cb-header, #site-header, .site-header, #masthead, .elementor-location-header, .wh-header, nav.main-navigation, footer, .site-footer, #wpadminbar { display: none !important; } ' +
-                                'body, html { padding-top: calc(var(--cb-header-h, 60px) + 16px) !important; margin-top: 0 !important; background: transparent !important; overflow: auto !important; -webkit-overflow-scrolling: touch !important; }';
+                            style.innerHTML = hideChrome +
+                                'body, html { padding-top: ' + (hdrH + 16) + 'px !important; margin-top: 0 !important; background: transparent !important; overflow: auto !important; -webkit-overflow-scrolling: touch !important; }';
                         }
                         doc.head.appendChild(style);
                         var dDir = parseInt(pageIframe.dataset.navDir || '1', 10);
@@ -11816,9 +11971,11 @@ while (ob_get_level() > 0) {
                         var docReadyFired = false;
                         var docVerticalLocked = false;
                         var docHorizontalDrag = false;
+                        var docIgnoreForVideacao = false;
 
                         doc.addEventListener('touchstart', function(e) {
                             if (e.touches.length === 1) {
+                                docIgnoreForVideacao = !!(e.target && e.target.closest && e.target.closest('.prontera-videacao-slider'));
                                 docTouchStartX = e.touches[0].clientX;
                                 docTouchStartY = e.touches[0].clientY;
                                 docLightFired = false;
@@ -11829,6 +11986,7 @@ while (ob_get_level() > 0) {
                         }, { passive: true });
 
                         doc.addEventListener('touchmove', function(e) {
+                            if (docIgnoreForVideacao) return;
                             if (e.touches.length !== 1 || docVerticalLocked) return;
                             var currentX = e.touches[0].clientX;
                             var currentY = e.touches[0].clientY;
@@ -11848,6 +12006,9 @@ while (ob_get_level() > 0) {
                             if (docHorizontalDrag) {
                                 var threshold = Math.max(65, window.innerWidth * 0.15);
                                 var isReady = Math.abs(diffX) > threshold;
+                                if (typeof window.cbUpdateHorizontalPeek === 'function') {
+                                    window.cbUpdateHorizontalPeek(diffX);
+                                }
                                 if (isReady && !docReadyFired) {
                                     docReadyFired = true;
                                     docLightFired = true;
@@ -11860,13 +12021,17 @@ while (ob_get_level() > 0) {
                         }, { passive: true });
 
                         doc.addEventListener('touchend', function(e) {
+                            if (docIgnoreForVideacao) { docIgnoreForVideacao = false; return; }
                             if (e.changedTouches.length === 1 && docHorizontalDrag) {
                                 var endX = e.changedTouches[0].clientX;
-                                var endY = e.changedTouches[0].clientY;
                                 var diffX = endX - docTouchStartX;
                                 var threshold = Math.max(65, window.innerWidth * 0.15);
+                                var committed = Math.abs(diffX) > threshold;
+                                if (typeof window.cbClearHorizontalPeek === 'function') {
+                                    window.cbClearHorizontalPeek(committed);
+                                }
                                 
-                                if (Math.abs(diffX) > threshold) {
+                                if (committed) {
                                     triggerHaptic('switch');
                                     var seq = getNavigationSequence();
                                     if (seq.length > 0) {
@@ -11880,10 +12045,78 @@ while (ob_get_level() > 0) {
                                 }
                             }
                         }, { passive: true });
+
+                        doc.addEventListener('touchcancel', function() {
+                            if (docIgnoreForVideacao) { docIgnoreForVideacao = false; return; }
+                            if (docHorizontalDrag && typeof window.cbClearHorizontalPeek === 'function') {
+                                window.cbClearHorizontalPeek(false);
+                            }
+                            docHorizontalDrag = false;
+                        }, { passive: true });
                     }
                 } catch(err) {}
             });
         }
+
+        // Peek horizontal unificado en los botones #cb-edge-prev / #cb-edge-next existentes
+        window.cbUpdateHorizontalPeek = function(diffX) {
+            var iframe = document.getElementById('cb-page-iframe');
+            var prevBtn = document.getElementById('cb-edge-prev');
+            var nextBtn = document.getElementById('cb-edge-next');
+            var seq = (typeof getNavigationSequence === 'function') ? getNavigationSequence() : [];
+            if (!seq.length) return;
+            var curIdx = (typeof getCurrentSeqIndex === 'function') ? getCurrentSeqIndex(seq) : -1;
+            if (curIdx === -1) return;
+
+            var threshold = Math.max(60, window.innerWidth * 0.15);
+            var isNext = diffX < 0;
+            var targetIdx = isNext ? ((curIdx < seq.length - 1) ? curIdx + 1 : 0) : ((curIdx > 0) ? curIdx - 1 : seq.length - 1);
+            var label = (seq[targetIdx] && seq[targetIdx].name) ? seq[targetIdx].name : '';
+            var isReady = Math.abs(diffX) >= threshold;
+
+            if (iframe) {
+                iframe.classList.add('cb-h-dragging');
+                var damped = Math.max(-52, Math.min(52, diffX * 0.35));
+                iframe.style.transform = 'translate3d(' + damped.toFixed(1) + 'px, 0, 0)';
+            }
+
+            if (isNext) {
+                if (prevBtn) prevBtn.classList.remove('cb-peek-active', 'cb-peek-ready');
+                if (nextBtn) {
+                    var nLbl = nextBtn.querySelector('.cb-edge-label');
+                    if (nLbl && label) nLbl.textContent = label;
+                    nextBtn.classList.remove('collapsed', 'hidden');
+                    nextBtn.classList.add('cb-peek-active');
+                    nextBtn.classList.toggle('cb-peek-ready', isReady);
+                }
+            } else {
+                if (nextBtn) nextBtn.classList.remove('cb-peek-active', 'cb-peek-ready');
+                if (prevBtn) {
+                    var pLbl = prevBtn.querySelector('.cb-edge-label');
+                    if (pLbl && label) pLbl.textContent = label;
+                    prevBtn.classList.remove('collapsed', 'hidden');
+                    prevBtn.classList.add('cb-peek-active');
+                    prevBtn.classList.toggle('cb-peek-ready', isReady);
+                }
+            }
+        };
+        window.cbClearHorizontalPeek = function(committed) {
+            var iframe = document.getElementById('cb-page-iframe');
+            var prevBtn = document.getElementById('cb-edge-prev');
+            var nextBtn = document.getElementById('cb-edge-next');
+            if (prevBtn) {
+                prevBtn.classList.remove('cb-peek-active', 'cb-peek-ready');
+                prevBtn.classList.add('collapsed');
+            }
+            if (nextBtn) {
+                nextBtn.classList.remove('cb-peek-active', 'cb-peek-ready');
+                nextBtn.classList.add('collapsed');
+            }
+            if (iframe) {
+                iframe.classList.remove('cb-h-dragging');
+                iframe.style.transform = '';
+            }
+        };
 
         // Gesture Touch: Deslizar a la izquierda/derecha para navegar entre píldoras
         var pageTouchStartX = 0;

@@ -88,10 +88,19 @@
                             <span class="text-[10px] text-slate-400 ml-1">({{ it.margen_pct }}%)</span>
                         </td>
                         <td class="px-3 py-2 text-right whitespace-nowrap">
-                            <div class="inline-flex items-center gap-2">
-                                <a href="/modelos/{{ it.modelo_id }}" class="text-indigo-600 hover:underline font-semibold">Modelo</a>
+                            <div class="inline-flex items-center gap-1.5">
+                                <button type="button"
+                                        onclick="window.kouxOpenMlEditModal('{{ it.ml_item_id }}')"
+                                        class="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 text-[10px] font-bold cursor-pointer">
+                                    <i class="fas fa-pen mr-0.5"></i>Editar
+                                </button>
+                                <button type="button"
+                                        onclick="window.kouxToggleMlStatus('{{ it.ml_item_id }}', '{% if it.is_active %}paused{% else %}active{% endif %}', this.closest('[data-ml-pubs-root]'))"
+                                        class="px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer {% if it.is_active %}bg-amber-50 text-amber-700 hover:bg-amber-100{% else %}bg-emerald-50 text-emerald-700 hover:bg-emerald-100{% endif %}">
+                                    {% if it.is_active %}Pausar{% else %}Activar{% endif %}
+                                </button>
                                 {% if it.permalink %}
-                                <a href="{{ it.permalink }}" target="_blank" rel="noopener" class="text-amber-600 hover:text-amber-700" title="Abrir en Mercado Libre"><i class="fas fa-external-link-alt"></i></a>
+                                <a href="{{ it.permalink }}" target="_blank" rel="noopener" class="text-amber-600 hover:text-amber-700 px-1" title="Abrir en Mercado Libre"><i class="fas fa-external-link-alt"></i></a>
                                 {% endif %}
                             </div>
                         </td>
@@ -106,4 +115,119 @@
         </div>
         {% endif %}
     </div>
+
+    <div id="ml-edit-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl w-full max-w-lg p-5 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                <h3 class="text-sm font-bold flex items-center gap-2"><i class="fas fa-pen text-indigo-500"></i> Editar publicación <span id="ml-edit-id-label" class="font-mono text-amber-600"></span></h3>
+                <button type="button" onclick="document.getElementById('ml-edit-modal').classList.add('hidden')" class="text-slate-400 hover:text-slate-600 cursor-pointer"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="ml-edit-status-msg" class="text-[11px] text-slate-500"></div>
+            <form onsubmit="window.kouxSaveMlEdit(event)" class="space-y-2.5 text-xs">
+                <input type="hidden" id="ml-edit-item-id">
+                <div>
+                    <label class="block font-semibold mb-1">Título</label>
+                    <input type="text" id="ml-edit-title" class="koux-input w-full px-2.5 py-1.5" required>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="block font-semibold mb-1">Precio ML ($)</label>
+                        <input type="number" id="ml-edit-price" min="1" step="1" class="koux-input w-full px-2.5 py-1.5" required>
+                    </div>
+                    <div>
+                        <label class="block font-semibold mb-1">Stock ML</label>
+                        <input type="number" id="ml-edit-stock" min="0" step="1" class="koux-input w-full px-2.5 py-1.5" required>
+                    </div>
+                    <div>
+                        <label class="block font-semibold mb-1">Estado</label>
+                        <select id="ml-edit-state" class="koux-input w-full px-2.5 py-1.5">
+                            <option value="active">Activa</option>
+                            <option value="paused">Pausada</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-semibold mb-1">Descripción (texto plano, opcional)</label>
+                    <textarea id="ml-edit-desc" rows="4" class="koux-input w-full px-2.5 py-1.5" placeholder="Solo se actualiza si escribís texto..."></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button" onclick="document.getElementById('ml-edit-modal').classList.add('hidden')" class="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer">Cancelar</button>
+                    <button type="submit" id="ml-edit-save-btn" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">Guardar en ML</button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
+<script>
+window.kouxOpenMlEditModal = async function(itemId) {
+    var modal = document.getElementById('ml-edit-modal');
+    if (!modal) return;
+    document.getElementById('ml-edit-item-id').value = itemId;
+    document.getElementById('ml-edit-id-label').textContent = itemId;
+    document.getElementById('ml-edit-status-msg').textContent = 'Cargando detalle...';
+    modal.classList.remove('hidden');
+    try {
+        var r = await fetch('/api/channels/ml-publicaciones/' + encodeURIComponent(itemId) + '/detail');
+        var d = await r.json();
+        document.getElementById('ml-edit-title').value = d.title || '';
+        document.getElementById('ml-edit-price').value = d.price || 0;
+        document.getElementById('ml-edit-stock').value = d.available_quantity || 0;
+        document.getElementById('ml-edit-state').value = (d.status === 'paused') ? 'paused' : 'active';
+        document.getElementById('ml-edit-desc').value = d.description || '';
+        document.getElementById('ml-edit-status-msg').textContent = d.source === 'live' ? 'Datos en vivo desde Mercado Libre' : 'Datos locales (proxy ML no disponible)';
+    } catch (e) {
+        document.getElementById('ml-edit-status-msg').textContent = 'Error al cargar: ' + e;
+    }
+};
+window.kouxSaveMlEdit = async function(ev) {
+    ev.preventDefault();
+    var itemId = document.getElementById('ml-edit-item-id').value;
+    var btn = document.getElementById('ml-edit-save-btn');
+    var msg = document.getElementById('ml-edit-status-msg');
+    btn.disabled = true;
+    msg.textContent = 'Guardando...';
+    try {
+        var payload = {
+            title: document.getElementById('ml-edit-title').value.trim(),
+            price: Number(document.getElementById('ml-edit-price').value),
+            available_quantity: Number(document.getElementById('ml-edit-stock').value),
+            status: document.getElementById('ml-edit-state').value,
+            description: document.getElementById('ml-edit-desc').value.trim() || null
+        };
+        var r = await fetch('/api/channels/ml-publicaciones/' + encodeURIComponent(itemId) + '/update', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        var d = await r.json();
+        if (d.warning) {
+            msg.textContent = 'Guardado local con aviso ML: ' + d.warning;
+        } else {
+            document.getElementById('ml-edit-modal').classList.add('hidden');
+            var root = document.querySelector('[data-ml-pubs-root]');
+            if (window.kouxReloadMlPubs && root) window.kouxReloadMlPubs(root, '{{ q }}', '{{ estado }}');
+            else location.reload();
+        }
+    } catch (e) {
+        msg.textContent = 'Error al guardar: ' + e;
+    } finally {
+        btn.disabled = false;
+    }
+};
+window.kouxToggleMlStatus = async function(itemId, newStatus, root) {
+    if (!confirm('¿Cambiar estado de ' + itemId + ' a ' + newStatus + '?')) return;
+    try {
+        var r = await fetch('/api/channels/ml-publicaciones/' + encodeURIComponent(itemId) + '/toggle-status', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: newStatus })
+        });
+        var d = await r.json();
+        if (d.warning) alert('Actualizado localmente con aviso ML: ' + d.warning);
+        if (window.kouxReloadMlPubs && root) window.kouxReloadMlPubs(root, '{{ q }}', '{{ estado }}');
+        else location.reload();
+    } catch (e) {
+        alert('Error: ' + e);
+    }
+};
+</script>

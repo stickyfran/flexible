@@ -48,15 +48,42 @@
         <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
                 <thead class="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500">
-                    <tr><th class="px-4 py-3">Claim</th><th class="px-4 py-3">Order</th><th class="px-4 py-3">Tipo</th><th class="px-4 py-3">Estado</th></tr>
+                    <tr>
+                        <th class="px-4 py-3">Pedido / Comprador</th>
+                        <th class="px-4 py-3">Claim / Order</th>
+                        <th class="px-4 py-3">Artículo / Modelo</th>
+                        <th class="px-4 py-3 text-center">Talle</th>
+                        <th class="px-4 py-3">Tipo</th>
+                        <th class="px-4 py-3">Estado</th>
+                        <th class="px-4 py-3">Avance / Último Mensaje</th>
+                        <th class="px-4 py-3 text-right">Acción</th>
+                    </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
                     {% for c in reclamos %}
                     <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                        <td class="px-4 py-3 font-mono text-xs">{{ c.ml_claim_id }}</td>
-                        <td class="px-4 py-3 font-mono text-xs">{{ c.ml_order_id }}</td>
-                        <td class="px-4 py-3">{{ c.claim_type }}</td>
-                        <td class="px-4 py-3">{{ c.status }}</td>
+                        <td class="px-4 py-3 text-xs">
+                            {% if c.pedido_id %}<a href="/pedidos/{{ c.pedido_id }}" class="font-bold text-indigo-600 hover:underline">#{{ c.pedido_id }}</a>{% else %}<span class="text-slate-400">Sin pedido</span>{% endif %}
+                            <div class="font-semibold text-slate-700 dark:text-slate-200">{{ c.cliente_nombre|default("Comprador s/d") }}</div>
+                        </td>
+                        <td class="px-4 py-3 font-mono text-xs">#{{ c.ml_claim_id }}<div class="text-[10px] text-slate-400">Ord #{{ c.ml_order_id }}</div></td>
+                        <td class="px-4 py-3 text-xs max-w-[200px]">
+                            {% if c.modelo_linkeado %}
+                            <span class="font-semibold text-indigo-700 dark:text-indigo-300">{{ c.modelo_linkeado }}</span>
+                            {% else %}
+                            <a href="/ml/pendientes" class="text-amber-600 hover:underline text-[11px]">Sin vincular</a>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-center text-xs font-bold">{{ c.talle_ml|default("—") }}</td>
+                        <td class="px-4 py-3 text-xs">{{ c.claim_type }}</td>
+                        <td class="px-4 py-3 text-xs">{{ c.status }}</td>
+                        <td class="px-4 py-3 text-xs max-w-[220px]">
+                            <div class="truncate text-slate-600 dark:text-slate-300" title="{{ c.ultimo_mensaje }}">{{ c.ultimo_mensaje|default("Sin mensajes sincronizados") }}</div>
+                            {% if c.msg_count > 0 %}<div class="text-[10px] text-slate-400">{{ c.msg_count }} mensajes</div>{% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-right text-xs">
+                            <a href="{% if c.conv_id %}/chat?conv={{ c.conv_id }}{% else %}/chat{% endif %}" class="font-bold text-rose-600 hover:underline">Chat</a>
+                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>

@@ -412,15 +412,21 @@ class Prontera_Videacao {
                 top: 0; left: 0; width: 100%; height: 100%;
                 opacity: 0; visibility: hidden;
                 transform: translate3d(0, 0, 0);
-                transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease, visibility 0.42s ease;
+                transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, visibility 0.38s ease;
                 z-index: 1;
                 display: flex; <?php echo $align_css; ?> <?php echo $justify_css; ?>
             }
-            #<?php echo $wrapper_id; ?> .slide.v-animating { will-change: transform, opacity; }
-            #<?php echo $wrapper_id; ?> .slide.v-enter-next { transition: none; transform: translate3d(0, 7%, 0); opacity: 0; visibility: visible; }
-            #<?php echo $wrapper_id; ?> .slide.v-enter-prev { transition: none; transform: translate3d(0, -7%, 0); opacity: 0; visibility: visible; }
-            #<?php echo $wrapper_id; ?> .slide.v-exit-next { transform: translate3d(0, -7%, 0); opacity: 0; visibility: hidden; z-index: 1; }
-            #<?php echo $wrapper_id; ?> .slide.v-exit-prev { transform: translate3d(0, 7%, 0); opacity: 0; visibility: hidden; z-index: 1; }
+            #<?php echo $wrapper_id; ?> .slide.v-animating { will-change: transform; }
+            #<?php echo $wrapper_id; ?> .slide.v-dragging {
+                transition: none !important;
+                opacity: 1 !important;
+                visibility: visible !important;
+                will-change: transform;
+            }
+            #<?php echo $wrapper_id; ?> .slide.v-enter-next { transition: none; transform: translate3d(0, 100%, 0); opacity: 1; visibility: visible; z-index: 3; }
+            #<?php echo $wrapper_id; ?> .slide.v-enter-prev { transition: none; transform: translate3d(0, -100%, 0); opacity: 1; visibility: visible; z-index: 3; }
+            #<?php echo $wrapper_id; ?> .slide.v-exit-next { transform: translate3d(0, -100%, 0); opacity: 1; visibility: visible; z-index: 2; }
+            #<?php echo $wrapper_id; ?> .slide.v-exit-prev { transform: translate3d(0, 100%, 0); opacity: 1; visibility: visible; z-index: 2; }
 
             #<?php echo $wrapper_id; ?> .slide.active {
                 opacity: 1; visibility: visible; z-index: 2;
@@ -678,7 +684,7 @@ class Prontera_Videacao {
             }
             
             #<?php echo $wrapper_id; ?> .btn-view {
-                transition: background-color 0.22s ease, color 0.22s ease, border-color 0.22s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1) !important;
+                transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease, background-color 0.22s ease, color 0.22s ease, border-color 0.22s ease !important;
                 -webkit-tap-highlight-color: transparent;
             }
             #<?php echo $wrapper_id; ?> .btn-view:hover {
@@ -771,6 +777,39 @@ class Prontera_Videacao {
             }
             #<?php echo $wrapper_id; ?> .next-arrow:hover {
                 opacity: 1;
+            }
+            #<?php echo $wrapper_id; ?> .next-arrow[data-next-title]::after,
+            #<?php echo $wrapper_id; ?> .v-scroll-indicator[data-next-title]::after {
+                content: attr(data-next-title);
+                position: absolute;
+                bottom: calc(100% + 10px);
+                left: 50%;
+                transform: translateX(-50%) translateY(4px);
+                background: rgba(10, 10, 12, 0.86);
+                color: #ffffff;
+                border: 1px solid rgba(255, 255, 255, 0.16);
+                backdrop-filter: blur(8px);
+                -webkit-backdrop-filter: blur(8px);
+                padding: 5px 12px;
+                border-radius: 999px;
+                font-size: 11px;
+                font-weight: 500;
+                letter-spacing: 0.02em;
+                text-transform: none;
+                white-space: nowrap;
+                pointer-events: none;
+                opacity: 0;
+                transition: opacity 0.18s ease, transform 0.18s ease;
+                max-width: min(82vw, 340px);
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            @media (hover: hover) {
+                #<?php echo $wrapper_id; ?> .next-arrow[data-next-title]:hover::after,
+                #<?php echo $wrapper_id; ?> .v-scroll-indicator[data-next-title]:hover::after {
+                    opacity: 1;
+                    transform: translateX(-50%) translateY(0);
+                }
             }
             #<?php echo $wrapper_id; ?> .next-arrow svg {
                 width: 24px; height: 24px; fill: currentColor;
@@ -899,15 +938,19 @@ class Prontera_Videacao {
                         <?php if (!empty($slide['info'])): ?>
                             <div class="info"><?php echo esc_html($slide['info']); ?></div>
                         <?php endif; ?>
-                        <?php if ($show_btn && !empty($slide['fullVideo'])): ?>
+                        <?php
+                        $btn_video_url = !empty($slide['fullVideo']) ? $slide['fullVideo'] : ($slide['bgVideo'] ?? '');
+                        $btn_is_img = !empty($btn_video_url) && preg_match('/\.(jpg|jpeg|png|gif|webp)(\?|$)/i', $btn_video_url);
+                        if ($show_btn && !empty($btn_video_url) && !$btn_is_img):
+                        ?>
                             <div class="btn-view-wrap">
                                 <?php if (($cfg['cta_open_mode'] ?? 'modal') === 'direct_link'): ?>
-                                    <a href="<?php echo esc_url($slide['fullVideo']); ?>" target="_blank" rel="noopener" class="btn-view">
-                                        <?php echo esc_html($slide['button_text'] ?? 'Ver Completo'); ?>
+                                    <a href="<?php echo esc_url($btn_video_url); ?>" target="_blank" rel="noopener" class="btn-view">
+                                        <?php echo esc_html(!empty($slide['button_text']) ? $slide['button_text'] : 'Ver Completo'); ?>
                                     </a>
                                 <?php else: ?>
-                                    <button type="button" class="btn-view open-v-modal" data-url="<?php echo esc_url($slide['fullVideo']); ?>">
-                                        <?php echo esc_html($slide['button_text'] ?? 'Ver Completo'); ?>
+                                    <button type="button" class="btn-view open-v-modal" data-url="<?php echo esc_url($btn_video_url); ?>">
+                                        <?php echo esc_html(!empty($slide['button_text']) ? $slide['button_text'] : 'Ver Completo'); ?>
                                     </button>
                                 <?php endif; ?>
                             </div>
@@ -978,52 +1021,116 @@ class Prontera_Videacao {
             var currentEl = wrapper.querySelector('.v-current');
             var arrow = wrapper.querySelector('.next-arrow') || wrapper.querySelector('.v-scroll-indicator');
             var isScrolling = false;
+            var animTimer = null;
+            var padLen = <?php echo (($cfg['counter_style'] ?? '') === 'dash_three') ? '3' : '2'; ?>;
 
-            function goToSlide(idx) {
+            function clearSlideState(el) {
+                if (!el) return;
+                el.classList.remove('v-animating', 'v-dragging', 'v-enter-next', 'v-enter-prev', 'v-exit-next', 'v-exit-prev');
+                el.style.transform = '';
+                el.style.zIndex = '';
+            }
+
+            function updateCounter() {
+                if (currentEl) {
+                    currentEl.textContent = String(currentIdx + 1).padStart(padLen, '0');
+                }
+                if (typeof syncNextArrowTitle === 'function') syncNextArrowTitle();
+            }
+
+            function cleanupAllExcept(activeIdx) {
+                for (var i = 0; i < total; i++) {
+                    clearSlideState(slides[i]);
+                    if (i === activeIdx) {
+                        slides[i].classList.add('active');
+                    } else {
+                        slides[i].classList.remove('active');
+                    }
+                }
+            }
+
+            function goToSlide(idx, dirOverride) {
                 if (total <= 1) return;
                 var prevIdx = currentIdx;
                 var nextIdx = (idx + total) % total;
                 if (prevIdx === nextIdx) return;
-                var goingNext = idx > prevIdx;
+
+                if (animTimer) {
+                    clearTimeout(animTimer);
+                    animTimer = null;
+                }
+                cleanupAllExcept(prevIdx);
+
+                var goingNext = (typeof dirOverride === 'number') ? (dirOverride > 0) : (idx > prevIdx);
                 var outEl = slides[prevIdx];
                 var inEl = slides[nextIdx];
 
                 outEl.classList.add('v-animating');
                 inEl.classList.add('v-animating');
-                outEl.classList.remove('active', 'v-enter-next', 'v-enter-prev', 'v-exit-next', 'v-exit-prev');
-                outEl.classList.add(goingNext ? 'v-exit-next' : 'v-exit-prev');
-
-                inEl.classList.remove('v-enter-next', 'v-enter-prev', 'v-exit-next', 'v-exit-prev');
                 inEl.classList.add(goingNext ? 'v-enter-next' : 'v-enter-prev');
 
+                // Force reflow so the starting ±100% position is committed before animating
+                void inEl.offsetHeight;
+
                 requestAnimationFrame(function() {
-                    requestAnimationFrame(function() {
-                        inEl.classList.remove('v-enter-next', 'v-enter-prev');
-                        inEl.classList.add('active');
-                    });
+                    outEl.classList.remove('active');
+                    outEl.classList.add(goingNext ? 'v-exit-next' : 'v-exit-prev');
+                    inEl.classList.remove('v-enter-next', 'v-enter-prev');
+                    inEl.classList.add('active');
                 });
-                setTimeout(function() {
-                    outEl.classList.remove('v-animating', 'v-exit-next', 'v-exit-prev');
-                    inEl.classList.remove('v-animating');
-                }, 460);
+
+                animTimer = setTimeout(function() {
+                    clearSlideState(outEl);
+                    clearSlideState(inEl);
+                    animTimer = null;
+                }, 410);
 
                 currentIdx = nextIdx;
-                if (currentEl) {
-                    var padLen = <?php echo (($cfg['counter_style'] ?? '') === 'dash_three') ? '3' : '2'; ?>;
-                    currentEl.textContent = String(currentIdx + 1).padStart(padLen, '0');
-                }
+                updateCounter();
                 if (navigator.vibrate) {
-                    try { navigator.vibrate(25); } catch(e){}
+                    try { navigator.vibrate(20); } catch(e){}
                 }
+            }
+
+            function getNextSlideTitle() {
+                if (total <= 1) return '';
+                var nextSlide = slides[(currentIdx + 1) % total];
+                if (!nextSlide) return '';
+                var tEl = nextSlide.querySelector('.title');
+                return tEl ? tEl.textContent.trim() : '';
+            }
+
+            function syncNextArrowTitle(isPeeking) {
+                var nt = getNextSlideTitle();
+                if (arrow) {
+                    if (nt) {
+                        arrow.setAttribute('data-next-title', nt);
+                        arrow.setAttribute('title', nt);
+                    } else {
+                        arrow.removeAttribute('data-next-title');
+                        arrow.removeAttribute('title');
+                    }
+                }
+                try {
+                    var pWin = getParentWin();
+                    if (pWin && typeof pWin.cbSetScrollNextLabel === 'function') {
+                        pWin.cbSetScrollNextLabel(nt, !!isPeeking);
+                    }
+                } catch(e){}
             }
 
             // Exponer funciones globales para que el botón de Prontera SPA controle la navegación vertical de Videacao
             window.pronteraNextSlide = function() {
                 goToSlide(currentIdx + 1);
+                syncNextArrowTitle();
             };
             window.pronteraPrevSlide = function() {
                 goToSlide(currentIdx - 1);
+                syncNextArrowTitle();
             };
+            window.pronteraGetNextSlideTitle = getNextSlideTitle;
+
+            syncNextArrowTitle();
 
             if (arrow) {
                 arrow.addEventListener('click', function(e) {
@@ -1049,70 +1156,208 @@ class Prontera_Videacao {
                 }
             }, { passive: false });
 
-            // Touch Swipe Navigation (Mobile) - Soporte Horizontal & Vertical Unificado
+            // Touch Swipe Navigation (Mobile) - Reels 1:1 Vertical Drag + Horizontal Peek
             var touchStartX = 0;
             var touchStartY = 0;
+            var touchStartTime = 0;
             var touchIsDragging = false;
+            var dragAxis = null; // 'v' | 'h' | null
+            var activeDragSlide = null;
+            var peekSlide = null;
+            var peekDir = 0; // +1 next (below), -1 prev (above)
+            var containerH = 0;
+
+            function getParentWin() {
+                try {
+                    return (window.parent && window.parent !== window) ? window.parent : window;
+                } catch(err) {
+                    return window;
+                }
+            }
+
+            function finishVerticalDrag(shouldCommit, dy) {
+                if (!activeDragSlide) return;
+                var cur = activeDragSlide;
+                var target = peekSlide;
+                var dir = peekDir;
+                var nextIdx = (currentIdx + dir + total) % total;
+
+                if (animTimer) {
+                    clearTimeout(animTimer);
+                    animTimer = null;
+                }
+
+                cur.classList.remove('v-dragging');
+                cur.classList.add('v-animating');
+                if (target) {
+                    target.classList.remove('v-dragging');
+                    target.classList.add('v-animating');
+                }
+
+                if (shouldCommit && target && dir !== 0 && nextIdx !== currentIdx) {
+                    isScrolling = true;
+                    cur.style.transform = 'translate3d(0, ' + (dir > 0 ? '-100%' : '100%') + ', 0)';
+                    target.style.transform = 'translate3d(0, 0, 0)';
+                    currentIdx = nextIdx;
+                    updateCounter();
+                    if (navigator.vibrate) {
+                        try { navigator.vibrate(20); } catch(e){}
+                    }
+                    animTimer = setTimeout(function() {
+                        cleanupAllExcept(currentIdx);
+                        isScrolling = false;
+                        animTimer = null;
+                    }, 400);
+                } else {
+                    cur.style.transform = 'translate3d(0, 0, 0)';
+                    if (target && dir !== 0) {
+                        target.style.transform = 'translate3d(0, ' + (dir > 0 ? '100%' : '-100%') + ', 0)';
+                    }
+                    animTimer = setTimeout(function() {
+                        cleanupAllExcept(currentIdx);
+                        animTimer = null;
+                    }, 400);
+                }
+
+                activeDragSlide = null;
+                peekSlide = null;
+                peekDir = 0;
+            }
 
             wrapper.addEventListener('touchstart', function(e) {
+                if (modal && modal.classList.contains('active')) return;
                 if (e.touches.length === 1) {
                     touchStartX = e.touches[0].clientX;
                     touchStartY = e.touches[0].clientY;
+                    touchStartTime = Date.now();
                     touchIsDragging = true;
+                    dragAxis = null;
+                    containerH = wrapper.clientHeight || window.innerHeight;
                 }
             }, { passive: true });
 
             wrapper.addEventListener('touchmove', function(e) {
                 if (modal && modal.classList.contains('active')) return;
-                if (touchIsDragging && e.touches.length === 1) {
-                    var curX = e.touches[0].clientX;
-                    var curY = e.touches[0].clientY;
-                    var diffX = curX - touchStartX;
-                    var diffY = touchStartY - curY;
+                if (!touchIsDragging || e.touches.length !== 1) return;
 
-                    if (Math.abs(diffY) > 8 && Math.abs(diffY) > Math.abs(diffX)) {
-                        if (arrow) arrow.classList.add('cb-scroll-stretching');
+                var curX = e.touches[0].clientX;
+                var curY = e.touches[0].clientY;
+                var diffX = curX - touchStartX;
+                var diffY = curY - touchStartY; // >0 dragging down (prev), <0 dragging up (next)
+
+                if (!dragAxis) {
+                    if (Math.abs(diffX) < 8 && Math.abs(diffY) < 8) return;
+                    if (Math.abs(diffY) >= Math.abs(diffX) * 0.9) {
+                        dragAxis = 'v';
+                    } else {
+                        dragAxis = 'h';
                     }
                 }
-            }, { passive: true });
 
-            wrapper.addEventListener('touchend', function(e) {
+                if (dragAxis === 'h') {
+                    var pWin = getParentWin();
+                    if (typeof pWin.cbUpdateHorizontalPeek === 'function') {
+                        pWin.cbUpdateHorizontalPeek(diffX);
+                    }
+                    return;
+                }
+
+                if (dragAxis === 'v' && total > 1) {
+                    e.preventDefault();
+                    if (arrow) arrow.classList.add('cb-scroll-stretching');
+
+                    if (isScrolling) return;
+
+                    if (animTimer) {
+                        clearTimeout(animTimer);
+                        animTimer = null;
+                    }
+
+                    var desiredDir = diffY < 0 ? 1 : (diffY > 0 ? -1 : 0);
+                    if (!activeDragSlide) {
+                        activeDragSlide = slides[currentIdx];
+                        activeDragSlide.classList.add('v-dragging');
+                        activeDragSlide.style.zIndex = '2';
+                    }
+
+                    if (desiredDir !== peekDir) {
+                        if (peekSlide && peekSlide !== activeDragSlide) {
+                            clearSlideState(peekSlide);
+                            peekSlide.classList.remove('active');
+                        }
+                        peekDir = desiredDir;
+                        if (peekDir !== 0) {
+                            var pIdx = (currentIdx + peekDir + total) % total;
+                            peekSlide = slides[pIdx];
+                            peekSlide.classList.add('v-dragging');
+                            peekSlide.style.zIndex = '3';
+                        } else {
+                            peekSlide = null;
+                        }
+                    }
+
+                    activeDragSlide.style.transform = 'translate3d(0, ' + diffY + 'px, 0)';
+                    if (peekSlide && peekDir !== 0) {
+                        var offset = (peekDir * containerH) + diffY;
+                        peekSlide.style.transform = 'translate3d(0, ' + offset + 'px, 0)';
+                        var peekTitleEl = peekSlide.querySelector('.title');
+                        var peekTitle = peekTitleEl ? peekTitleEl.textContent.trim() : '';
+                        try {
+                            var pWinV = getParentWin();
+                            if (pWinV && typeof pWinV.cbSetScrollNextLabel === 'function') {
+                                pWinV.cbSetScrollNextLabel(peekTitle, true);
+                            }
+                        } catch(e){}
+                    }
+                }
+            }, { passive: false });
+
+            function handleTouchEnd(e, isCancel) {
+                if (!touchIsDragging) return;
                 touchIsDragging = false;
                 if (arrow) arrow.classList.remove('cb-scroll-stretching');
-                if (modal && modal.classList.contains('active')) return;
-                if (e.changedTouches.length === 1 && !isScrolling) {
-                    var touchEndX = e.changedTouches[0].clientX;
-                    var touchEndY = e.changedTouches[0].clientY;
-                    var diffX = touchEndX - touchStartX;
-                    var diffY = touchStartY - touchEndY;
 
-                    // Swipe Horizontal: Navegar entre pestañas/páginas del Catálogo padre
-                    if (Math.abs(diffX) > 35 && Math.abs(diffX) > Math.abs(diffY) * 1.1) {
+                var touch = (e.changedTouches && e.changedTouches.length === 1) ? e.changedTouches[0] : null;
+                var endX = touch ? touch.clientX : touchStartX;
+                var endY = touch ? touch.clientY : touchStartY;
+                var diffX = endX - touchStartX;
+                var diffY = endY - touchStartY;
+                var dt = Math.max(16, Date.now() - touchStartTime);
+                var pWin = getParentWin();
+
+                if (dragAxis === 'h') {
+                    var hThreshold = Math.max(60, (pWin.innerWidth || window.innerWidth) * 0.15);
+                    var commitH = !isCancel && Math.abs(diffX) > hThreshold;
+                    if (typeof pWin.cbClearHorizontalPeek === 'function') {
+                        pWin.cbClearHorizontalPeek(commitH);
+                    }
+                    if (commitH) {
                         try {
-                            var pWin = (window.parent && window.parent !== window) ? window.parent : window;
-                            if (diffX < 0) { // Deslizar hacia la izquierda (Next)
+                            if (diffX < 0) {
                                 var nextBtn = pWin.document.getElementById('cb-edge-next');
                                 if (nextBtn) nextBtn.click();
-                            } else { // Deslizar hacia la derecha (Prev)
+                            } else {
                                 var prevBtn = pWin.document.getElementById('cb-edge-prev');
                                 if (prevBtn) prevBtn.click();
                             }
-                            return;
                         } catch(err){}
                     }
-
-                    // Swipe Vertical: Navegar slides de videos
-                    if (Math.abs(diffY) > 35) {
-                        isScrolling = true;
-                        if (diffY > 0) {
-                            goToSlide(currentIdx + 1);
-                        } else {
-                            goToSlide(currentIdx - 1);
-                        }
-                        setTimeout(function() { isScrolling = false; }, 600);
-                    }
+                    dragAxis = null;
+                    return;
                 }
-            }, { passive: true });
+
+                if (dragAxis === 'v' && activeDragSlide) {
+                    var velocityY = diffY / dt;
+                    var distThreshold = containerH * 0.16;
+                    var shouldCommit = !isCancel && (Math.abs(diffY) > distThreshold || (Math.abs(velocityY) > 0.35 && Math.abs(diffY) > 28));
+                    finishVerticalDrag(shouldCommit, diffY);
+                    syncNextArrowTitle(false);
+                }
+                dragAxis = null;
+            }
+
+            wrapper.addEventListener('touchend', function(e) { handleTouchEnd(e, false); }, { passive: true });
+            wrapper.addEventListener('touchcancel', function(e) { handleTouchEnd(e, true); }, { passive: true });
 
             // Keyboard Navigation
             document.addEventListener('keydown', function(e) {

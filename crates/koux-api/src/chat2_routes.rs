@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::Row;
 use std::convert::Infallible;
 use std::time::Duration;
-use tokio_stream::{wrappers::BroadcastStream, Stream, StreamExt};
+use tokio_stream::Stream;
 
 use crate::{cache::CacheTag, ApiError, AppState};
 
@@ -30,18 +30,132 @@ pub fn emit_chat_event(st: &AppState, kind: &str, conv_id: Option<i64>, msg_id: 
     });
 }
 
-/// Stream SSE en tiempo real para la bandeja de chat y las burbujas flotantes globales.
+async fn load_badges_payload(st: &AppState) -> (String, String) {
+    let chat_html = st
+        .cache
+        .get_or_load_string("ui:chat:unread_badge:v2", &[CacheTag::ChatUnread], || async {
+            let cnt_msgs: i64 = sqlx::query_scalar::<_, i64>(
+                "SELECT COALESCE(CAST(SUM(CASE WHEN cantidad_no_leidos > 0 THEN cantidad_no_leidos ELSE 1 END) AS SIGNED), 0) \
+                 FROM chat_center_conversacionchat WHERE no_leido = 1 AND canal != 'ml_reclamo'",
+            )
+            .fetch_one(&st.pool)
+            .await
+            .unwrap_or(0);
+            let cnt_claims: i64 = sqlx::query_scalar::<_, i64>(
+                "SELECT COUNT(*) FROM chat_center_conversacionchat WHERE canal = 'ml_reclamo' AND no_leido = 1",
+            )
+            .fetch_one(&st.pool)
+            .await
+            .unwrap_or(0);
+            let mut parts = Vec::new();
+            if cnt_msgs > 0 {
+                parts.push(format!(
+                    "<span title=\"{cnt_msgs} mensajes sin leer\" class=\"px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500 text-white animate-pulse\">{cnt_msgs}</span>"
+                ));
+            }
+            if cnt_claims > 0 {
+                parts.push(format!(
+                    "<span title=\"{cnt_claims} reclamos sin leer\" class=\"px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-500 text-white animate-pulse\">{cnt_claims}</span>"
+                ));
+            }
+            Ok::<_, anyhow::Error>(parts.join(" "))
+        })
+        .await
+        .unwrap_or_default();
+
+    let notif_html = st
+        .cache
+        .get_or_load_string("ui:notif:badge", &[CacheTag::Notificaciones], || async {
+            let no_leidas: i64 =
+                sqlx::query_scalar("SELECT COUNT(*) FROM notificaciones_notificacion WHERE leida = 0")
+                    .fetch_one(&st.pool)
+                    .await
+                    .unwrap_or(0);
+            if no_leidas > 0 {
+                Ok::<_, anyhow::Error>(format!(
+                    "<span class=\"ml-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold\">{no_leidas}</span>"
+                ))
+            } else {
+                Ok(String::new())
+            }
+        })
+        .await
+        .unwrap_or_default();
+
+    (chat_html, notif_html)
+}
+
+/// Stream SSE en tiempo real para la bandeja de chat, burbujas flotantes y badges globales.
 pub async fn api_chat_stream(
     State(st): State<AppState>,
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
-    let rx = st.chat_tx.subscribe();
-    let stream = BroadcastStream::new(rx).filter_map(|msg| match msg {
-        Ok(ev) => {
-            let payload = serde_json::to_string(&ev).unwrap_or_else(|_| "{}".to_string());
-            Some(Ok(Event::default().event("chat").data(payload)))
+    let mut rx = st.chat_tx.subscribe();
+    let (tx, out_rx) = tokio::sync::mpsc::channel::<Result<Event, Infallible>>(32);
+    let st_bg = st.clone();
+
+    tokio::spawn(async move {
+        let (mut last_chat, mut last_notif) = load_badges_payload(&st_bg).await;
+        let init_data = serde_json::json!({
+            "chat_html": last_chat,
+            "notif_html": last_notif,
+        })
+        .to_string();
+        if tx
+            .send(Ok(Event::default().event("badges").data(init_data)))
+            .await
+            .is_err()
+        {
+            return;
         }
-        Err(_) => None,
+
+        let mut tick = tokio::time::interval(Duration::from_secs(45));
+        tick.tick().await;
+
+        loop {
+            tokio::select! {
+                res = rx.recv() => {
+                    match res {
+                        Ok(ev) => {
+                            let payload = serde_json::to_string(&ev).unwrap_or_else(|_| "{}".to_string());
+                            if tx.send(Ok(Event::default().event("chat").data(payload))).await.is_err() {
+                                break;
+                            }
+                            let (c_html, n_html) = load_badges_payload(&st_bg).await;
+                            if c_html != last_chat || n_html != last_notif {
+                                last_chat = c_html;
+                                last_notif = n_html;
+                                let b_data = serde_json::json!({
+                                    "chat_html": last_chat,
+                                    "notif_html": last_notif,
+                                }).to_string();
+                                if tx.send(Ok(Event::default().event("badges").data(b_data))).await.is_err() {
+                                    break;
+                                }
+                            }
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                        Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                    }
+                }
+                _ = tick.tick() => {
+                    let (c_html, n_html) = load_badges_payload(&st_bg).await;
+                    if c_html != last_chat || n_html != last_notif {
+                        last_chat = c_html;
+                        last_notif = n_html;
+                        let b_data = serde_json::json!({
+                            "chat_html": last_chat,
+                            "notif_html": last_notif,
+                        }).to_string();
+                        if tx.send(Ok(Event::default().event("badges").data(b_data))).await.is_err() {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
     });
+
+    let stream = tokio_stream::wrappers::ReceiverStream::new(out_rx);
     Sse::new(stream).keep_alive(
         KeepAlive::new()
             .interval(Duration::from_secs(15))
@@ -196,8 +310,8 @@ pub async fn api_chat_marcar_visto_post(
     Path(conv_id): Path<i64>,
     axum::extract::Query(q): axum::extract::Query<MarcarVistoQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let cur: i8 = sqlx::query_scalar(
-        "SELECT no_leido FROM chat_center_conversacionchat WHERE id = ?",
+    let cur: i64 = sqlx::query_scalar(
+        "SELECT CAST(no_leido AS SIGNED) FROM chat_center_conversacionchat WHERE id = ?",
     )
     .bind(conv_id)
     .fetch_optional(&st.pool)
@@ -206,7 +320,7 @@ pub async fn api_chat_marcar_visto_post(
 
     let want_toggle = q.toggle.as_deref() == Some("1");
     let next_unread: i8 = if want_toggle && cur == 0 { 1 } else { 0 };
-    let next_count: i32 = if next_unread == 1 { 1 } else { 0 };
+    let next_count: u32 = if next_unread == 1 { 1 } else { 0 };
 
     sqlx::query(
         "UPDATE chat_center_conversacionchat \
@@ -343,6 +457,135 @@ pub async fn sync_ml_claim_messages_live(st: &AppState, conv_id: i64, ml_claim_i
         st.cache.invalidate(&[CacheTag::ChatUnread]);
     }
     inserted
+}
+
+/// Backfill bajo demanda de conversaciones ML (reclamos):
+/// 1) Vincula `pedido_id`, `cliente_id`, `ml_item_id` y `nombre_contacto` real cuando existe vínculo local.
+/// 2) Trae mensajes reales de cada reclamo vía `sync_ml_claim_messages_live`.
+pub async fn api_chat_backfill_ml_post(
+    State(st): State<AppState>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    use sqlx::Row;
+
+    // 1. Auto-vincular pedido_id/cliente_id/ml_item_id en reclamos desde ventas_pedidoexternovinculo y ventas_mlpendingitem
+    let linked_orders = sqlx::query(
+        "UPDATE chat_center_conversacionchat c \
+         JOIN ventas_pedidoexternovinculo vx ON vx.external_id = c.ml_order_id \
+         JOIN ventas_pedido p ON p.id = vx.pedido_id \
+         SET c.pedido_id = COALESCE(c.pedido_id, p.id), \
+             c.cliente_id = COALESCE(c.cliente_id, p.cliente_id) \
+         WHERE c.ml_order_id != '' AND (c.pedido_id IS NULL OR c.cliente_id IS NULL)",
+    )
+    .execute(&st.pool)
+    .await
+    .map(|r| r.rows_affected())
+    .unwrap_or(0);
+
+    let linked_items = sqlx::query(
+        "UPDATE chat_center_conversacionchat c \
+         JOIN (SELECT ml_order_id, MAX(ml_item_id) AS ml_item_id FROM ventas_mlpendingitem WHERE ml_order_id != '' AND ml_item_id != '' GROUP BY ml_order_id) pi \
+           ON pi.ml_order_id = c.ml_order_id \
+         SET c.ml_item_id = pi.ml_item_id \
+         WHERE c.ml_order_id != '' AND (c.ml_item_id IS NULL OR c.ml_item_id = '')",
+    )
+    .execute(&st.pool)
+    .await
+    .map(|r| r.rows_affected())
+    .unwrap_or(0);
+
+    // 2. Traer datos reales de comprador/publicación y mensajes de reclamos ML
+    let ml_client = match koux_db::get_ml_pull_credentials(&st.pool).await {
+        Ok((url, key, secret)) if !url.trim().is_empty() && !key.trim().is_empty() && !secret.trim().is_empty() => {
+            koux_integrations::MlProxyClient::new(&url, &key, &secret).ok()
+        }
+        _ => None,
+    };
+
+    let claim_rows = sqlx::query(
+        "SELECT id, COALESCE(NULLIF(ml_claim_id, ''), identificador_externo) AS cid, \
+                COALESCE(ml_order_id, '') AS oid, COALESCE(nombre_contacto, '') AS nc \
+         FROM chat_center_conversacionchat \
+         WHERE LOWER(canal) = 'ml_reclamo' \
+         ORDER BY fecha_ultimo_mensaje DESC LIMIT 50",
+    )
+    .fetch_all(&st.pool)
+    .await
+    .unwrap_or_default();
+
+    let mut total_msgs = 0usize;
+    let mut claims_scanned = 0usize;
+    let mut buyers_enriched = 0usize;
+    for r in claim_rows {
+        let conv_id: i64 = r.get("id");
+        let cid: String = r.try_get("cid").unwrap_or_default();
+        let oid: String = r.try_get("oid").unwrap_or_default();
+        let nc: String = r.try_get("nc").unwrap_or_default();
+
+        // Enriquecer nombre/apellido, @nickname e item_id desde la orden ML
+        if !oid.is_empty() {
+            if let Some(client) = ml_client.as_ref() {
+                if let Ok(ord_json) = client.get_order(&oid).await {
+                    let ord = ord_json.get("order").unwrap_or(&ord_json);
+                    let buyer = ord.get("buyer").unwrap_or(&serde_json::Value::Null);
+                    let first = buyer.get("first_name").and_then(|v| v.as_str()).unwrap_or("").trim();
+                    let last = buyer.get("last_name").and_then(|v| v.as_str()).unwrap_or("").trim();
+                    let nick = buyer.get("nickname").and_then(|v| v.as_str()).unwrap_or("").trim();
+                    let full_name = format!("{first} {last}").trim().to_string();
+                    let new_name = if !full_name.is_empty() {
+                        full_name
+                    } else if !nick.is_empty() {
+                        nick.to_string()
+                    } else {
+                        String::new()
+                    };
+                    let item_id = ord
+                        .get("order_items")
+                        .and_then(|v| v.as_array())
+                        .and_then(|a| a.first())
+                        .and_then(|oi| oi.get("item"))
+                        .and_then(|it| it.get("id"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .trim()
+                        .to_string();
+
+                    if !new_name.is_empty() || !nick.is_empty() || !item_id.is_empty() {
+                        let name_upd = if nc.starts_with("Reclamo ML") || nc.is_empty() { &new_name } else { &nc };
+                        let _ = sqlx::query(
+                            "UPDATE chat_center_conversacionchat \
+                             SET nombre_contacto = COALESCE(NULLIF(?, ''), nombre_contacto), \
+                                 contacto_identificador = COALESCE(NULLIF(?, ''), contacto_identificador), \
+                                 ml_item_id = COALESCE(NULLIF(?, ''), ml_item_id) \
+                             WHERE id = ?",
+                        )
+                        .bind(name_upd)
+                        .bind(nick)
+                        .bind(&item_id)
+                        .bind(conv_id)
+                        .execute(&st.pool)
+                        .await;
+                        buyers_enriched += 1;
+                    }
+                }
+            }
+        }
+
+        if cid.is_empty() {
+            continue;
+        }
+        claims_scanned += 1;
+        total_msgs += sync_ml_claim_messages_live(&st, conv_id, &cid).await;
+    }
+
+    st.cache.invalidate(&[CacheTag::ChatUnread, CacheTag::MercadoLibre]);
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "linked_orders": linked_orders,
+        "linked_items": linked_items,
+        "buyers_enriched": buyers_enriched,
+        "claims_scanned": claims_scanned,
+        "messages_inserted": total_msgs,
+    })))
 }
 
 pub async fn api_chat_sugerir_respuesta_post(

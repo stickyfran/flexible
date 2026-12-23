@@ -570,8 +570,26 @@ pub async fn chat_sync_ml_local(pool: &MySqlPool) -> Result<ChatMlUnifiedSyncRep
 
     // 3) Reclamos activos ML
     let c_rows = sqlx::query(
-        "SELECT ml_claim_id, ml_order_id, claim_type, status, COALESCE(date_created, created_at) AS dt, pedido_id \
-         FROM ventas_mlorderclaim ORDER BY COALESCE(date_created, created_at) DESC LIMIT 80",
+        "SELECT c.ml_claim_id, c.ml_order_id, c.claim_type, c.status, \
+                COALESCE(c.date_created, c.created_at) AS dt, c.pedido_id, \
+                COALESCE(cl.nombre, '') AS cliente_nombre, \
+                COALESCE( \
+                  (SELECT CONCAT(m.nombre, IF(COALESCE(m.color, '') != '', CONCAT(' ', m.color), ''), IF(COALESCE(m.talle, '') != '', CONCAT(' T:', m.talle), '')) \
+                   FROM ventas_detallepedido dp \
+                   JOIN produccion_unidadfisica uf ON uf.id = dp.unidad_fisica_id \
+                   JOIN produccion_modelo m ON m.id = uf.modelo_id \
+                   WHERE dp.pedido_id = c.pedido_id AND dp.is_deleted = 0 LIMIT 1), \
+                  (SELECT COALESCE(vml.ml_title, m2.nombre, '') \
+                   FROM ventas_modelomercadolibre vml \
+                   LEFT JOIN produccion_modelo m2 ON m2.id = vml.modelo_id \
+                   WHERE vml.ml_item_id = (SELECT pi.ml_item_id FROM ventas_mlpendingitem pi WHERE pi.ml_order_id = c.ml_order_id LIMIT 1) LIMIT 1), \
+                  (SELECT pi2.ml_item_title FROM ventas_mlpendingitem pi2 WHERE pi2.ml_order_id = c.ml_order_id LIMIT 1), \
+                  '' \
+                ) AS modelo_linkeado \
+         FROM ventas_mlorderclaim c \
+         LEFT JOIN ventas_pedido p ON p.id = c.pedido_id \
+         LEFT JOIN ventas_cliente cl ON cl.id = p.cliente_id \
+         ORDER BY COALESCE(c.date_created, c.created_at) DESC LIMIT 80",
     )
     .fetch_all(pool)
     .await?;
@@ -583,7 +601,20 @@ pub async fn chat_sync_ml_local(pool: &MySqlPool) -> Result<ChatMlUnifiedSyncRep
         let status: String = r.get("status");
         let dt: NaiveDateTime = r.get("dt");
         let pedido_id: Option<i64> = r.get("pedido_id");
+        let cliente_nombre: String = r.try_get("cliente_nombre").unwrap_or_default();
+        let modelo_linkeado: String = r.try_get("modelo_linkeado").unwrap_or_default();
         let is_open = matches!(status.to_ascii_lowercase().as_str(), "open" | "opened" | "under_review");
+        let display_name = if !cliente_nombre.trim().is_empty() {
+            format!("{} · Reclamo #{claim_id}", cliente_nombre.trim())
+        } else {
+            format!("Reclamo ML #{claim_id}")
+        };
+        let meta_json = serde_json::json!({
+            "modelo_linkeado": modelo_linkeado,
+            "cliente_nombre": cliente_nombre,
+            "claim_type": ctype,
+            "status": status,
+        }).to_string();
 
         let conv_id = match sqlx::query_scalar::<_, i64>(
             "SELECT id FROM chat_center_conversacionchat WHERE canal = 'ml_reclamo' AND identificador_externo = ? LIMIT 1",
@@ -592,19 +623,39 @@ pub async fn chat_sync_ml_local(pool: &MySqlPool) -> Result<ChatMlUnifiedSyncRep
         .fetch_optional(pool)
         .await?
         {
-            Some(id) => id,
+            Some(id) => {
+                // Actualizar nombre de contacto y metadata si antes tenía el nombre genérico o sin pedido_id
+                let _ = sqlx::query(
+                    "UPDATE chat_center_conversacionchat \
+                     SET nombre_contacto = CASE WHEN nombre_contacto LIKE 'Reclamo ML #%' THEN ? ELSE nombre_contacto END, \
+                         pedido_id = COALESCE(pedido_id, ?), \
+                         metadata = ? \
+                     WHERE id = ?",
+                )
+                .bind(&display_name)
+                .bind(pedido_id)
+                .bind(&meta_json)
+                .bind(id)
+                .execute(pool)
+                .await;
+                id
+            }
             None => {
-                let txt = format!("Reclamo #{claim_id} ({ctype}) — Estado: {status} — Orden #{order_id}");
+                let txt = if !modelo_linkeado.trim().is_empty() {
+                    format!("Reclamo #{claim_id} ({ctype}) — {} — Estado: {status} — Orden #{order_id}", modelo_linkeado.trim())
+                } else {
+                    format!("Reclamo #{claim_id} ({ctype}) — Estado: {status} — Orden #{order_id}")
+                };
                 let ins = sqlx::query(
                     "INSERT INTO chat_center_conversacionchat \
                      (canal, identificador_externo, nombre_contacto, contacto_identificador, estado, \
                       marcado_en_curso, no_leido, cantidad_no_leidos, ultimo_mensaje_texto, \
                       fecha_ultimo_mensaje, notas_internas, metadata, creado_en, actualizado_en, \
                       pedido_id, ml_order_id, ml_claim_id) \
-                     VALUES ('ml_reclamo', ?, ?, ?, ?, ?, ?, ?, ?, ?, '', '{}', ?, ?, ?, ?, ?)",
+                     VALUES ('ml_reclamo', ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?)",
                 )
                 .bind(&claim_id)
-                .bind(format!("Reclamo ML #{claim_id}"))
+                .bind(&display_name)
                 .bind(&order_id)
                 .bind(if is_open { "abierto" } else { "cerrado" })
                 .bind(if is_open { 1i8 } else { 0i8 })
@@ -612,6 +663,7 @@ pub async fn chat_sync_ml_local(pool: &MySqlPool) -> Result<ChatMlUnifiedSyncRep
                 .bind(if is_open { 1u32 } else { 0u32 })
                 .bind(&txt)
                 .bind(dt)
+                .bind(&meta_json)
                 .bind(now)
                 .bind(now)
                 .bind(pedido_id)
@@ -794,6 +846,7 @@ pub struct ChatMlContext {
     pub estado_envio: String,
     pub monto_total_ars: Option<Decimal>,
     pub cliente_nombre: String,
+    pub buyer_nickname: String,
     pub fecha_venta: String,
     pub fecha_envio: String,
     pub tracking: String,
@@ -804,7 +857,9 @@ pub struct ChatMlContext {
 /// Obtiene el contexto directo del producto/orden de Mercado Libre vinculado a una conversación.
 pub async fn chat_get_ml_context(pool: &MySqlPool, conv_id: i64) -> Result<Option<ChatMlContext>> {
     let conv = sqlx::query(
-        "SELECT canal, identificador_externo, COALESCE(ml_item_id, '') AS ml_item_id, \
+        "SELECT canal, identificador_externo, COALESCE(nombre_contacto, '') AS nombre_contacto, \
+                COALESCE(contacto_identificador, '') AS contacto_identificador, \
+                COALESCE(ml_item_id, '') AS ml_item_id, \
                 COALESCE(ml_order_id, '') AS ml_order_id, COALESCE(ml_claim_id, '') AS ml_claim_id, \
                 ml_question_id, pedido_id \
          FROM chat_center_conversacionchat WHERE id = ?",
@@ -822,6 +877,13 @@ pub async fn chat_get_ml_context(pool: &MySqlPool, conv_id: i64) -> Result<Optio
         return Ok(None);
     }
 
+    let conv_nombre: String = r.try_get("nombre_contacto").unwrap_or_default();
+    let conv_contacto_id: String = r.try_get("contacto_identificador").unwrap_or_default();
+    let buyer_nickname = if !conv_contacto_id.is_empty() && !conv_contacto_id.chars().all(|ch| ch.is_ascii_digit()) {
+        conv_contacto_id
+    } else {
+        String::new()
+    };
     let mut ml_item_id: String = r.get("ml_item_id");
     let ml_order_id: String = r.get("ml_order_id");
     let ml_claim_id: String = r.get("ml_claim_id");
@@ -922,8 +984,8 @@ pub async fn chat_get_ml_context(pool: &MySqlPool, conv_id: i64) -> Result<Optio
     if let Some(pid) = pedido_id {
         if let Ok(Some(pr)) = sqlx::query(
             "SELECT COALESCE(p.estado_envio, '') AS estado_envio, p.monto_total, \
-                    COALESCE(cl.nombre, '') AS cliente_nombre, \
-                    DATE_FORMAT(p.fecha, '%d/%m/%Y %H:%i') AS fecha_venta \
+                    COALESCE(NULLIF(cl.nombre, ''), NULLIF(p.nombre_comprador, ''), '') AS cliente_nombre, \
+                    DATE_FORMAT(p.fecha_creacion, '%d/%m/%Y %H:%i') AS fecha_venta \
              FROM ventas_pedido p \
              LEFT JOIN ventas_cliente cl ON cl.id = p.cliente_id \
              WHERE p.id = ? LIMIT 1",
@@ -955,9 +1017,34 @@ pub async fn chat_get_ml_context(pool: &MySqlPool, conv_id: i64) -> Result<Optio
             tracking = mr.try_get("trk").unwrap_or_default();
         }
 
-        // Si todavía no tenemos campera/modelo, buscarla desde las unidades del pedido
+        // Si todavía no tenemos campera/modelo, buscarla primero desde ventas_detallepedido (incluye enviadas/cambiadas)
+        // y luego fallback a produccion_unidadfisica.pedido_id
         if modelo_nombre.is_empty() {
             if let Ok(Some(ur)) = sqlx::query(
+                "SELECT m.id, m.nombre, COALESCE(m.color, '') AS color, COALESCE(m.talle, '') AS talle, \
+                        COALESCE(m.imagen, '') AS imagen, m.precio_lista \
+                 FROM ventas_detallepedido dp \
+                 JOIN produccion_unidadfisica u ON u.id = dp.unidad_fisica_id \
+                 JOIN produccion_modelo m ON m.id = u.modelo_id \
+                 WHERE dp.pedido_id = ? AND dp.is_deleted = 0 \
+                 ORDER BY dp.id ASC LIMIT 1",
+            )
+            .bind(pid)
+            .fetch_optional(pool)
+            .await
+            {
+                modelo_id = Some(ur.get("id"));
+                modelo_nombre = ur.get("nombre");
+                color = ur.get("color");
+                talle = ur.get("talle");
+                let img: String = ur.get("imagen");
+                imagen_url = if img.is_empty() || img.starts_with('/') || img.starts_with("http") {
+                    img
+                } else {
+                    format!("/media/{img}")
+                };
+                precio_lista_ars = Some(ur.get("precio_lista"));
+            } else if let Ok(Some(ur)) = sqlx::query(
                 "SELECT m.id, m.nombre, COALESCE(m.color, '') AS color, COALESCE(m.talle, '') AS talle, \
                         COALESCE(m.imagen, '') AS imagen, m.precio_lista \
                  FROM produccion_unidadfisica u \
@@ -983,6 +1070,78 @@ pub async fn chat_get_ml_context(pool: &MySqlPool, conv_id: i64) -> Result<Optio
         }
     }
 
+    // Fallback final si todavía no hay item_title ni modelo_nombre pero sí ml_order_id
+    if item_title.is_empty() && modelo_nombre.is_empty() && !ml_order_id.is_empty() {
+        if let Ok(Some(pr)) = sqlx::query(
+            "SELECT COALESCE(ml_item_id, '') AS mid, COALESCE(ml_item_title, '') AS t \
+             FROM ventas_mlpendingitem WHERE ml_order_id = ? LIMIT 1",
+        )
+        .bind(&ml_order_id)
+        .fetch_optional(pool)
+        .await
+        {
+            if ml_item_id.is_empty() {
+                ml_item_id = pr.try_get("mid").unwrap_or_default();
+            }
+            item_title = pr.try_get("t").unwrap_or_default();
+        }
+    }
+
+    // Si ml_item_id recién se resolvió por fallback y falta imagen/modelo, buscar en ventas_modelomercadolibre
+    if (modelo_nombre.is_empty() || imagen_url.is_empty()) && !ml_item_id.is_empty() {
+        if let Ok(Some(mr)) = sqlx::query(
+            "SELECT m.id, m.nombre, COALESCE(m.color, '') AS color, COALESCE(m.talle, '') AS talle, \
+                    m.precio_lista, COALESCE(m.imagen, '') AS imagen \
+             FROM ventas_modelomercadolibre vml \
+             JOIN produccion_modelo m ON m.id = vml.modelo_id \
+             WHERE vml.ml_item_id = ? AND m.is_deleted = 0 LIMIT 1",
+        )
+        .bind(&ml_item_id)
+        .fetch_optional(pool)
+        .await
+        {
+            if modelo_id.is_none() {
+                modelo_id = Some(mr.get("id"));
+            }
+            if modelo_nombre.is_empty() {
+                modelo_nombre = mr.get("nombre");
+                color = mr.get("color");
+                talle = mr.get("talle");
+                precio_lista_ars = Some(mr.get("precio_lista"));
+            }
+            if imagen_url.is_empty() {
+                let img: String = mr.get("imagen");
+                imagen_url = if img.is_empty() || img.starts_with('/') || img.starts_with("http") {
+                    img
+                } else {
+                    format!("/media/{img}")
+                };
+            }
+        }
+    }
+
+    // Si cliente_nombre sigue vacío, usar nombre_contacto cuando no sea placeholder "Reclamo ML #..."
+    if cliente_nombre.trim().is_empty() {
+        let cn = conv_nombre.trim();
+        if !cn.is_empty() && !cn.starts_with("Reclamo ML") {
+            let cleaned = cn.split(" · Reclamo #").next().unwrap_or(cn).trim();
+            if !cleaned.is_empty() {
+                cliente_nombre = cleaned.to_string();
+            }
+        }
+    }
+
+    // Backfill silencioso de pedido_id si todavía no estaba guardado en la conversación
+    if pedido_id.is_some() {
+        let _ = sqlx::query(
+            "UPDATE chat_center_conversacionchat SET pedido_id = COALESCE(pedido_id, ?) WHERE id = ? AND pedido_id IS NULL",
+        )
+        .bind(pedido_id)
+        .bind(conv_id)
+        .execute(pool)
+        .await;
+    }
+
     Ok(Some(ChatMlContext {
         tipo: canal_l,
         ml_item_id,
@@ -1000,6 +1159,7 @@ pub async fn chat_get_ml_context(pool: &MySqlPool, conv_id: i64) -> Result<Optio
         estado_envio,
         monto_total_ars,
         cliente_nombre,
+        buyer_nickname,
         fecha_venta,
         fecha_envio,
         tracking,
@@ -1135,5 +1295,339 @@ pub async fn chat_sugerir_respuesta(
             "¡Hola! Gracias por tu consulta en Koux. {ctx_modelo} ¿En qué te podemos ayudar?"
         ),
     })
+}
+
+/// Obtiene las ventas relevantes y el timeline cronológico real de un pedido vinculado a un chat
+/// (Compra -> Pagos -> Cambios de estado / Empaquetado -> Envíos -> Reclamo ML -> Devolución / Cambio).
+pub async fn chat_get_order_timeline(
+    pool: &MySqlPool,
+    conv_id: i64,
+    pedido_id_opt: Option<i64>,
+    cliente_id_opt: Option<i64>,
+    ml_order_id: &str,
+    selected_pedido_id: Option<i64>,
+) -> Result<Option<serde_json::Value>> {
+    // 1. Resolver pedido_id desde vínculo externo ML si falta
+    let mut resolved_pedido_id = pedido_id_opt;
+    if resolved_pedido_id.is_none() && !ml_order_id.trim().is_empty() {
+        resolved_pedido_id = sqlx::query_scalar::<_, i64>(
+            "SELECT pedido_id FROM ventas_pedidoexternovinculo WHERE external_id = ? LIMIT 1",
+        )
+        .bind(ml_order_id.trim())
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten();
+    }
+    if resolved_pedido_id.is_none() && !ml_order_id.trim().is_empty() {
+        resolved_pedido_id = sqlx::query_scalar::<_, i64>(
+            "SELECT pedido_id FROM ventas_mlorderclaim WHERE ml_order_id = ? AND pedido_id IS NOT NULL LIMIT 1",
+        )
+        .bind(ml_order_id.trim())
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten();
+    }
+
+    // 2. Resolver cliente_id desde el pedido si no está vinculado directamente en el chat
+    let mut resolved_cliente_id = cliente_id_opt;
+    if resolved_cliente_id.is_none() {
+        if let Some(pid) = resolved_pedido_id {
+            resolved_cliente_id = sqlx::query_scalar::<_, i64>(
+                "SELECT cliente_id FROM ventas_pedido WHERE id = ? AND cliente_id IS NOT NULL LIMIT 1",
+            )
+            .bind(pid)
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten();
+        }
+    }
+
+    // 3. Cargar ventas relevantes (pedidos del cliente + el pedido vinculado)
+    let mut ventas_rows = if let Some(cid) = resolved_cliente_id {
+        sqlx::query(
+            "SELECT p.id, DATE_FORMAT(p.fecha_creacion, '%d/%m/%y') AS fecha_corta, \
+                    p.monto_total, COALESCE(cv.nombre, '') AS canal_nombre, \
+                    COALESCE(p.estado_envio, '') AS estado_envio, \
+                    COALESCE(ep.nombre, '') AS estado_logistico, \
+                    COALESCE((SELECT COALESCE(NULLIF(m.nombre, ''), dp.descripcion, '') FROM ventas_detallepedido dp LEFT JOIN produccion_unidadfisica uf ON uf.id = dp.unidad_fisica_id LEFT JOIN produccion_modelo m ON m.id = uf.modelo_id WHERE dp.pedido_id = p.id AND dp.is_deleted = 0 LIMIT 1), '') AS producto \
+             FROM ventas_pedido p \
+             LEFT JOIN ventas_canalventa cv ON cv.id = p.canal_id \
+             LEFT JOIN ventas_estadopedido ep ON ep.id = p.estado_logistico_id \
+             WHERE p.is_deleted = 0 AND (p.cliente_id = ? OR p.id = ?) \
+             ORDER BY p.fecha_creacion DESC LIMIT 6",
+        )
+        .bind(cid)
+        .bind(resolved_pedido_id.unwrap_or(0))
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default()
+    } else if let Some(pid) = resolved_pedido_id {
+        sqlx::query(
+            "SELECT p.id, DATE_FORMAT(p.fecha_creacion, '%d/%m/%y') AS fecha_corta, \
+                    p.monto_total, COALESCE(cv.nombre, '') AS canal_nombre, \
+                    COALESCE(p.estado_envio, '') AS estado_envio, \
+                    COALESCE(ep.nombre, '') AS estado_logistico, \
+                    COALESCE((SELECT COALESCE(NULLIF(m.nombre, ''), dp.descripcion, '') FROM ventas_detallepedido dp LEFT JOIN produccion_unidadfisica uf ON uf.id = dp.unidad_fisica_id LEFT JOIN produccion_modelo m ON m.id = uf.modelo_id WHERE dp.pedido_id = p.id AND dp.is_deleted = 0 LIMIT 1), '') AS producto \
+             FROM ventas_pedido p \
+             LEFT JOIN ventas_canalventa cv ON cv.id = p.canal_id \
+             LEFT JOIN ventas_estadopedido ep ON ep.id = p.estado_logistico_id \
+             WHERE p.is_deleted = 0 AND p.id = ? LIMIT 1",
+        )
+        .bind(pid)
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+
+    // Si tampoco hay pedido local pero sí hay ml_claim_id en la conversación, igual armamos timeline del reclamo
+    let active_pedido_id = selected_pedido_id
+        .filter(|sp| ventas_rows.iter().any(|r| r.get::<i64, _>("id") == *sp))
+        .or(resolved_pedido_id)
+        .or_else(|| ventas_rows.first().map(|r| r.get::<i64, _>("id")));
+
+    let ventas_relevantes: Vec<serde_json::Value> = ventas_rows
+        .drain(..)
+        .map(|r| {
+            let pid = r.get::<i64, _>("id");
+            let monto: f64 = r
+                .try_get::<rust_decimal::Decimal, _>("monto_total")
+                .ok()
+                .and_then(|d| d.to_string().parse::<f64>().ok())
+                .unwrap_or(0.0);
+            serde_json::json!({
+                "id": pid,
+                "fecha": r.try_get::<String, _>("fecha_corta").unwrap_or_default(),
+                "monto": monto.round() as i64,
+                "canal_nombre": r.try_get::<String, _>("canal_nombre").unwrap_or_default(),
+                "estado_envio": r.try_get::<String, _>("estado_envio").unwrap_or_default(),
+                "estado_logistico": r.try_get::<String, _>("estado_logistico").unwrap_or_default(),
+                "producto": r.try_get::<String, _>("producto").unwrap_or_default(),
+                "active": Some(pid) == active_pedido_id,
+            })
+        })
+        .collect();
+
+    let mut raw_events: Vec<(String, serde_json::Value)> = Vec::new();
+
+    if let Some(pid) = active_pedido_id {
+        // Evento 1: Compra
+        if let Ok(Some(pr)) = sqlx::query(
+            "SELECT DATE_FORMAT(p.fecha_creacion, '%Y-%m-%d %H:%i:%s') AS sort_ts, \
+                    DATE_FORMAT(p.fecha_creacion, '%d/%m %H:%i') AS fecha_lbl, \
+                    p.monto_total, COALESCE(cv.nombre, 'Venta') AS canal_nombre, \
+                    COALESCE(p.estado_envio, '') AS estado_envio \
+             FROM ventas_pedido p \
+             LEFT JOIN ventas_canalventa cv ON cv.id = p.canal_id \
+             WHERE p.id = ? LIMIT 1",
+        )
+        .bind(pid)
+        .fetch_optional(pool)
+        .await
+        {
+            let sort_ts: String = pr.try_get("sort_ts").unwrap_or_default();
+            let fecha_lbl: String = pr.try_get("fecha_lbl").unwrap_or_default();
+            let monto: f64 = pr
+                .try_get::<rust_decimal::Decimal, _>("monto_total")
+                .ok()
+                .and_then(|d| d.to_string().parse::<f64>().ok())
+                .unwrap_or(0.0);
+            let canal_nom: String = pr.try_get("canal_nombre").unwrap_or_default();
+            raw_events.push((
+                sort_ts,
+                serde_json::json!({
+                    "tipo": "compra",
+                    "label": format!("Compra #{pid}"),
+                    "detalle": format!("{canal_nom} · ${}", monto.round() as i64),
+                    "fecha": fecha_lbl,
+                    "icono": "fas fa-shopping-bag",
+                    "color": "emerald",
+                }),
+            ));
+        }
+
+        // Evento 2: Pagos / señas
+        let pagos = sqlx::query(
+            "SELECT DATE_FORMAT(fecha, '%Y-%m-%d %H:%i:%s') AS sort_ts, \
+                    DATE_FORMAT(fecha, '%d/%m') AS fecha_lbl, \
+                    monto, COALESCE(moneda, 'ARS') AS moneda \
+             FROM ventas_pagopedido WHERE pedido_id = ? ORDER BY fecha ASC LIMIT 6",
+        )
+        .bind(pid)
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default();
+        for pg in pagos {
+            let sort_ts: String = pg.try_get("sort_ts").unwrap_or_default();
+            let fecha_lbl: String = pg.try_get("fecha_lbl").unwrap_or_default();
+            let monto: f64 = pg
+                .try_get::<rust_decimal::Decimal, _>("monto")
+                .ok()
+                .and_then(|d| d.to_string().parse::<f64>().ok())
+                .unwrap_or(0.0);
+            let mon: String = pg.try_get("moneda").unwrap_or_else(|_| "ARS".into());
+            raw_events.push((
+                sort_ts,
+                serde_json::json!({
+                    "tipo": "pago",
+                    "label": "Pago",
+                    "detalle": format!("{mon} {}", monto.round() as i64),
+                    "fecha": fecha_lbl,
+                    "icono": "fas fa-dollar-sign",
+                    "color": "blue",
+                }),
+            ));
+        }
+
+        // Evento 3: Cambios de estado (ventas_historicalpedido deduplicado consecutivo)
+        let hist = sqlx::query(
+            "SELECT DATE_FORMAT(h.history_date, '%Y-%m-%d %H:%i:%s') AS sort_ts, \
+                    DATE_FORMAT(h.history_date, '%d/%m %H:%i') AS fecha_lbl, \
+                    COALESCE(ep.nombre, '') AS estado_nom, \
+                    COALESCE(h.estado_envio, '') AS env_st \
+             FROM ventas_historicalpedido h \
+             LEFT JOIN ventas_estadopedido ep ON ep.id = h.estado_logistico_id \
+             WHERE h.id = ? \
+             ORDER BY h.history_date ASC LIMIT 30",
+        )
+        .bind(pid)
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default();
+        let mut last_state = String::new();
+        for h in hist {
+            let est_nom: String = h.try_get("estado_nom").unwrap_or_default();
+            let env_st: String = h.try_get("env_st").unwrap_or_default();
+            let key = if !est_nom.is_empty() { est_nom.clone() } else { env_st.clone() };
+            if key.is_empty() || key == last_state {
+                continue;
+            }
+            last_state = key.clone();
+            let sort_ts: String = h.try_get("sort_ts").unwrap_or_default();
+            let fecha_lbl: String = h.try_get("fecha_lbl").unwrap_or_default();
+            let kl = key.to_ascii_lowercase();
+            let (icono, color) = if kl.contains("devol") || kl.contains("cambio") || kl.contains("reclam") {
+                ("fas fa-undo-alt", "rose")
+            } else if kl.contains("empaq") || kl.contains("embal") {
+                ("fas fa-box", "indigo")
+            } else if kl.contains("envi") || kl.contains("despach") || kl.contains("entreg") {
+                ("fas fa-truck", "sky")
+            } else {
+                ("fas fa-sync-alt", "amber")
+            };
+            raw_events.push((
+                sort_ts,
+                serde_json::json!({
+                    "tipo": "estado",
+                    "label": key,
+                    "detalle": "",
+                    "fecha": fecha_lbl,
+                    "icono": icono,
+                    "color": color,
+                }),
+            ));
+        }
+
+        // Evento 4: Movimientos de envío / tracking
+        let movs = sqlx::query(
+            "SELECT DATE_FORMAT(fecha, '%Y-%m-%d %H:%i:%s') AS sort_ts, \
+                    DATE_FORMAT(fecha, '%d/%m') AS fecha_lbl, \
+                    COALESCE(estado, '') AS estado, COALESCE(tramo, '') AS tramo, \
+                    COALESCE(numero_seguimiento, '') AS tracking \
+             FROM ventas_movimientoenvio WHERE pedido_id = ? ORDER BY fecha ASC LIMIT 10",
+        )
+        .bind(pid)
+        .fetch_all(pool)
+        .await
+        .unwrap_or_default();
+        for mv in movs {
+            let sort_ts: String = mv.try_get("sort_ts").unwrap_or_default();
+            let fecha_lbl: String = mv.try_get("fecha_lbl").unwrap_or_default();
+            let est: String = mv.try_get("estado").unwrap_or_default();
+            let tr: String = mv.try_get("tramo").unwrap_or_default();
+            let trk: String = mv.try_get("tracking").unwrap_or_default();
+            let est_l = format!("{est} {tr}").to_ascii_lowercase();
+            let color = if est_l.contains("devol") || est_l.contains("rechaz") { "rose" } else { "sky" };
+            let lbl = if !est.is_empty() { format!("Envío: {est}") } else { format!("Envío: {tr}") };
+            raw_events.push((
+                sort_ts,
+                serde_json::json!({
+                    "tipo": "envio",
+                    "label": lbl,
+                    "detalle": if !trk.is_empty() { format!("#{trk}") } else { tr },
+                    "fecha": fecha_lbl,
+                    "icono": "fas fa-truck",
+                    "color": color,
+                }),
+            ));
+        }
+    }
+
+    // Evento 5: Reclamos ML (por pedido_id, ml_order_id o ml_claim_id de la conversación)
+    let claims = sqlx::query(
+        "SELECT DATE_FORMAT(COALESCE(date_created, created_at), '%Y-%m-%d %H:%i:%s') AS sort_ts, \
+                DATE_FORMAT(COALESCE(date_created, created_at), '%d/%m %H:%i') AS fecha_lbl, \
+                COALESCE(ml_claim_id, '') AS ml_claim_id, \
+                COALESCE(claim_type, '') AS claim_type, \
+                COALESCE(status, '') AS status \
+         FROM ventas_mlorderclaim \
+         WHERE (? > 0 AND pedido_id = ?) \
+            OR (? != '' AND ml_order_id = ?) \
+            OR ml_claim_id = COALESCE((SELECT ml_claim_id FROM chat_center_conversacionchat WHERE id = ? LIMIT 1), '') \
+         ORDER BY COALESCE(date_created, created_at) ASC LIMIT 6",
+    )
+    .bind(active_pedido_id.unwrap_or(0))
+    .bind(active_pedido_id.unwrap_or(0))
+    .bind(ml_order_id)
+    .bind(ml_order_id)
+    .bind(conv_id)
+    .fetch_all(pool)
+    .await
+    .unwrap_or_default();
+    for cl in claims {
+        let sort_ts: String = cl.try_get("sort_ts").unwrap_or_default();
+        let fecha_lbl: String = cl.try_get("fecha_lbl").unwrap_or_default();
+        let cid: String = cl.try_get("ml_claim_id").unwrap_or_default();
+        let ctype: String = cl.try_get("claim_type").unwrap_or_default();
+        let cst: String = cl.try_get("status").unwrap_or_default();
+        if cid.is_empty() {
+            continue;
+        }
+        let type_lbl = match ctype.as_str() {
+            "returns" => "Devolución",
+            "cancel_purchase" => "Cancelación",
+            "mediations" => "Mediación",
+            _ => "Reclamo",
+        };
+        let is_closed = cst.eq_ignore_ascii_case("closed");
+        raw_events.push((
+            sort_ts,
+            serde_json::json!({
+                "tipo": "reclamo",
+                "label": if is_closed { format!("{type_lbl} cerrado") } else { format!("{type_lbl} abierto") },
+                "detalle": format!("#{cid}"),
+                "fecha": fecha_lbl,
+                "icono": if is_closed { "fas fa-check-circle" } else { "fas fa-exclamation-triangle" },
+                "color": if is_closed { "emerald" } else { "rose" },
+            }),
+        ));
+    }
+
+    if ventas_relevantes.is_empty() && raw_events.is_empty() {
+        return Ok(None);
+    }
+
+    raw_events.sort_by(|a, b| a.0.cmp(&b.0));
+    let eventos: Vec<serde_json::Value> = raw_events.into_iter().map(|(_, v)| v).collect();
+
+    Ok(Some(serde_json::json!({
+        "active_pedido_id": active_pedido_id,
+        "ventas_relevantes": ventas_relevantes,
+        "eventos": eventos,
+    })))
 }
 

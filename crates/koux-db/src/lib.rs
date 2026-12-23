@@ -22,7 +22,7 @@ pub use auditoria::{
 };
 pub use auth::{authenticate_user, get_user_permissions, AuthUserInfo};
 pub use chat::{
-    chat_get_bubbles_enabled, chat_get_ml_context, chat_ingest_claim_messages,
+    chat_get_bubbles_enabled, chat_get_ml_context, chat_get_order_timeline, chat_ingest_claim_messages,
     chat_ingestar_mensajes_entrantes, chat_leer_conversacion, chat_list_autoreply_rules,
     chat_resumen_bandeja, chat_set_bubbles_enabled, chat_sugerir_respuesta, chat_sync_ml_local,
     ensure_chat2_schema, AutoReplyRuleRow, ChatAutoReplySuggestion, ChatBandejaResumen,

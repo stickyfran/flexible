@@ -11,8 +11,8 @@
 <!-- Historial de Ventas -->
 <div class="bg-white dark:bg-slate-900 rounded-none sm:rounded-2xl shadow-sm border-x-0 sm:border-x border-y sm:border border-slate-200 dark:border-slate-800 overflow-hidden mb-8">
     
-    <!-- Mobile Channels Filter Bar (streamlined, no status filter, tap to isolate / tap again to show all) -->
-    <div class="block sm:hidden bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80 px-2 py-2">
+    <!-- Mobile Channels Filter Bar (oculta en móvil a pedido) -->
+    <div class="hidden bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800/80 px-2 py-2">
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar w-full" style="-webkit-overflow-scrolling: touch;">
             {% for c in por_canal %}
             {% set cid = c.id|string %}
@@ -275,6 +275,7 @@
                        hx-trigger="keyup changed delay:250ms, search"
                        hx-target="#main-content"
                        hx-select="#main-content"
+                       hx-swap="outerHTML transition:true"
                        hx-push-url="true"
                        hx-include="closest form"
                        class="w-full rounded-lg px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:ring-2 focus:ring-indigo-500 outline-none transition">
@@ -292,6 +293,7 @@
                             hx-trigger="change"
                             hx-target="#main-content"
                             hx-select="#main-content"
+                            hx-swap="outerHTML transition:true"
                             hx-push-url="true"
                             hx-include="closest form"
                             class="rounded-lg px-2.5 py-1.5 text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 outline-none transition">
@@ -308,6 +310,7 @@
                             hx-trigger="change"
                             hx-target="#main-content"
                             hx-select="#main-content"
+                            hx-swap="outerHTML transition:true"
                             hx-push-url="true"
                             hx-include="closest form"
                             class="rounded-lg px-2.5 py-1.5 text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-indigo-500 outline-none transition">
@@ -534,18 +537,7 @@
 
 {% endblock %}
 
-{% block floating_buttons %}
-{% if is_admin|default(true) %}
-<!-- Floating Action Button Móvil: Nueva Venta (mismo diseño que arriba a la derecha) -->
-<a href="/ventas/nuevo-pedido?limpiar_prefill=1"
-   class="sm:hidden fixed right-3 z-40 flex items-center gap-1.5 px-3 py-2 bg-indigo-600 text-white text-xs font-bold rounded-lg hover:bg-indigo-700 transition shadow-lg shrink-0 whitespace-nowrap active:scale-95 touch-target-sm"
-   style="bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));">
-    <i class="fas fa-bolt text-xs"></i>
-    <span>Nueva Venta</span>
-</a>
-
-{% endif %}
-{% endblock %}
+{% block floating_buttons %}{% endblock %}
 
 {% block extra_js %}
 <script>
@@ -961,6 +953,10 @@ kouxReady(function() {
     }
 
     function showToast(msg) {
+        if (typeof window.kouxToast === 'function') {
+            window.kouxToast('<i class="fas fa-check-circle"></i> ' + msg, { bg: '#059669', duration: 3000 });
+            return;
+        }
         var t = document.createElement('div');
         t.className = 'fixed bottom-4 right-4 z-50 bg-green-600 text-white px-4 py-2.5 rounded-lg shadow-lg text-sm font-semibold flex items-center gap-2 transition-all';
         t.innerHTML = '<i class="fas fa-check-circle"></i> ' + msg;

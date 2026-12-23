@@ -273,7 +273,7 @@ pub async fn api_chat_cambiar_estado_post(
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let fields = extract_fields_any(req).await;
     if fields.get("toggle_no_leido").map(|s| s.as_str()) == Some("1") {
-        let cur: i8 = sqlx::query_scalar("SELECT no_leido FROM chat_center_conversacionchat WHERE id = ?")
+        let cur: i64 = sqlx::query_scalar("SELECT CAST(no_leido AS SIGNED) FROM chat_center_conversacionchat WHERE id = ?")
             .bind(conv_id)
             .fetch_optional(&st.pool)
             .await?

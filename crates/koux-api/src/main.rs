@@ -3372,9 +3372,10 @@ async fn api_chat_conversaciones(
                 COALESCE(c.contacto_identificador, '') AS contacto_identificador, \
                 COALESCE(c.estado, 'abierto') AS estado, c.marcado_en_curso, c.no_leido, c.cantidad_no_leidos, \
                 COALESCE(c.ultimo_mensaje_texto, '') AS ultimo_mensaje_texto, c.fecha_ultimo_mensaje, \
-                c.cliente_id, cl.nombre AS cliente_nombre, c.pedido_id, \
+                c.cliente_id, COALESCE(cl.nombre, '') AS cliente_nombre, c.pedido_id, c.ml_question_id, \
                 c.auto_reply_enabled, COALESCE(c.ml_item_id, '') AS ml_item_id, \
-                COALESCE(c.ml_order_id, '') AS ml_order_id, COALESCE(c.ml_claim_id, '') AS ml_claim_id \
+                COALESCE(c.ml_order_id, '') AS ml_order_id, COALESCE(c.ml_claim_id, '') AS ml_claim_id, \
+                COALESCE(CAST(c.metadata AS CHAR), '{{}}') AS metadata_json \
          FROM chat_center_conversacionchat c \
          LEFT JOIN ventas_cliente cl ON cl.id = c.cliente_id \
          WHERE (? = 'todos' \
@@ -3399,6 +3400,206 @@ async fn api_chat_conversaciones(
     .fetch_all(&st.pool)
     .await?;
 
+    // Bulk enrichment (replaces ~12 correlated subqueries per conversation row on cache miss)
+    use std::collections::{HashMap, HashSet};
+    let mut item_ids: Vec<String> = Vec::new();
+    let mut order_ids: Vec<String> = Vec::new();
+    let mut question_ids: Vec<i64> = Vec::new();
+    let mut direct_ped_ids: HashSet<i64> = HashSet::new();
+    let mut seen_items: HashSet<String> = HashSet::new();
+    let mut seen_orders: HashSet<String> = HashSet::new();
+    let mut seen_qs: HashSet<i64> = HashSet::new();
+
+    for r in &rows {
+        let iid: String = r.try_get("ml_item_id").unwrap_or_default();
+        if !iid.is_empty() && seen_items.insert(iid.clone()) {
+            item_ids.push(iid);
+        }
+        let oid: String = r.try_get("ml_order_id").unwrap_or_default();
+        if !oid.is_empty() && seen_orders.insert(oid.clone()) {
+            order_ids.push(oid);
+        }
+        if let Ok(Some(qid)) = r.try_get::<Option<i64>, _>("ml_question_id") {
+            if seen_qs.insert(qid) {
+                question_ids.push(qid);
+            }
+        }
+        if let Ok(Some(pid)) = r.try_get::<Option<i64>, _>("pedido_id") {
+            direct_ped_ids.insert(pid);
+        }
+    }
+
+    let mut order_to_ped: HashMap<String, i64> = HashMap::new();
+    let mut order_to_buyer: HashMap<String, String> = HashMap::new();
+    let mut order_to_cliente: HashMap<String, String> = HashMap::new();
+    let mut item_to_pending_title: HashMap<String, String> = HashMap::new();
+    let mut order_to_pending_title: HashMap<String, String> = HashMap::new();
+    let mut q_to_title: HashMap<i64, String> = HashMap::new();
+    let mut item_to_modelo_title: HashMap<String, String> = HashMap::new();
+    let mut item_to_modelo_img: HashMap<String, String> = HashMap::new();
+    let mut ped_to_item_title: HashMap<i64, String> = HashMap::new();
+    let mut ped_to_modelo_img: HashMap<i64, String> = HashMap::new();
+
+    if !order_ids.is_empty() || !item_ids.is_empty() || !question_ids.is_empty() {
+        let pool_ref = &st.pool;
+        let fut_orders = async {
+            if order_ids.is_empty() {
+                return Ok::<_, sqlx::Error>(Vec::new());
+            }
+            let mut qb = sqlx::QueryBuilder::new(
+                "SELECT vx.external_id, vx.pedido_id, COALESCE(p2.nombre_comprador, '') AS nombre_comprador, COALESCE(cl2.nombre, '') AS cl_nombre \
+                 FROM ventas_pedidoexternovinculo vx \
+                 LEFT JOIN ventas_pedido p2 ON p2.id = vx.pedido_id \
+                 LEFT JOIN ventas_cliente cl2 ON cl2.id = p2.cliente_id \
+                 WHERE vx.external_id IN (",
+            );
+            let mut sep = qb.separated(", ");
+            for oid in &order_ids {
+                sep.push_bind(oid);
+            }
+            sep.push_unseparated(")");
+            qb.build().fetch_all(pool_ref).await
+        };
+        let fut_pend_item = async {
+            if item_ids.is_empty() {
+                return Ok::<_, sqlx::Error>(Vec::new());
+            }
+            let mut qb = sqlx::QueryBuilder::new(
+                "SELECT ml_item_id, ml_item_title FROM ventas_mlpendingitem WHERE ml_item_title != '' AND ml_item_id IN (",
+            );
+            let mut sep = qb.separated(", ");
+            for iid in &item_ids {
+                sep.push_bind(iid);
+            }
+            sep.push_unseparated(") ORDER BY id DESC");
+            qb.build().fetch_all(pool_ref).await
+        };
+        let fut_pend_order = async {
+            if order_ids.is_empty() {
+                return Ok::<_, sqlx::Error>(Vec::new());
+            }
+            let mut qb = sqlx::QueryBuilder::new(
+                "SELECT ml_order_id, ml_item_title FROM ventas_mlpendingitem WHERE ml_item_title != '' AND ml_order_id IN (",
+            );
+            let mut sep = qb.separated(", ");
+            for oid in &order_ids {
+                sep.push_bind(oid);
+            }
+            sep.push_unseparated(") ORDER BY id DESC");
+            qb.build().fetch_all(pool_ref).await
+        };
+        let fut_qs = async {
+            if question_ids.is_empty() {
+                return Ok::<_, sqlx::Error>(Vec::new());
+            }
+            let mut qb = sqlx::QueryBuilder::new(
+                "SELECT id, COALESCE(ml_item_title, '') AS ml_item_title FROM ventas_mlquestion WHERE id IN (",
+            );
+            let mut sep = qb.separated(", ");
+            for qid in &question_ids {
+                sep.push_bind(*qid);
+            }
+            sep.push_unseparated(")");
+            qb.build().fetch_all(pool_ref).await
+        };
+        let fut_vml = async {
+            if item_ids.is_empty() {
+                return Ok::<_, sqlx::Error>(Vec::new());
+            }
+            let mut qb = sqlx::QueryBuilder::new(
+                "SELECT vml.ml_item_id, COALESCE(m.nombre, '') AS nombre, COALESCE(m.imagen, '') AS imagen \
+                 FROM ventas_modelomercadolibre vml \
+                 JOIN produccion_modelo m ON m.id = vml.modelo_id \
+                 WHERE m.is_deleted = 0 AND vml.ml_item_id IN (",
+            );
+            let mut sep = qb.separated(", ");
+            for iid in &item_ids {
+                sep.push_bind(iid);
+            }
+            sep.push_unseparated(")");
+            qb.build().fetch_all(pool_ref).await
+        };
+
+        let (r_orders, r_pi, r_po, r_qs, r_vml) =
+            tokio::try_join!(fut_orders, fut_pend_item, fut_pend_order, fut_qs, fut_vml)?;
+
+        for r in r_orders {
+            let ext: String = r.try_get("external_id").unwrap_or_default();
+            if let Ok(Some(pid)) = r.try_get::<Option<i64>, _>("pedido_id") {
+                order_to_ped.entry(ext.clone()).or_insert(pid);
+                direct_ped_ids.insert(pid);
+            }
+            let nc: String = r.try_get("nombre_comprador").unwrap_or_default();
+            if !nc.is_empty() {
+                order_to_buyer.entry(ext.clone()).or_insert(nc);
+            }
+            let cln: String = r.try_get("cl_nombre").unwrap_or_default();
+            if !cln.is_empty() {
+                order_to_cliente.entry(ext).or_insert(cln);
+            }
+        }
+        for r in r_pi {
+            let iid: String = r.try_get("ml_item_id").unwrap_or_default();
+            let t: String = r.try_get("ml_item_title").unwrap_or_default();
+            if !iid.is_empty() && !t.is_empty() {
+                item_to_pending_title.entry(iid).or_insert(t);
+            }
+        }
+        for r in r_po {
+            let oid: String = r.try_get("ml_order_id").unwrap_or_default();
+            let t: String = r.try_get("ml_item_title").unwrap_or_default();
+            if !oid.is_empty() && !t.is_empty() {
+                order_to_pending_title.entry(oid).or_insert(t);
+            }
+        }
+        for r in r_qs {
+            let qid: i64 = r.get("id");
+            let t: String = r.try_get("ml_item_title").unwrap_or_default();
+            if !t.is_empty() {
+                q_to_title.entry(qid).or_insert(t);
+            }
+        }
+        for r in r_vml {
+            let iid: String = r.try_get("ml_item_id").unwrap_or_default();
+            let nom: String = r.try_get("nombre").unwrap_or_default();
+            let img: String = r.try_get("imagen").unwrap_or_default();
+            if !iid.is_empty() {
+                if !nom.is_empty() {
+                    item_to_modelo_title.entry(iid.clone()).or_insert(nom);
+                }
+                if !img.is_empty() {
+                    item_to_modelo_img.entry(iid).or_insert(img);
+                }
+            }
+        }
+    }
+
+    if !direct_ped_ids.is_empty() {
+        let mut qb = sqlx::QueryBuilder::new(
+            "SELECT dp.pedido_id, COALESCE(NULLIF(m.nombre, ''), dp.descripcion, '') AS title, COALESCE(m.imagen, '') AS imagen \
+             FROM ventas_detallepedido dp \
+             LEFT JOIN produccion_unidadfisica uf ON uf.id = dp.unidad_fisica_id \
+             LEFT JOIN produccion_modelo m ON m.id = uf.modelo_id \
+             WHERE dp.is_deleted = 0 AND dp.pedido_id IN (",
+        );
+        let mut sep = qb.separated(", ");
+        for pid in &direct_ped_ids {
+            sep.push_bind(*pid);
+        }
+        sep.push_unseparated(")");
+        for r in qb.build().fetch_all(&st.pool).await? {
+            let pid: i64 = r.get("pedido_id");
+            let title: String = r.try_get("title").unwrap_or_default();
+            let img: String = r.try_get("imagen").unwrap_or_default();
+            if !title.is_empty() {
+                ped_to_item_title.entry(pid).or_insert(title);
+            }
+            if !img.is_empty() {
+                ped_to_modelo_img.entry(pid).or_insert(img);
+            }
+        }
+    }
+
     let next_before_id = rows.last().map(|r| r.get::<i64, _>("id"));
     let conversaciones: Vec<serde_json::Value> = rows
         .into_iter()
@@ -3421,26 +3622,87 @@ async fn api_chat_conversaciones(
                 let loc = DateTime::<Utc>::from_naive_utc_and_offset(d, Utc).with_timezone(&tz);
                 if loc.date_naive() == today_local { loc.format("%H:%M").to_string() } else { loc.format("%d/%m %H:%M").to_string() }
             }).unwrap_or_default();
+            let meta_raw: String = r.try_get("metadata_json").unwrap_or_default();
+            let avatar_url = serde_json::from_str::<serde_json::Value>(&meta_raw)
+                .ok()
+                .and_then(|v| v.get("avatar_url").and_then(|a| a.as_str()).map(|s| s.to_string()))
+                .unwrap_or_default();
+
+            let cl_nom: String = r.try_get("cliente_nombre").unwrap_or_default();
+            let ml_item_id: String = r.try_get("ml_item_id").unwrap_or_default();
+            let ml_order_id: String = r.try_get("ml_order_id").unwrap_or_default();
+            let ml_qid: Option<i64> = r.try_get("ml_question_id").ok().flatten();
+            let direct_pid: Option<i64> = r.try_get("pedido_id").ok().flatten();
+            let linked_pid: Option<i64> = if !ml_order_id.is_empty() {
+                order_to_ped.get(&ml_order_id).copied()
+            } else {
+                None
+            };
+            let resolved_pedido_id: Option<i64> = direct_pid.or(linked_pid);
+
+            let ml_buyer_name: String = if !cl_nom.is_empty() {
+                cl_nom
+            } else if !ml_order_id.is_empty() {
+                order_to_buyer
+                    .get(&ml_order_id)
+                    .or_else(|| order_to_cliente.get(&ml_order_id))
+                    .cloned()
+                    .unwrap_or_default()
+            } else {
+                String::new()
+            };
+            let ml_item_title: String = (!ml_item_id.is_empty())
+                .then(|| item_to_pending_title.get(&ml_item_id))
+                .flatten()
+                .or_else(|| (!ml_order_id.is_empty()).then(|| order_to_pending_title.get(&ml_order_id)).flatten())
+                .or_else(|| ml_qid.and_then(|qid| q_to_title.get(&qid)))
+                .or_else(|| (!ml_item_id.is_empty()).then(|| item_to_modelo_title.get(&ml_item_id)).flatten())
+                .or_else(|| linked_pid.and_then(|pid| ped_to_item_title.get(&pid)))
+                .cloned()
+                .unwrap_or_default();
+            let ml_item_image_raw: String = (!ml_item_id.is_empty())
+                .then(|| item_to_modelo_img.get(&ml_item_id))
+                .flatten()
+                .or_else(|| linked_pid.and_then(|pid| ped_to_modelo_img.get(&pid)))
+                .or_else(|| direct_pid.and_then(|pid| ped_to_modelo_img.get(&pid)))
+                .cloned()
+                .unwrap_or_default();
+            let ml_item_image = if ml_item_image_raw.is_empty() || ml_item_image_raw.starts_with('/') || ml_item_image_raw.starts_with("http") {
+                ml_item_image_raw
+            } else {
+                format!("/media/{ml_item_image_raw}")
+            };
+            let contacto_ident: String = r.try_get::<String, _>("contacto_identificador").unwrap_or_default();
+            let ml_buyer_nickname = if can.starts_with("ml_") && !contacto_ident.is_empty() && !contacto_ident.chars().all(|ch| ch.is_ascii_digit()) {
+                contacto_ident.clone()
+            } else {
+                String::new()
+            };
             serde_json::json!({
                 "id": r.get::<i64, _>("id"),
                 "canal": can,
                 "canal_display": can_disp,
                 "nombre_contacto": if nc.is_empty() { ie.clone() } else { nc },
-                "contacto_identificador": r.try_get::<String, _>("contacto_identificador").unwrap_or_default(),
+                "contacto_identificador": contacto_ident,
                 "identificador_externo": ie,
                 "estado": r.try_get::<String, _>("estado").unwrap_or_else(|_| "abierto".to_string()),
                 "marcado_en_curso": r.try_get::<bool, _>("marcado_en_curso").unwrap_or(false),
                 "no_leido": r.try_get::<bool, _>("no_leido").unwrap_or(false),
-                "cantidad_no_leidos": r.try_get::<i32, _>("cantidad_no_leidos").unwrap_or(0),
+                "cantidad_no_leidos": r.try_get::<u32, _>("cantidad_no_leidos").map(|v| v as i64).or_else(|_| r.try_get::<i32, _>("cantidad_no_leidos").map(|v| v as i64)).unwrap_or(0),
                 "ultimo_mensaje_texto": r.try_get::<String, _>("ultimo_mensaje_texto").unwrap_or_default(),
                 "fecha_ultimo_mensaje": fum_str,
                 "cliente_id": r.try_get::<Option<i64>, _>("cliente_id").ok().flatten(),
                 "cliente_nombre": r.try_get::<Option<String>, _>("cliente_nombre").ok().flatten(),
-                "pedido_id": r.try_get::<Option<i64>, _>("pedido_id").ok().flatten(),
+                "pedido_id": resolved_pedido_id,
                 "auto_reply_enabled": r.try_get::<i8, _>("auto_reply_enabled").unwrap_or(0) != 0,
                 "ml_item_id": r.try_get::<String, _>("ml_item_id").unwrap_or_default(),
                 "ml_order_id": r.try_get::<String, _>("ml_order_id").unwrap_or_default(),
                 "ml_claim_id": r.try_get::<String, _>("ml_claim_id").unwrap_or_default(),
+                "ml_buyer_name": ml_buyer_name,
+                "ml_buyer_nickname": ml_buyer_nickname,
+                "ml_item_title": ml_item_title,
+                "ml_item_image": ml_item_image,
+                "avatar_url": if !ml_item_image.is_empty() { ml_item_image.clone() } else { avatar_url },
             })
         })
         .collect();
@@ -3470,6 +3732,7 @@ async fn api_chat_conversaciones(
 struct ChatMensajesQuery {
     marcar_leido: Option<String>,
     since_id: Option<i64>,
+    pedido_id: Option<i64>,
 }
 
 async fn api_chat_mensajes(
@@ -3509,7 +3772,8 @@ async fn api_chat_mensajes(
             }
         }
     }
-    let cache_key = format!("chat:msgs:{conv_id}:{since_id_val}");
+    let selected_pedido_id = q.pedido_id.unwrap_or(0);
+    let cache_key = format!("chat:msgs:{conv_id}:{since_id_val}:{selected_pedido_id}");
     let cached = st
         .cache
         .get_or_load_json(&cache_key, &[cache::CacheTag::ChatUnread], || async {
@@ -3520,7 +3784,7 @@ async fn api_chat_mensajes(
         "SELECT id, canal, identificador_externo, COALESCE(nombre_contacto, '') AS nombre_contacto, \
                 COALESCE(contacto_identificador, '') AS contacto_identificador, COALESCE(estado, 'abierto') AS estado, \
                 marcado_en_curso, no_leido, cantidad_no_leidos, COALESCE(notas_internas, '') AS notas_internas, cliente_id, pedido_id, \
-                auto_reply_enabled \
+                auto_reply_enabled, COALESCE(ml_order_id, '') AS ml_order_id \
          FROM chat_center_conversacionchat WHERE id = ?",
     )
     .bind(conv_id)
@@ -3593,7 +3857,20 @@ async fn api_chat_mensajes(
     } else {
         None
     };
+    let conv_pedido_id: Option<i64> = conv.try_get("pedido_id").ok().flatten();
+    let ml_order_id_s: String = conv.try_get("ml_order_id").unwrap_or_default();
     let ml_info = koux_db::chat_get_ml_context(&st.pool, conv_id).await.ok().flatten();
+    let order_timeline = koux_db::chat_get_order_timeline(
+        &st.pool,
+        conv_id,
+        conv_pedido_id,
+        cliente_id,
+        &ml_order_id_s,
+        q.pedido_id,
+    )
+    .await
+    .ok()
+    .flatten();
 
     Ok::<_, anyhow::Error>(serde_json::json!({
         "ok": true,
@@ -3612,12 +3889,14 @@ async fn api_chat_mensajes(
             "notas_internas": conv.try_get::<String, _>("notas_internas").unwrap_or_default(),
             "auto_reply_enabled": conv.try_get::<i8, _>("auto_reply_enabled").unwrap_or(0) != 0,
             "cliente_id": cliente_id,
-            "pedido_id": conv.try_get::<Option<i64>, _>("pedido_id").ok().flatten(),
+            "pedido_id": ml_info.as_ref().and_then(|m| m.pedido_id).or(conv_pedido_id),
+            "avatar_url": ml_info.as_ref().map(|m| m.imagen_url.as_str()).filter(|s| !s.is_empty()).unwrap_or(""),
         },
         "mensajes": mensajes,
         "cliente_info": cliente_info,
         "cliente": cliente_info,
         "ml_info": ml_info,
+        "order_timeline": order_timeline,
     }))
     }).await?;
     Ok(Json(cached))
@@ -4673,6 +4952,13 @@ async fn ui_ml_reclamos(State(st): State<AppState>) -> Result<Html<String>, ApiE
             serde_json::json!({
                 "ml_claim_id": c.ml_claim_id,
                 "ml_order_id": c.ml_order_id,
+                "pedido_id": c.pedido_id,
+                "cliente_nombre": c.cliente_nombre,
+                "modelo_linkeado": c.modelo_linkeado,
+                "talle_ml": c.talle_ml,
+                "conv_id": c.conv_id,
+                "ultimo_mensaje": c.ultimo_mensaje,
+                "msg_count": c.msg_count,
                 "claim_type": c.claim_type,
                 "status": c.status,
             })
@@ -7861,13 +8147,14 @@ async fn ui_taller_detail(
              cl.nombre AS pedido_cliente_nombre, \
              u.taller_corte_id, tc.nombre AS taller_corte_nombre, \
              u.taller_confeccion_id, tf.nombre AS taller_confeccion_nombre, \
-             (SELECT ru.remitotaller_id FROM produccion_remitotaller_unidades ru WHERE ru.unidadfisica_id = u.id ORDER BY ru.id DESC LIMIT 1) AS remito_id \
+             ru_last.remitotaller_id AS remito_id \
              FROM produccion_unidadfisica u \
              LEFT JOIN produccion_modelo m ON m.id = u.modelo_id \
              LEFT JOIN ventas_pedido p ON p.id = u.pedido_id \
              LEFT JOIN ventas_cliente cl ON cl.id = p.cliente_id \
              LEFT JOIN produccion_taller tc ON tc.id = u.taller_corte_id \
-             LEFT JOIN produccion_taller tf ON tf.id = u.taller_confeccion_id ";
+             LEFT JOIN produccion_taller tf ON tf.id = u.taller_confeccion_id \
+             LEFT JOIN (SELECT unidadfisica_id, MAX(remitotaller_id) AS remitotaller_id FROM produccion_remitotaller_unidades GROUP BY unidadfisica_id) ru_last ON ru_last.unidadfisica_id = u.id ";
 
     let sql_active = format!(
         "{base_select} WHERE u.is_deleted = 0 AND ((u.taller_corte_id = ? AND (u.estado_produccion IN ('CORTE','CORTE_LISTO') OR u.pagado_corte = 0)) \
@@ -7902,10 +8189,12 @@ async fn ui_taller_detail(
                     DATE_FORMAT(DATE_SUB(r.fecha, INTERVAL 3 HOUR), '%Y-%m') AS ym, \
                     COALESCE(CAST(r.notas AS CHAR), '') AS notas, \
                     COALESCE(u.username, '—') AS user_name, \
-                    (SELECT COUNT(*) FROM produccion_remitotaller_unidades ru WHERE ru.remitotaller_id = r.id) AS unidades_count, \
-                    COALESCE((SELECT SUM(pg.monto_total) FROM produccion_pagotaller pg WHERE pg.remito_taller_id = r.id), 0) AS monto_pagos \
+                    CAST(COALESCE(ruc.unidades_count, 0) AS SIGNED) AS unidades_count, \
+                    COALESCE(pgs.monto_pagos, 0) AS monto_pagos \
              FROM produccion_remitotaller r \
              LEFT JOIN auth_user u ON u.id = r.registrado_por_id \
+             LEFT JOIN (SELECT remitotaller_id, COUNT(*) AS unidades_count FROM produccion_remitotaller_unidades GROUP BY remitotaller_id) ruc ON ruc.remitotaller_id = r.id \
+             LEFT JOIN (SELECT remito_taller_id, SUM(monto_total) AS monto_pagos FROM produccion_pagotaller WHERE remito_taller_id IS NOT NULL GROUP BY remito_taller_id) pgs ON pgs.remito_taller_id = r.id \
              WHERE r.taller_id = ? ORDER BY r.fecha DESC, r.id DESC LIMIT 80"
         ).bind(id).fetch_all(&st.pool),
     )?;
@@ -8465,8 +8754,9 @@ async fn ui_ventas(
                 p.cliente_id, COALESCE(cl.nombre, '') AS cliente_nombre, COALESCE(cl.telefono, '') AS cliente_telefono, \
                 p.estado_logistico_id, COALESCE(el.nombre, '') AS estado_nombre, COALESCE(el.color, '#64748b') AS estado_color, \
                 p.metodo_pago_id, COALESCE(mp.nombre, '') AS mp_nombre, \
-                CAST(COALESCE((SELECT SUM(pp.monto) FROM ventas_pagopedido pp WHERE pp.pedido_id = p.id), 0) AS DOUBLE) AS pagos_sum \
+                CAST(COALESCE(pp_agg.pagos_sum, 0) AS DOUBLE) AS pagos_sum \
          FROM ventas_pedido p \
+         LEFT JOIN (SELECT pedido_id, SUM(monto) AS pagos_sum FROM ventas_pagopedido GROUP BY pedido_id) pp_agg ON pp_agg.pedido_id = p.id \
          LEFT JOIN ventas_cliente cl ON cl.id = p.cliente_id \
          LEFT JOIN ventas_canalventa cv ON cv.id = p.canal_id \
          LEFT JOIN ventas_estadopedido el ON el.id = p.estado_logistico_id \
@@ -8486,19 +8776,37 @@ async fn ui_ventas(
     let mut cbtes_by_ped: HashMap<i64, serde_json::Value> = HashMap::new();
 
     if !ped_ids.is_empty() {
-        let item_rows = sqlx::query(
-            "SELECT d.id, d.pedido_id, COALESCE(d.tipo_item, 'VENTA') AS tipo_item, COALESCE(d.descripcion, '') AS descripcion, \
-                    u.id AS uid, COALESCE(u.estado_produccion, '') AS u_estado, COALESCE(u.es_personalizada, 0) AS u_pers, \
-                    COALESCE(u.notas_medidas, '') AS u_notas, \
-                    m.nombre AS m_nombre, m.color AS m_color, m.talle AS m_talle \
-             FROM ventas_detallepedido d \
-             LEFT JOIN produccion_unidadfisica u ON u.id = d.unidad_fisica_id \
-             LEFT JOIN produccion_modelo m ON m.id = u.modelo_id \
-             WHERE d.is_deleted = 0",
-        )
-        .fetch_all(&st.pool)
-        .await
-        .map_err(anyhow::Error::from)?;
+        let item_rows = if q.is_empty() {
+            sqlx::query(
+                "SELECT d.id, d.pedido_id, COALESCE(d.tipo_item, 'VENTA') AS tipo_item, COALESCE(d.descripcion, '') AS descripcion, \
+                        u.id AS uid, COALESCE(u.estado_produccion, '') AS u_estado, COALESCE(u.es_personalizada, 0) AS u_pers, \
+                        COALESCE(u.notas_medidas, '') AS u_notas, \
+                        m.nombre AS m_nombre, m.color AS m_color, m.talle AS m_talle \
+                 FROM ventas_detallepedido d \
+                 INNER JOIN ventas_pedido vp ON vp.id = d.pedido_id AND vp.is_deleted = 0 \
+                 LEFT JOIN produccion_unidadfisica u ON u.id = d.unidad_fisica_id \
+                 LEFT JOIN produccion_modelo m ON m.id = u.modelo_id \
+                 WHERE d.is_deleted = 0 AND YEAR(DATE_SUB(vp.fecha_creacion, INTERVAL 3 HOUR)) = ?",
+            )
+            .bind(selected_year)
+            .fetch_all(&st.pool)
+            .await
+            .map_err(anyhow::Error::from)?
+        } else {
+            sqlx::query(
+                "SELECT d.id, d.pedido_id, COALESCE(d.tipo_item, 'VENTA') AS tipo_item, COALESCE(d.descripcion, '') AS descripcion, \
+                        u.id AS uid, COALESCE(u.estado_produccion, '') AS u_estado, COALESCE(u.es_personalizada, 0) AS u_pers, \
+                        COALESCE(u.notas_medidas, '') AS u_notas, \
+                        m.nombre AS m_nombre, m.color AS m_color, m.talle AS m_talle \
+                 FROM ventas_detallepedido d \
+                 LEFT JOIN produccion_unidadfisica u ON u.id = d.unidad_fisica_id \
+                 LEFT JOIN produccion_modelo m ON m.id = u.modelo_id \
+                 WHERE d.is_deleted = 0",
+            )
+            .fetch_all(&st.pool)
+            .await
+            .map_err(anyhow::Error::from)?
+        };
         for r in item_rows {
             let pid: i64 = r.get("pedido_id");
             let uid: Option<i64> = r.try_get("uid").ok().flatten();
@@ -8529,14 +8837,29 @@ async fn ui_ventas(
             }));
         }
 
-        let mov_rows = sqlx::query(
-            "SELECT pedido_id, estado, CAST(COALESCE(costo, 0) AS DOUBLE) AS costo, \
-                    COALESCE(notas, '') AS notas, COALESCE(numero_seguimiento, '') AS seg, fecha \
-             FROM ventas_movimientoenvio ORDER BY fecha DESC, id DESC",
-        )
-        .fetch_all(&st.pool)
-        .await
-        .map_err(anyhow::Error::from)?;
+        let mov_rows = if q.is_empty() {
+            sqlx::query(
+                "SELECT me.pedido_id, me.estado, CAST(COALESCE(me.costo, 0) AS DOUBLE) AS costo, \
+                        COALESCE(me.notas, '') AS notas, COALESCE(me.numero_seguimiento, '') AS seg, me.fecha \
+                 FROM ventas_movimientoenvio me \
+                 INNER JOIN ventas_pedido vp ON vp.id = me.pedido_id AND vp.is_deleted = 0 \
+                 WHERE YEAR(DATE_SUB(vp.fecha_creacion, INTERVAL 3 HOUR)) = ? \
+                 ORDER BY me.fecha DESC, me.id DESC",
+            )
+            .bind(selected_year)
+            .fetch_all(&st.pool)
+            .await
+            .map_err(anyhow::Error::from)?
+        } else {
+            sqlx::query(
+                "SELECT pedido_id, estado, CAST(COALESCE(costo, 0) AS DOUBLE) AS costo, \
+                        COALESCE(notas, '') AS notas, COALESCE(numero_seguimiento, '') AS seg, fecha \
+                 FROM ventas_movimientoenvio ORDER BY fecha DESC, id DESC",
+            )
+            .fetch_all(&st.pool)
+            .await
+            .map_err(anyhow::Error::from)?
+        };
         for r in mov_rows {
             let pid: i64 = r.get("pedido_id");
             let est: String = r.try_get("estado").unwrap_or_default();
@@ -8567,13 +8890,27 @@ async fn ui_ventas(
             }));
         }
 
-        let cbte_rows = sqlx::query(
-            "SELECT pedido_id, tipo, CAST(COALESCE(punto_venta, 0) AS SIGNED) AS pv, CAST(COALESCE(numero, 0) AS SIGNED) AS num, COALESCE(cae, '') AS cae, cae_vto, COALESCE(obs_arca, '') AS obs_arca, COALESCE(resultado, '') AS resultado \
-             FROM fiscal_comprobanteventa WHERE pedido_id IS NOT NULL ORDER BY id DESC",
-        )
-        .fetch_all(&st.pool)
-        .await
-        .map_err(anyhow::Error::from)?;
+        let cbte_rows = if q.is_empty() {
+            sqlx::query(
+                "SELECT fc.pedido_id, fc.tipo, CAST(COALESCE(fc.punto_venta, 0) AS SIGNED) AS pv, CAST(COALESCE(fc.numero, 0) AS SIGNED) AS num, COALESCE(fc.cae, '') AS cae, fc.cae_vto, COALESCE(fc.obs_arca, '') AS obs_arca, COALESCE(fc.resultado, '') AS resultado \
+                 FROM fiscal_comprobanteventa fc \
+                 INNER JOIN ventas_pedido vp ON vp.id = fc.pedido_id AND vp.is_deleted = 0 \
+                 WHERE fc.pedido_id IS NOT NULL AND YEAR(DATE_SUB(vp.fecha_creacion, INTERVAL 3 HOUR)) = ? \
+                 ORDER BY fc.id DESC",
+            )
+            .bind(selected_year)
+            .fetch_all(&st.pool)
+            .await
+            .map_err(anyhow::Error::from)?
+        } else {
+            sqlx::query(
+                "SELECT pedido_id, tipo, CAST(COALESCE(punto_venta, 0) AS SIGNED) AS pv, CAST(COALESCE(numero, 0) AS SIGNED) AS num, COALESCE(cae, '') AS cae, cae_vto, COALESCE(obs_arca, '') AS obs_arca, COALESCE(resultado, '') AS resultado \
+                 FROM fiscal_comprobanteventa WHERE pedido_id IS NOT NULL ORDER BY id DESC",
+            )
+            .fetch_all(&st.pool)
+            .await
+            .map_err(anyhow::Error::from)?
+        };
         for r in cbte_rows {
             if let Ok(Some(pid)) = r.try_get::<Option<i64>, _>("pedido_id") {
                 if !cbtes_by_ped.contains_key(&pid) {
@@ -9623,20 +9960,35 @@ async fn ui_notificaciones(
 async fn ui_chat_unread_badge(State(st): State<AppState>) -> Result<Html<String>, ApiError> {
     let html = st
         .cache
-        .get_or_load_string("ui:chat:unread_badge", &[cache::CacheTag::ChatUnread], || async {
-            let cnt: i64 = sqlx::query_scalar::<_, i64>(
-                "SELECT COALESCE(CAST(SUM(CASE WHEN cantidad_no_leidos > 0 THEN cantidad_no_leidos ELSE 1 END) AS SIGNED), 0) FROM chat_center_conversacionchat WHERE no_leido = 1",
+        .get_or_load_string("ui:chat:unread_badge:v2", &[cache::CacheTag::ChatUnread], || async {
+            let cnt_msgs: i64 = sqlx::query_scalar::<_, i64>(
+                "SELECT COALESCE(CAST(SUM(CASE WHEN cantidad_no_leidos > 0 THEN cantidad_no_leidos ELSE 1 END) AS SIGNED), 0) \
+                 FROM chat_center_conversacionchat WHERE no_leido = 1 AND canal != 'ml_reclamo'",
             )
             .fetch_one(&st.pool)
             .await
             .unwrap_or(0);
-            if cnt > 0 {
-                Ok::<_, anyhow::Error>(format!(
-                    "<span class=\"px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500 text-white animate-pulse\">{}</span>",
-                    cnt
-                ))
+            let cnt_claims: i64 = sqlx::query_scalar::<_, i64>(
+                "SELECT COUNT(*) FROM chat_center_conversacionchat WHERE canal = 'ml_reclamo' AND no_leido = 1",
+            )
+            .fetch_one(&st.pool)
+            .await
+            .unwrap_or(0);
+            let mut parts = Vec::new();
+            if cnt_msgs > 0 {
+                parts.push(format!(
+                    "<span title=\"{cnt_msgs} mensajes sin leer\" class=\"px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500 text-white animate-pulse\">{cnt_msgs}</span>"
+                ));
+            }
+            if cnt_claims > 0 {
+                parts.push(format!(
+                    "<span title=\"{cnt_claims} reclamos sin leer\" class=\"px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-500 text-white animate-pulse\">{cnt_claims}</span>"
+                ));
+            }
+            if parts.is_empty() {
+                Ok::<_, anyhow::Error>(String::new())
             } else {
-                Ok(String::new())
+                Ok(format!("<span class=\"inline-flex items-center gap-1\">{}</span>", parts.join("")))
             }
         })
         .await?;
@@ -9715,7 +10067,7 @@ async fn ui_pedidos(
     let q = params.get("q").map(|s| s.trim()).unwrap_or("").to_string();
     let q_low = q.to_lowercase();
 
-    let (ped_rows, canales_rows) = tokio::try_join!(
+    let (ped_rows, canales_rows, tipo_cambio_opt) = tokio::try_join!(
         sqlx::query(
             "SELECT p.id, p.canal_id, COALESCE(c.nombre, 'Sin canal') AS canal_nombre, \
                     COALESCE(NULLIF(c.color, ''), '#6366f1') AS canal_color, \
@@ -9740,18 +10092,19 @@ async fn ui_pedidos(
         .fetch_all(&st.pool),
         sqlx::query(
             "SELECT c.id, c.nombre, COALESCE(NULLIF(c.color, ''), '#6366f1') AS color, \
-                    (SELECT COUNT(*) FROM ventas_pedido p WHERE p.canal_id = c.id AND p.is_deleted = 0) AS cnt \
-             FROM ventas_canalventa c WHERE c.is_deleted = 0 ORDER BY c.nombre ASC",
+                    CAST(COALESCE(pc.cnt, 0) AS SIGNED) AS cnt \
+             FROM ventas_canalventa c \
+             LEFT JOIN (SELECT canal_id, COUNT(*) AS cnt FROM ventas_pedido WHERE is_deleted = 0 GROUP BY canal_id) pc ON pc.canal_id = c.id \
+             WHERE c.is_deleted = 0 ORDER BY c.nombre ASC",
         )
         .fetch_all(&st.pool),
+        sqlx::query_scalar::<_, Decimal>(
+            "SELECT dolar_oficial FROM produccion_tipocambio ORDER BY fecha DESC, id DESC LIMIT 1",
+        )
+        .fetch_optional(&st.pool),
     )?;
 
-    let tipo_cambio: Decimal = sqlx::query_scalar(
-        "SELECT dolar_oficial FROM produccion_tipocambio ORDER BY fecha DESC, id DESC LIMIT 1",
-    )
-    .fetch_optional(&st.pool)
-    .await?
-    .unwrap_or(Decimal::from(1000));
+    let tipo_cambio: Decimal = tipo_cambio_opt.unwrap_or(Decimal::from(1000));
 
     let classify_fase = |est_nom: &str, est_env: &str| -> &'static str {
         if est_nom == "Cancelado" { "cancelados" }
@@ -9808,38 +10161,60 @@ async fn ui_pedidos(
     }
     filtered_rows.truncate(20);
 
+    let mut det_by_ped: std::collections::HashMap<i64, Vec<sqlx::mysql::MySqlRow>> = std::collections::HashMap::new();
+    let mut mov_by_ped: std::collections::HashMap<i64, Vec<sqlx::mysql::MySqlRow>> = std::collections::HashMap::new();
+    let mut cbte_by_ped: std::collections::HashMap<i64, sqlx::mysql::MySqlRow> = std::collections::HashMap::new();
+
+    if !filtered_rows.is_empty() {
+        let ids_csv = filtered_rows
+            .iter()
+            .map(|r| r.get::<i64, _>("id").to_string())
+            .collect::<Vec<_>>()
+            .join(",");
+        let sql_det = format!(
+            "SELECT dp.pedido_id, dp.id, COALESCE(dp.descripcion, '') AS descripcion, dp.precio_final_cobrado, \
+                    COALESCE(dp.moneda_pago, 'ARS') AS moneda_pago, \
+                    COALESCE(CAST(uf.notas_medidas AS CHAR), '') AS notas_medidas, \
+                    uf.id AS uf_id, m.nombre AS m_nombre, m.talle AS m_talle, m.color AS m_color \
+             FROM ventas_detallepedido dp \
+             LEFT JOIN produccion_unidadfisica uf ON uf.id = dp.unidad_fisica_id \
+             LEFT JOIN produccion_modelo m ON m.id = uf.modelo_id \
+             WHERE dp.pedido_id IN ({ids_csv}) AND dp.is_deleted = 0 ORDER BY dp.id ASC"
+        );
+        let sql_mov = format!(
+            "SELECT pedido_id, estado, COALESCE(numero_seguimiento, '') AS tracking, \
+                    DATE_FORMAT(DATE_SUB(fecha, INTERVAL 3 HOUR), '%d/%m %H:%i') AS fecha \
+             FROM ventas_movimientoenvio WHERE pedido_id IN ({ids_csv}) ORDER BY fecha DESC"
+        );
+        let sql_cbte = format!(
+            "SELECT pedido_id, tipo, CAST(punto_venta AS SIGNED) AS pv, CAST(numero AS SIGNED) AS num, \
+                    COALESCE(cae, '') AS cae, DATE_FORMAT(cae_vto, '%d/%m/%Y') AS cae_vto, \
+                    COALESCE(resultado, '') AS resultado, COALESCE(CAST(obs_arca AS CHAR), '') AS obs_arca \
+             FROM fiscal_comprobanteventa WHERE pedido_id IN ({ids_csv}) ORDER BY id DESC"
+        );
+        let (all_det, all_mov, all_cbte) = tokio::try_join!(
+            sqlx::query(&sql_det).fetch_all(&st.pool),
+            sqlx::query(&sql_mov).fetch_all(&st.pool),
+            sqlx::query(&sql_cbte).fetch_all(&st.pool),
+        )?;
+        for dr in all_det {
+            det_by_ped.entry(dr.get::<i64, _>("pedido_id")).or_default().push(dr);
+        }
+        for mr in all_mov {
+            mov_by_ped.entry(mr.get::<i64, _>("pedido_id")).or_default().push(mr);
+        }
+        for cr in all_cbte {
+            let pid_c: i64 = cr.get("pedido_id");
+            cbte_by_ped.entry(pid_c).or_insert(cr);
+        }
+    }
+
     let mut pedidos: Vec<serde_json::Value> = Vec::with_capacity(filtered_rows.len());
     for r in filtered_rows {
         let pid: i64 = r.get("id");
-        let (det_rows, mov_rows, cbte_row) = tokio::try_join!(
-            sqlx::query(
-                "SELECT dp.id, COALESCE(dp.descripcion, '') AS descripcion, dp.precio_final_cobrado, \
-                        COALESCE(dp.moneda_pago, 'ARS') AS moneda_pago, \
-                        COALESCE(CAST(uf.notas_medidas AS CHAR), '') AS notas_medidas, \
-                        uf.id AS uf_id, m.nombre AS m_nombre, m.talle AS m_talle, m.color AS m_color \
-                 FROM ventas_detallepedido dp \
-                 LEFT JOIN produccion_unidadfisica uf ON uf.id = dp.unidad_fisica_id \
-                 LEFT JOIN produccion_modelo m ON m.id = uf.modelo_id \
-                 WHERE dp.pedido_id = ? AND dp.is_deleted = 0 ORDER BY dp.id ASC",
-            )
-            .bind(pid)
-            .fetch_all(&st.pool),
-            sqlx::query(
-                "SELECT estado, COALESCE(numero_seguimiento, '') AS tracking, \
-                        DATE_FORMAT(DATE_SUB(fecha, INTERVAL 3 HOUR), '%d/%m %H:%i') AS fecha \
-                 FROM ventas_movimientoenvio WHERE pedido_id = ? ORDER BY fecha DESC",
-            )
-            .bind(pid)
-            .fetch_all(&st.pool),
-            sqlx::query(
-                "SELECT tipo, CAST(punto_venta AS SIGNED) AS pv, CAST(numero AS SIGNED) AS num, \
-                        COALESCE(cae, '') AS cae, DATE_FORMAT(cae_vto, '%d/%m/%Y') AS cae_vto, \
-                        COALESCE(resultado, '') AS resultado, COALESCE(CAST(obs_arca AS CHAR), '') AS obs_arca \
-                 FROM fiscal_comprobanteventa WHERE pedido_id = ? ORDER BY id DESC LIMIT 1",
-            )
-            .bind(pid)
-            .fetch_optional(&st.pool),
-        )?;
+        let det_rows = det_by_ped.remove(&pid).unwrap_or_default();
+        let mov_rows = mov_by_ped.remove(&pid).unwrap_or_default();
+        let cbte_row = cbte_by_ped.remove(&pid);
 
         let mut total_ars = Decimal::ZERO;
         let mut total_usd = Decimal::ZERO;
@@ -11811,20 +12186,32 @@ async fn ui_admin_modelos(
     let genero_filter = params.get("genero").map(|s| s.trim()).unwrap_or("").to_string();
     let q_low = q.to_lowercase();
 
-    let (rows, ins_rows, pers_agg_row, pers_list_rows) = tokio::try_join!(
+    let (rows, ins_rows, pers_agg_row, pers_list_rows, dolar_opt) = tokio::try_join!(
         sqlx::query(
             "SELECT m.id, m.nombre, m.talle, m.color, m.genero, m.precio_lista, \
                     COALESCE(m.imagen, '') AS imagen, m.costo_al_ajustar, \
                     COALESCE(tc.precio_estandar_corte, 0) AS costo_corte_std, \
                     COALESCE(tf.precio_estandar_confeccion, 0) AS costo_conf_std, \
-                    (SELECT COUNT(*) FROM produccion_unidadfisica u WHERE u.modelo_id = m.id AND u.is_deleted = 0 AND u.pedido_id IS NULL) AS num_unidades, \
-                    (SELECT COUNT(*) FROM produccion_unidadfisica u WHERE u.modelo_id = m.id AND u.is_deleted = 0 AND u.estado_produccion = 'STOCK' AND u.deposito_id IS NULL AND u.pedido_id IS NULL \
-                       AND NOT EXISTS (SELECT 1 FROM ventas_detallepedido dp WHERE dp.unidad_fisica_id = u.id AND dp.is_deleted = 0)) AS en_stock, \
-                    (SELECT COUNT(*) FROM produccion_unidadfisica u WHERE u.modelo_id = m.id AND u.is_deleted = 0 AND u.estado_produccion IN ('PENDIENTE','CORTE','CORTE_LISTO') AND u.pedido_id IS NULL) AS en_corte, \
-                    (SELECT COUNT(*) FROM produccion_unidadfisica u WHERE u.modelo_id = m.id AND u.is_deleted = 0 AND u.estado_produccion = 'CONFECCION' AND u.pedido_id IS NULL) AS en_confeccion \
+                    CAST(COALESCE(ua.num_unidades, 0) AS SIGNED) AS num_unidades, \
+                    CAST(COALESCE(ua.en_stock, 0) AS SIGNED) AS en_stock, \
+                    CAST(COALESCE(ua.en_corte, 0) AS SIGNED) AS en_corte, \
+                    CAST(COALESCE(ua.en_confeccion, 0) AS SIGNED) AS en_confeccion \
              FROM produccion_modelo m \
              LEFT JOIN produccion_taller tc ON tc.id = m.taller_corte_id \
              LEFT JOIN produccion_taller tf ON tf.id = m.taller_confeccion_id \
+             LEFT JOIN ( \
+               SELECT u.modelo_id, \
+                      COUNT(*) AS num_unidades, \
+                      SUM(CASE WHEN u.estado_produccion = 'STOCK' AND u.deposito_id IS NULL AND dp_sold.unidad_fisica_id IS NULL THEN 1 ELSE 0 END) AS en_stock, \
+                      SUM(CASE WHEN u.estado_produccion IN ('PENDIENTE','CORTE','CORTE_LISTO') THEN 1 ELSE 0 END) AS en_corte, \
+                      SUM(CASE WHEN u.estado_produccion = 'CONFECCION' THEN 1 ELSE 0 END) AS en_confeccion \
+               FROM produccion_unidadfisica u \
+               LEFT JOIN ( \
+                 SELECT DISTINCT unidad_fisica_id FROM ventas_detallepedido WHERE is_deleted = 0 AND unidad_fisica_id IS NOT NULL \
+               ) dp_sold ON dp_sold.unidad_fisica_id = u.id \
+               WHERE u.is_deleted = 0 AND u.pedido_id IS NULL \
+               GROUP BY u.modelo_id \
+             ) ua ON ua.modelo_id = m.id \
              WHERE m.is_deleted = 0 \
              ORDER BY m.nombre ASC, m.id ASC",
         )
@@ -11857,14 +12244,13 @@ async fn ui_admin_modelos(
              ORDER BY u.id DESC LIMIT 10",
         )
         .fetch_all(&st.pool),
+        sqlx::query_scalar::<_, Decimal>(
+            "SELECT dolar_oficial FROM produccion_tipocambio ORDER BY fecha DESC, id DESC LIMIT 1",
+        )
+        .fetch_optional(&st.pool),
     )?;
 
-    let dolar: Decimal = sqlx::query_scalar(
-        "SELECT dolar_oficial FROM produccion_tipocambio ORDER BY fecha DESC, id DESC LIMIT 1",
-    )
-    .fetch_optional(&st.pool)
-    .await?
-    .unwrap_or(Decimal::from(1000));
+    let dolar: Decimal = dolar_opt.unwrap_or(Decimal::from(1000));
 
     let mut insumos_por_modelo: std::collections::HashMap<i64, Decimal> = std::collections::HashMap::new();
     for ir in &ins_rows {
@@ -15459,10 +15845,36 @@ async fn ui_importaciones_ml(State(st): State<AppState>) -> Result<Html<String>,
     let claims_rows = sqlx::query(
         "SELECT c.ml_claim_id, c.ml_order_id, c.pedido_id, COALESCE(c.claim_type, 'Reclamo') AS claim_type, \
          COALESCE(c.status, 'open') AS status, DATE_FORMAT(c.date_created, '%d/%m/%Y %H:%i') AS fecha, \
-         COALESCE(cl.nombre, '') AS cliente_nombre \
+         COALESCE(cl.nombre, '') AS cliente_nombre, \
+         COALESCE( \
+           (SELECT CONCAT(m.nombre, IF(COALESCE(m.color, '') != '', CONCAT(' ', m.color), ''), IF(COALESCE(m.talle, '') != '', CONCAT(' T:', m.talle), '')) \
+            FROM ventas_detallepedido dp \
+            JOIN produccion_unidadfisica uf ON uf.id = dp.unidad_fisica_id \
+            JOIN produccion_modelo m ON m.id = uf.modelo_id \
+            WHERE dp.pedido_id = c.pedido_id AND dp.is_deleted = 0 LIMIT 1), \
+           (SELECT COALESCE(vml.ml_title, m2.nombre, '') \
+            FROM ventas_modelomercadolibre vml \
+            LEFT JOIN produccion_modelo m2 ON m2.id = vml.modelo_id \
+            WHERE vml.ml_item_id = (SELECT pi.ml_item_id FROM ventas_mlpendingitem pi WHERE pi.ml_order_id = c.ml_order_id LIMIT 1) LIMIT 1), \
+           (SELECT pi2.ml_item_title FROM ventas_mlpendingitem pi2 WHERE pi2.ml_order_id = c.ml_order_id LIMIT 1), \
+           '' \
+         ) AS modelo_linkeado, \
+         COALESCE( \
+           (SELECT m.talle \
+            FROM ventas_detallepedido dp \
+            JOIN produccion_unidadfisica uf ON uf.id = dp.unidad_fisica_id \
+            JOIN produccion_modelo m ON m.id = uf.modelo_id \
+            WHERE dp.pedido_id = c.pedido_id AND dp.is_deleted = 0 LIMIT 1), \
+           '' \
+         ) AS talle_ml, \
+         conv.id AS conv_id, \
+         COALESCE(conv.ultimo_mensaje_texto, '') AS ultimo_mensaje, \
+         COALESCE(conv.cantidad_no_leidos, 0) AS unread_count, \
+         (SELECT COUNT(*) FROM chat_center_mensajechat cm WHERE cm.conversacion_id = conv.id) AS msg_count \
          FROM ventas_mlorderclaim c \
          LEFT JOIN ventas_pedido p ON p.id = c.pedido_id \
          LEFT JOIN ventas_cliente cl ON cl.id = p.cliente_id \
+         LEFT JOIN chat_center_conversacionchat conv ON conv.canal = 'ml_reclamo' AND conv.identificador_externo = c.ml_claim_id \
          ORDER BY c.id DESC LIMIT 80",
     )
     .fetch_all(&st.pool)
@@ -15476,6 +15888,12 @@ async fn ui_importaciones_ml(State(st): State<AppState>) -> Result<Html<String>,
                 "ml_order_id": r.try_get::<String, _>("ml_order_id").unwrap_or_default(),
                 "pedido_id": r.try_get::<Option<i64>, _>("pedido_id").ok().flatten(),
                 "cliente_nombre": r.try_get::<String, _>("cliente_nombre").unwrap_or_default(),
+                "modelo_linkeado": r.try_get::<String, _>("modelo_linkeado").unwrap_or_default(),
+                "talle_ml": r.try_get::<String, _>("talle_ml").unwrap_or_default(),
+                "conv_id": r.try_get::<Option<i64>, _>("conv_id").ok().flatten(),
+                "ultimo_mensaje": r.try_get::<String, _>("ultimo_mensaje").unwrap_or_default(),
+                "unread_count": r.try_get::<i64, _>("unread_count").unwrap_or(0),
+                "msg_count": r.try_get::<i64, _>("msg_count").unwrap_or(0),
                 "claim_type": r.try_get::<String, _>("claim_type").unwrap_or_default(),
                 "status": r.try_get::<String, _>("status").unwrap_or_default(),
                 "date_created": r.try_get::<Option<String>, _>("fecha").ok().flatten(),
@@ -16162,11 +16580,82 @@ async fn pwa_manifest() -> impl IntoResponse {
     axum::Json(serde_json::json!({
         "name": "Koux Flexible",
         "short_name": "Koux",
+        "description": "Sistema de gestión de producción, ventas y fiscal",
         "start_url": "/ventas",
+        "scope": "/",
         "display": "standalone",
-        "background_color": "#0f172a",
-        "theme_color": "#4f46e5",
+        "display_override": ["standalone", "minimal-ui"],
+        "background_color": "#000000",
+        "theme_color": "#000000",
+        "orientation": "any",
+        "icons": [
+            {
+                "src": "/static/icons/icon-192.png?v=9",
+                "sizes": "192x192",
+                "type": "image/png",
+                "purpose": "any maskable"
+            },
+            {
+                "src": "/static/icons/icon-512.png?v=9",
+                "sizes": "512x512",
+                "type": "image/png",
+                "purpose": "any maskable"
+            }
+        ],
+        "shortcuts": [
+            {
+                "name": "Nueva Venta",
+                "short_name": "Nueva Venta",
+                "url": "/ventas/nuevo-pedido",
+                "icons": [{ "src": "/static/icons/icon-192.png?v=9", "sizes": "192x192" }]
+            },
+            {
+                "name": "Chat",
+                "short_name": "Chat",
+                "url": "/chat",
+                "icons": [{ "src": "/static/icons/icon-192.png?v=9", "sizes": "192x192" }]
+            },
+            {
+                "name": "Pedidos",
+                "short_name": "Pedidos",
+                "url": "/pedidos",
+                "icons": [{ "src": "/static/icons/icon-192.png?v=9", "sizes": "192x192" }]
+            }
+        ]
     }))
+}
+
+async fn pwa_sw() -> impl IntoResponse {
+    let candidates = [
+        "static/sw.js",
+        "../static/sw.js",
+        "/home/ubuntu/kouxinator/rust/static/sw.js",
+    ];
+    let mut body = String::new();
+    for p in candidates {
+        if let Ok(s) = tokio::fs::read_to_string(p).await {
+            body = s;
+            break;
+        }
+    }
+    if body.is_empty() {
+        return (
+            StatusCode::NOT_FOUND,
+            [(axum::http::header::CONTENT_TYPE, "text/plain; charset=utf-8")],
+            "// sw.js not found".to_string(),
+        )
+            .into_response();
+    }
+    (
+        StatusCode::OK,
+        [
+            (axum::http::header::CONTENT_TYPE, "application/javascript; charset=utf-8"),
+            (axum::http::header::CACHE_CONTROL, "no-cache, must-revalidate"),
+            (axum::http::HeaderName::from_static("service-worker-allowed"), "/"),
+        ],
+        body,
+    )
+        .into_response()
 }
 
 async fn webhook_invoice_stats() -> impl IntoResponse {
@@ -18209,6 +18698,7 @@ async fn main() -> Result<()> {
         .route("/chat/api/conversaciones/{id}/toggle-auto-reply/", post(chat2_routes::api_chat_toggle_auto_reply_post))
         .route("/chat/api/conversaciones/{id}/marcar-visto/", post(chat2_routes::api_chat_marcar_visto_post))
         .route("/chat/api/prioritize-ml/", post(chat2_routes::api_chat_prioritize_ml_post))
+        .route("/chat/api/backfill-ml/", post(chat2_routes::api_chat_backfill_ml_post))
         .route("/admin/ajustes/chat-prioritize-ml", post(chat2_routes::ui_admin_ajustes_chat_prioritize_ml_post))
         .route("/api/auth/pin-status", get(pin_routes::api_pin_status))
         .route("/api/auth/pin-switch", post(pin_routes::api_pin_switch_post))
@@ -18218,6 +18708,9 @@ async fn main() -> Result<()> {
         .route("/usuarios/perfil/pin", post(pin_routes::ui_perfil_pin_post))
         .route("/usuarios/{id}/pin", post(pin_routes::ui_admin_usuario_pin_post))
         .route("/api/channels/ml-publicaciones", get(channels_routes::api_channels_ml_publicaciones))
+        .route("/api/channels/ml-publicaciones/{item_id}/detail", get(channels_routes::api_channels_ml_pub_detail))
+        .route("/api/channels/ml-publicaciones/{item_id}/update", post(channels_routes::api_channels_ml_pub_update))
+        .route("/api/channels/ml-publicaciones/{item_id}/toggle-status", post(channels_routes::api_channels_ml_pub_toggle_status))
         .route("/partials/channels/ml-publicaciones", get(channels_routes::partial_channels_ml_publicaciones))
         .route("/api/channels/woo-publicaciones", get(channels_routes::api_channels_woo_publicaciones))
         .route("/partials/channels/woo-publicaciones", get(channels_routes::partial_channels_woo_publicaciones))
@@ -18450,6 +18943,15 @@ async fn main() -> Result<()> {
         "media".to_string()
     });
 
+    channels_routes::spawn_channels_cache_warmer(state.clone());
+
+    use tower_http::compression::{
+        predicate::{DefaultPredicate, NotForContentType, Predicate},
+        CompressionLayer,
+    };
+    let compression_predicate = DefaultPredicate::new().and(NotForContentType::new("text/event-stream"));
+    let compression_layer = CompressionLayer::new().compress_when(compression_predicate);
+
     let app = Router::new()
         .nest_service(
             "/static",
@@ -18471,9 +18973,11 @@ async fn main() -> Result<()> {
         .route("/accounts/logout/", get(ui_logout))
         .route("/offline/", get(ui_offline))
         .route("/manifest.json", get(pwa_manifest))
+        .route("/sw.js", get(pwa_sw))
         .route("/api/webhooks/invoice-stats/", post(webhook_invoice_stats).get(webhook_invoice_stats))
         .route("/webhooks/meta", get(webhook_meta_verify).post(webhook_meta_event))
         .merge(protected_routes)
+        .layer(compression_layer)
         .with_state(state);
 
     let addr: SocketAddr = bind.parse()?;

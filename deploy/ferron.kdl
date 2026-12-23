@@ -6,7 +6,7 @@ flexible.koux.com.ar:443 {
     tls "/etc/letsencrypt/live/flexible.koux.com.ar/fullchain.pem" "/etc/letsencrypt/live/flexible.koux.com.ar/privkey.pem"
 
     location "/static/" {
-        proxy "http://127.0.0.1:8000"
+        proxy "http://127.0.0.1:8088"
     }
     location "/media/" {
         proxy "http://127.0.0.1:8088"

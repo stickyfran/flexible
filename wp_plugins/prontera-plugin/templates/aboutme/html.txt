@@ -123,7 +123,7 @@
         </div>
 
         <!-- Item 4 -->
-        <div class="dc-about__highlight dc-animate dc-animate--4 dc-work-item" data-video="https://dcalcagno.com/wp-content/uploads/2025/07/12noches.webm">
+        <div class="dc-about__highlight dc-animate dc-animate--4 dc-work-item" data-video="https://dcalcagno.com/wp-content/uploads/revslider/films/mulheres.webm">
           <div class="dc-about__highlight-header">
             <span class="dc-about__highlight-year">2018</span>
             <span class="dc-about__preview-tag">▶ WATCH PREVIEW</span>
@@ -141,7 +141,7 @@
         </div>
 
         <!-- Item 6 -->
-        <div class="dc-about__highlight dc-animate dc-animate--5 dc-work-item" data-video="https://dcalcagno.com/wp-content/uploads/revslider/reproductor/9FilmTrailer.webm">
+        <div class="dc-about__highlight dc-animate dc-animate--5 dc-work-item" data-video="https://dcalcagno.com/wp-content/uploads/2025/12/presidentebg.webm">
           <div class="dc-about__highlight-header">
             <span class="dc-about__highlight-year">2021</span>
             <span class="dc-about__preview-tag">▶ WATCH PREVIEW</span>
@@ -150,7 +150,7 @@
         </div>
 
         <!-- Item 7 -->
-        <div class="dc-about__highlight dc-about__highlight--featured dc-animate dc-animate--5 dc-work-item" data-video="https://dcalcagno.com/wp-content/uploads/revslider/dcalca/LEICA_100_anos__Short_film-Trim.webm">
+        <div class="dc-about__highlight dc-about__highlight--featured dc-animate dc-animate--5 dc-work-item" data-video="https://dcalcagno.com/wp-content/uploads/2025/12/vetsthreatsbg.webm">
           <div class="dc-about__highlight-header">
             <span class="dc-about__highlight-year">2017 – PRESENT · MTV</span>
             <span class="dc-about__preview-tag">▶ WATCH PREVIEW</span>
