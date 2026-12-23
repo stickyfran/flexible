@@ -257,6 +257,11 @@ async fn reactive_cache_invalidation_mw(
                 .get::<AuthSession>()
                 .map(|s| s.user_id)
                 .unwrap_or(0);
+            let if_none_match = req
+                .headers()
+                .get(axum::http::header::IF_NONE_MATCH)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_string);
             let cache_key = format!("http:{uid}:{}", req.uri());
 
             if let Some(cached) = st.cache.try_get_fresh(&cache_key) {
@@ -265,15 +270,53 @@ async fn reactive_cache_invalidation_mw(
                     if cached.len() >= 2 + ct_len {
                         let ct = std::str::from_utf8(&cached[2..2 + ct_len])
                             .unwrap_or("text/html; charset=utf-8");
-                        let body = cached[2 + ct_len..].to_vec();
+                        let body_slice = &cached[2 + ct_len..];
+                        let etag = cache::compute_etag(uid, body_slice);
+                        let ep_hdr = cache::format_epochs_header(&st.cache.snapshot(&tags));
                         st.cache.record_hit();
+
+                        if if_none_match.as_deref() == Some(etag.as_str()) {
+                            let mut resp = Response::builder()
+                                .status(StatusCode::NOT_MODIFIED)
+                                .body(axum::body::Body::empty())
+                                .unwrap();
+                            if let Ok(v) = axum::http::HeaderValue::from_str(&etag) {
+                                resp.headers_mut().insert(axum::http::header::ETAG, v);
+                            }
+                            if let Ok(v) = axum::http::HeaderValue::from_str(&ep_hdr) {
+                                resp.headers_mut().insert(
+                                    axum::http::HeaderName::from_static("x-koux-epochs"),
+                                    v,
+                                );
+                            }
+                            resp.headers_mut().insert(
+                                axum::http::header::CACHE_CONTROL,
+                                axum::http::HeaderValue::from_static("private, no-cache"),
+                            );
+                            resp.headers_mut().insert(
+                                axum::http::HeaderName::from_static("x-koux-cache"),
+                                axum::http::HeaderValue::from_static("HIT-304"),
+                            );
+                            return resp;
+                        }
+
+                        let body = body_slice.to_vec();
                         let mut resp = Response::new(axum::body::Body::from(body));
                         if let Ok(v) = axum::http::HeaderValue::from_str(ct) {
                             resp.headers_mut().insert(axum::http::header::CONTENT_TYPE, v);
                         }
+                        if let Ok(v) = axum::http::HeaderValue::from_str(&etag) {
+                            resp.headers_mut().insert(axum::http::header::ETAG, v);
+                        }
+                        if let Ok(v) = axum::http::HeaderValue::from_str(&ep_hdr) {
+                            resp.headers_mut().insert(
+                                axum::http::HeaderName::from_static("x-koux-epochs"),
+                                v,
+                            );
+                        }
                         resp.headers_mut().insert(
                             axum::http::header::CACHE_CONTROL,
-                            axum::http::HeaderValue::from_static("no-store"),
+                            axum::http::HeaderValue::from_static("private, no-cache"),
                         );
                         resp.headers_mut().insert(
                             axum::http::HeaderName::from_static("x-koux-cache"),
@@ -297,6 +340,8 @@ async fn reactive_cache_invalidation_mw(
                 if cacheable_ct {
                     let (mut parts, body) = resp.into_parts();
                     if let Ok(collected) = axum::body::to_bytes(body, 4 * 1024 * 1024).await {
+                        let etag = cache::compute_etag(uid, &collected);
+                        let ep_hdr = cache::format_epochs_header(&snapshot);
                         let ct_bytes = ct_str.as_bytes();
                         if ct_bytes.len() <= u16::MAX as usize {
                             let mut packed = Vec::with_capacity(2 + ct_bytes.len() + collected.len());
@@ -306,10 +351,29 @@ async fn reactive_cache_invalidation_mw(
                             st.cache.record_miss();
                             st.cache.insert_if_fresh(&cache_key, packed, snapshot);
                         }
+                        if let Ok(v) = axum::http::HeaderValue::from_str(&etag) {
+                            parts.headers.insert(axum::http::header::ETAG, v);
+                        }
+                        if let Ok(v) = axum::http::HeaderValue::from_str(&ep_hdr) {
+                            parts.headers.insert(
+                                axum::http::HeaderName::from_static("x-koux-epochs"),
+                                v,
+                            );
+                        }
                         parts.headers.insert(
                             axum::http::header::CACHE_CONTROL,
-                            axum::http::HeaderValue::from_static("no-store"),
+                            axum::http::HeaderValue::from_static("private, no-cache"),
                         );
+                        if if_none_match.as_deref() == Some(etag.as_str()) {
+                            parts.headers.insert(
+                                axum::http::HeaderName::from_static("x-koux-cache"),
+                                axum::http::HeaderValue::from_static("MISS-304"),
+                            );
+                            let mut r304 = Response::from_parts(parts, axum::body::Body::empty());
+                            *r304.status_mut() = StatusCode::NOT_MODIFIED;
+                            r304.headers_mut().remove(axum::http::header::CONTENT_LENGTH);
+                            return r304;
+                        }
                         parts.headers.insert(
                             axum::http::HeaderName::from_static("x-koux-cache"),
                             axum::http::HeaderValue::from_static("MISS"),

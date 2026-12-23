@@ -90,7 +90,11 @@ html.koux-app-entering #main-content {
 #app-header {
   view-transition-name: app-header;
 }
+#sidebar-overlay {
+  z-index: 65;
+}
 #sidebar {
+  z-index: 70;
   view-transition-name: app-sidebar;
 }
 #bottom-nav {

@@ -6226,8 +6226,10 @@ class Koux_Catalogo_Beta {
                         foreach ($wp_all_pages as $wpage) {
                             $p_content = $wpage->post_content ?? '';
                             if (preg_match('/\[prontera_fotos\s+id=["\']?([a-zA-Z0-9_-]+)["\']?\]/', $p_content, $m)) {
-                                $pslug = 'page_' . $wpage->ID;
-                                $p_cfg = $cat_cfg[$pslug] ?? [];
+                                $pslug_id = 'page_' . $wpage->ID;
+                                $pslug_name = $wpage->post_name;
+                                $pslug = isset($cat_cfg[$pslug_name]) && !isset($cat_cfg[$pslug_id]) ? $pslug_name : $pslug_id;
+                                $p_cfg = $cat_cfg[$pslug_id] ?? ($cat_cfg[$pslug_name] ?? []);
                                 $master_items[$pslug] = [
                                     'slug'        => $pslug,
                                     'name'        => '📸 ' . $wpage->post_title . ' (ID: ' . $wpage->ID . ')',
@@ -6267,13 +6269,16 @@ class Koux_Catalogo_Beta {
                     ];
 
                     // 2.2 Páginas WP con shortcode [prontera_galeria o [prontera_videacao
+                    $used_wp_page_slugs = [];
                     if (!empty($wp_all_pages) && !is_wp_error($wp_all_pages)) {
                         foreach ($wp_all_pages as $wpage) {
                             if (in_array($wpage->ID, $used_wp_page_ids, true)) continue;
                             $p_content = $wpage->post_content ?? '';
                             if (preg_match('/\[(?:prontera_galeria|prontera_videacao|videacao)\s*(?:id=["\']?([a-zA-Z0-9_-]+)["\']?)?\]/', $p_content, $m)) {
-                                $pslug = 'page_' . $wpage->ID;
-                                $p_cfg = $cat_cfg[$pslug] ?? [];
+                                $pslug_id = 'page_' . $wpage->ID;
+                                $pslug_name = $wpage->post_name;
+                                $pslug = isset($cat_cfg[$pslug_name]) && !isset($cat_cfg[$pslug_id]) ? $pslug_name : $pslug_id;
+                                $p_cfg = $cat_cfg[$pslug_id] ?? ($cat_cfg[$pslug_name] ?? []);
                                 $sub_url = !empty($m[1]) ? home_url('/prontera_galeria?id=' . $m[1]) : get_permalink($wpage->ID);
                                 $master_items[$pslug] = [
                                     'slug'        => $pslug,
@@ -6290,7 +6295,40 @@ class Koux_Catalogo_Beta {
                                     'is_deletable'=> true,
                                 ];
                                 $used_wp_page_ids[] = $wpage->ID;
+                                $used_wp_page_slugs[$pslug_name] = true;
                             }
+                        }
+                    }
+
+                    // 2.3 Instancias virtuales de Videacao (e.g. films, tvshows, commercials, others)
+                    $all_wp_page_slugs = [];
+                    if (!empty($wp_all_pages) && !is_wp_error($wp_all_pages)) {
+                        foreach ($wp_all_pages as $wp_slug_check) {
+                            if (!empty($wp_slug_check->post_name)) {
+                                $all_wp_page_slugs[$wp_slug_check->post_name] = true;
+                            }
+                        }
+                    }
+                    $v_insts_admin = $d['videacao_instances'] ?? [];
+                    if (is_array($v_insts_admin)) {
+                        foreach ($v_insts_admin as $v_id => $v_data) {
+                            if (empty($v_id) || $v_id === 'default' || isset($master_items[$v_id]) || isset($used_wp_page_slugs[$v_id]) || isset($all_wp_page_slugs[$v_id])) continue;
+                            $v_cfg = $cat_cfg[$v_id] ?? [];
+                            $v_title = !empty($v_data['title']) ? $v_data['title'] : ucfirst($v_id);
+                            $master_items[$v_id] = [
+                                'slug'        => $v_id,
+                                'name'        => '🎥 ' . $v_title . ' (Instancia: ' . $v_id . ')',
+                                'group'       => 'videos',
+                                'group_label' => '🎥 2. Videacao (Reels & Videos)',
+                                'badge'       => 'Videacao',
+                                'badge_color' => '#ec4899',
+                                'url'         => home_url('/' . $v_id),
+                                'is_active'   => !empty($v_cfg['enabled']),
+                                'order'       => isset($v_cfg['order']) ? intval($v_cfg['order']) : 50,
+                                'label'       => !empty($v_cfg['label']) ? $v_cfg['label'] : $v_title,
+                                'placeholder' => $v_title,
+                                'is_deletable'=> true,
+                            ];
                         }
                     }
 
@@ -6317,8 +6355,10 @@ class Koux_Catalogo_Beta {
                     if (!empty($wp_all_pages) && !is_wp_error($wp_all_pages)) {
                         foreach ($wp_all_pages as $wpage) {
                             if (in_array($wpage->ID, $used_wp_page_ids, true)) continue;
-                            $pslug = 'page_' . $wpage->ID;
-                            $p_cfg = $cat_cfg[$pslug] ?? [];
+                            $pslug_id = 'page_' . $wpage->ID;
+                            $pslug_name = $wpage->post_name;
+                            $pslug = isset($cat_cfg[$pslug_name]) && !isset($cat_cfg[$pslug_id]) ? $pslug_name : $pslug_id;
+                            $p_cfg = $cat_cfg[$pslug_id] ?? ($cat_cfg[$pslug_name] ?? []);
                             $master_items[$pslug] = [
                                 'slug'        => $pslug,
                                 'name'        => '📄 ' . $wpage->post_title,

@@ -90,10 +90,24 @@ pub async fn api_chat_stream(
     State(st): State<AppState>,
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
     let mut rx = st.chat_tx.subscribe();
+    let mut ep_rx = st.cache.subscribe_epochs();
     let (tx, out_rx) = tokio::sync::mpsc::channel::<Result<Event, Infallible>>(32);
     let st_bg = st.clone();
 
     tokio::spawn(async move {
+        let init_epochs = serde_json::json!({
+            "full": true,
+            "epochs": st_bg.cache.all_epochs_map(),
+        })
+        .to_string();
+        if tx
+            .send(Ok(Event::default().event("cache_epochs").data(init_epochs)))
+            .await
+            .is_err()
+        {
+            return;
+        }
+
         let (mut last_chat, mut last_notif) = load_badges_payload(&st_bg).await;
         let init_data = serde_json::json!({
             "chat_html": last_chat,
@@ -113,6 +127,35 @@ pub async fn api_chat_stream(
 
         loop {
             tokio::select! {
+                ep_res = ep_rx.recv() => {
+                    match ep_res {
+                        Ok(changed) => {
+                            let mut map = serde_json::Map::with_capacity(changed.len());
+                            for (tag, ep) in changed {
+                                map.insert(tag.as_str().to_string(), serde_json::Value::from(ep));
+                            }
+                            let ep_data = serde_json::json!({
+                                "full": false,
+                                "epochs": map,
+                            })
+                            .to_string();
+                            if tx.send(Ok(Event::default().event("cache_epochs").data(ep_data))).await.is_err() {
+                                break;
+                            }
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                            let full_data = serde_json::json!({
+                                "full": true,
+                                "epochs": st_bg.cache.all_epochs_map(),
+                            })
+                            .to_string();
+                            if tx.send(Ok(Event::default().event("cache_epochs").data(full_data))).await.is_err() {
+                                break;
+                            }
+                        }
+                        Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                    }
+                }
                 res = rx.recv() => {
                     match res {
                         Ok(ev) => {

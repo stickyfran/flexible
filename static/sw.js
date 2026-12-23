@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'koux-flexible-v9';
+const CACHE_VERSION = 'koux-flexible-v10';
 const CACHE_SHELL = CACHE_VERSION + '-shell';
 const CACHE_MEDIA = CACHE_VERSION + '-media';
 const CACHE_PAGES = CACHE_VERSION + '-pages';
@@ -14,6 +14,7 @@ const SHELL_ASSETS = [
   '/static/js/htmx.min.js?v=8',
   '/static/js/theme-registry.js?v=8',
   '/static/js/native-mobile.js?v=8',
+  '/static/js/reactive-cache.js?v=10',
   '/static/fontawesome/css/all.min.css?v=8',
   '/static/fontawesome/webfonts/fa-solid-900.woff2',
   '/static/fontawesome/webfonts/fa-regular-400.woff2',
@@ -82,40 +83,24 @@ function cacheFirst(request, cacheName) {
   );
 }
 
-function networkFirstWithFallback(request, cacheName, timeoutMs) {
-  return new Promise((resolve) => {
-    let settled = false;
-    const timer = setTimeout(() => {
-      if (settled) return;
-      caches.match(request).then(cached => {
-        if (!settled && cached) {
-          settled = true;
-          resolve(cached);
+function staleWhileRevalidateNavigation(request, cacheName) {
+  return caches.open(cacheName).then(cache =>
+    cache.match(request).then(cached => {
+      const fetchPromise = fetch(request).then(networkResp => {
+        if (networkResp && networkResp.status === 200) {
+          // Nunca cachear la pantalla de login ni respuestas redirigidas a auth
+          if (!networkResp.redirected && !networkResp.url.includes('/login')) {
+            cache.put(request, networkResp.clone());
+          }
+        } else if (networkResp && (networkResp.status === 302 || networkResp.status === 303 || networkResp.redirected)) {
+          cache.delete(request);
         }
-      });
-    }, timeoutMs);
+        return networkResp;
+      }).catch(() => cached || caches.match(OFFLINE_URL).then(fb => fb || new Response('Sin conexión', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } })));
 
-    fetch(request).then(networkResp => {
-      clearTimeout(timer);
-      if (networkResp && networkResp.status === 200 && request.headers.get('HX-Request') !== 'true') {
-        const clone = networkResp.clone();
-        caches.open(cacheName).then(c => c.put(request, clone));
-      }
-      if (!settled) {
-        settled = true;
-        resolve(networkResp);
-      }
-    }).catch(() => {
-      clearTimeout(timer);
-      if (settled) return;
-      caches.match(request)
-        .then(cached => cached || caches.match(OFFLINE_URL))
-        .then(fallback => {
-          settled = true;
-          resolve(fallback || new Response('Sin conexión', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }));
-        });
-    });
-  });
+      return cached || fetchPromise;
+    })
+  );
 }
 
 // ─── Fetch: routing based on request type ─────────────────────────────
@@ -139,9 +124,9 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // ── 1. Navigation (HTML pages) → network-first with 3.5s cache race + offline fallback
+  // ── 1. Navigation (HTML pages) → stale-while-revalidate (instant PWA open)
   if (request.mode === 'navigate' || request.destination === 'document') {
-    event.respondWith(networkFirstWithFallback(request, CACHE_PAGES, 3500));
+    event.respondWith(staleWhileRevalidateNavigation(request, CACHE_PAGES));
     return;
   }
 

@@ -554,8 +554,27 @@ while (ob_get_level() > 0) {
     <meta charset="<?php bloginfo('charset'); ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="<?php echo esc_attr($bg); ?>">
-    <title>Catálogo — <?php bloginfo('name'); ?></title>
-    <meta name="description" content="Explorar el catálogo completo de <?php bloginfo('name'); ?>. Imágenes, precios y cuotas.">
+    <?php
+    $cb_seo_is_wc = class_exists('WooCommerce');
+    $cb_seo_name  = trim((string) get_bloginfo('name'));
+    $cb_seo_desc  = trim((string) get_bloginfo('description'));
+    if ($cb_seo_is_wc) {
+        $cb_meta_title = 'Catálogo — ' . $cb_seo_name;
+        $cb_meta_desc  = 'Explorar el catálogo completo de ' . $cb_seo_name . '. Imágenes, precios y cuotas.';
+    } else {
+        $cb_meta_title = $cb_seo_desc !== '' ? ($cb_seo_name . ' — ' . $cb_seo_desc) : $cb_seo_name;
+        $cb_meta_desc  = $cb_seo_desc !== '' ? $cb_seo_desc : $cb_seo_name;
+    }
+    $cb_req_path      = (isset($GLOBALS['wp']) && is_object($GLOBALS['wp']) && isset($GLOBALS['wp']->request)) ? $GLOBALS['wp']->request : '';
+    $cb_canonical_url = home_url(add_query_arg([], $cb_req_path));
+    ?>
+    <title><?php echo esc_html($cb_meta_title); ?></title>
+    <meta name="description" content="<?php echo esc_attr($cb_meta_desc); ?>">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="<?php echo esc_attr($cb_seo_name); ?>">
+    <meta property="og:title" content="<?php echo esc_attr($cb_meta_title); ?>">
+    <meta property="og:description" content="<?php echo esc_attr($cb_meta_desc); ?>">
+    <meta property="og:url" content="<?php echo esc_url($cb_canonical_url); ?>">
 
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

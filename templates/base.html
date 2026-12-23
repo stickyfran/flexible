@@ -143,6 +143,7 @@
     </script>
     <script src="/static/js/htmx.min.js?v=8" defer></script>
     <script src="/static/js/native-mobile.js?v=8" defer></script>
+    <script src="/static/js/reactive-cache.js?v=10" defer></script>
     <style>
       :root { --sidebar-offset: 0px; }
       @media (min-width: 768px) {
@@ -402,7 +403,9 @@
       .sidebar-sub-wrap > div { overflow: hidden; }
       .talleres-chevron { transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1); }
       .talleres-chevron.rotated { transform: rotate(-90deg); }
-      #sidebar-overlay { transition: opacity 0.2s ease; }
+      /* ── Critical z-index for mobile sidebar (z-[65]/z-[70] not in prebuilt output.css) ── */
+      #sidebar-overlay { z-index: 65; transition: opacity 0.2s ease; }
+      #sidebar { z-index: 70; }
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
           animation-duration: 0.01ms !important;
@@ -878,7 +881,7 @@
         return clean.split('/').filter(Boolean).length;
     }
     document.body.addEventListener('htmx:beforeRequest', function(evt) {
-        if (!evt.detail || !evt.detail.boosted) return;
+        if (!evt.detail || !evt.detail.boosted || evt.defaultPrevented) return;
         kouxSaveScroll();
         closeMobileSidebar();
         var reqPath = (evt.detail.pathInfo && evt.detail.pathInfo.requestPath) || '';
@@ -930,28 +933,7 @@
         kouxHighlightNav();
         kouxRestoreScroll();
     });
-    // Prefetch inteligente (mouseenter en desktop, touchstart en móvil) para calentar ReactiveCache
-    (function initKouxPrefetch() {
-        if (window.__kouxPrefetchBound) return;
-        window.__kouxPrefetchBound = true;
-        var seen = {};
-        var lastAt = 0;
-        function maybePrefetch(evt) {
-            var a = evt.target && evt.target.closest ? evt.target.closest('#sidebar a[href], #bottom-nav a[href]') : null;
-            if (!a) return;
-            if (a.getAttribute('hx-boost') === 'false' || a.hasAttribute('download') || a.target === '_blank') return;
-            var href = a.getAttribute('href') || '';
-            if (!href || href.charAt(0) !== '/' || href.indexOf('/logout') === 0 || href.indexOf('/imprimir') !== -1 || href.indexOf('/etiqueta') !== -1) return;
-            var now = Date.now();
-            if (now - lastAt < 120) return;
-            if (seen[href] && (now - seen[href]) < 25000) return;
-            lastAt = now;
-            seen[href] = now;
-            fetch(href, { credentials: 'same-origin', headers: { 'X-Koux-Prefetch': '1' } }).catch(function() {});
-        }
-        document.addEventListener('mouseenter', maybePrefetch, true);
-        document.addEventListener('touchstart', maybePrefetch, { passive: true, capture: true });
-    })();
+    // Prefetch real manejado por /static/js/reactive-cache.js (RAM + CacheStorage + SSE epochs)
     function finishNavProgress() {
         var mainEl = document.getElementById('main-content');
         if (mainEl) mainEl.classList.remove('koux-leaving');
@@ -1060,17 +1042,11 @@
         </button>
     </div>
 
-    <!-- FAB Global de Nueva Venta (SOLO MÓVIL, coordinado con Chat Heads, se oculta en /ventas/nuevo-pedido) -->
-    <a href="/ventas/nuevo-pedido" id="koux-fab-nueva-venta" title="Nueva Venta" style="display:none;"
-       class="items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xl transition transform hover:scale-105 whitespace-nowrap">
-        <i class="fas fa-bolt text-xs"></i>
-        <span>Nueva Venta</span>
-    </a>
     </div>
     <script>
     (function() {
         if (window.kouxChatHeads) return;
-        var state = { enabled: false, enabledDesktop: false, enabledMobile: false, fabNuevaVentaMobile: true, expanded: false, activeConvId: null, recent: [], sse: null };
+        var state = { enabled: false, enabledDesktop: false, enabledMobile: false, expanded: false, activeConvId: null, recent: [], sse: null };
         function applyFloatingVisibility() {
             var isMobile = window.innerWidth < 768;
             var root = document.getElementById('koux-chat-heads-root');
@@ -1078,12 +1054,6 @@
                 var showChat = isMobile ? state.enabledMobile : state.enabledDesktop;
                 root.style.display = showChat ? 'flex' : 'none';
                 root.classList.toggle('hidden', !showChat);
-            }
-            var fab = document.getElementById('koux-fab-nueva-venta');
-            if (fab) {
-                var onNuevaVenta = (window.location.pathname || '').indexOf('/ventas/nuevo-pedido') === 0;
-                var showFab = isMobile && state.fabNuevaVentaMobile && !onNuevaVenta;
-                fab.style.display = showFab ? 'inline-flex' : 'none';
             }
         }
         function esc(s) {
@@ -1116,7 +1086,6 @@
                 state.enabled = !!d.enabled;
                 state.enabledDesktop = d.enabled_desktop !== undefined ? !!d.enabled_desktop : state.enabled;
                 state.enabledMobile = d.enabled_mobile !== undefined ? !!d.enabled_mobile : state.enabled;
-                state.fabNuevaVentaMobile = d.fab_nueva_venta_mobile !== undefined ? !!d.fab_nueva_venta_mobile : true;
                 state.recent = d.recent || [];
                 applyFloatingVisibility();
                 var unreadText = d.unread_total > 99 ? '99+' : String(d.unread_total || 0);
@@ -1219,6 +1188,13 @@
             refreshWidget();
             if (typeof EventSource !== 'undefined' && !state.sse) {
                 state.sse = new EventSource('/chat/api/stream');
+                state.sse.addEventListener('cache_epochs', function(ev) {
+                    try {
+                        if (window.kouxReactiveCache && typeof window.kouxReactiveCache.onSseEpochs === 'function') {
+                            window.kouxReactiveCache.onSseEpochs(JSON.parse(ev.data || '{}'));
+                        }
+                    } catch (e) {}
+                });
                 state.sse.addEventListener('badges', function(ev) {
                     try {
                         var b = JSON.parse(ev.data || '{}');
@@ -1381,6 +1357,7 @@
                         err.textContent = d.error || 'Error al validar PIN';
                         return false;
                     }
+                    if (window.kouxReactiveCache) window.kouxReactiveCache.clear();
                     window.kouxPinSwitch.close();
                     window.location.reload();
                 } catch (e) {
@@ -1390,6 +1367,7 @@
             },
             clearPin: async function() {
                 await fetch('/api/auth/pin-clear', { method: 'POST' });
+                if (window.kouxReactiveCache) window.kouxReactiveCache.clear();
                 window.kouxPinSwitch.close();
                 window.location.reload();
             }

@@ -119,6 +119,7 @@ pub struct ReactiveCache {
     coalesced: AtomicU64,
     entries: RwLock<HashMap<String, CacheEntry>>,
     inflight: Mutex<HashMap<String, Arc<Notify>>>,
+    epoch_tx: tokio::sync::broadcast::Sender<Vec<(CacheTag, u64)>>,
 }
 
 impl Default for ReactiveCache {
@@ -129,6 +130,7 @@ impl Default for ReactiveCache {
 
 impl ReactiveCache {
     pub fn new() -> Self {
+        let (epoch_tx, _) = tokio::sync::broadcast::channel(128);
         Self {
             epochs: std::array::from_fn(|_| AtomicU64::new(1)),
             invalidations: std::array::from_fn(|_| AtomicU64::new(0)),
@@ -137,7 +139,20 @@ impl ReactiveCache {
             coalesced: AtomicU64::new(0),
             entries: RwLock::new(HashMap::new()),
             inflight: Mutex::new(HashMap::new()),
+            epoch_tx,
         }
+    }
+
+    pub fn subscribe_epochs(&self) -> tokio::sync::broadcast::Receiver<Vec<(CacheTag, u64)>> {
+        self.epoch_tx.subscribe()
+    }
+
+    pub fn all_epochs_map(&self) -> serde_json::Map<String, serde_json::Value> {
+        let mut map = serde_json::Map::with_capacity(TAG_COUNT);
+        for &t in &CacheTag::ALL {
+            map.insert(t.as_str().to_string(), serde_json::Value::from(self.epoch(t)));
+        }
+        map
     }
 
     #[inline]
@@ -154,13 +169,16 @@ impl ReactiveCache {
         if tags.is_empty() {
             return;
         }
+        let mut changed = Vec::with_capacity(tags.len());
         for &t in tags {
-            self.epochs[t.idx()].fetch_add(1, Ordering::AcqRel);
+            let next_ep = self.epochs[t.idx()].fetch_add(1, Ordering::AcqRel) + 1;
             self.invalidations[t.idx()].fetch_add(1, Ordering::Relaxed);
+            changed.push((t, next_ep));
         }
         if let Ok(mut map) = self.entries.write() {
             map.retain(|_, entry| entry.tag_epochs.iter().all(|(t, ep)| self.epoch(*t) == *ep));
         }
+        let _ = self.epoch_tx.send(changed);
     }
 
     pub fn invalidate_all(&self) {
@@ -342,6 +360,34 @@ impl ReactiveCache {
             tags,
         }
     }
+}
+
+/// Formatea un snapshot de epochs en un header compacto `tag=epoch,tag=epoch`.
+pub fn format_epochs_header(snapshot: &[(CacheTag, u64)]) -> String {
+    let mut out = String::with_capacity(snapshot.len() * 14);
+    for (i, (t, ep)) in snapshot.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str(t.as_str());
+        out.push('=');
+        out.push_str(&ep.to_string());
+    }
+    out
+}
+
+/// ETag rápido determinístico (FNV-1a 64-bit) por usuario + contenido.
+pub fn compute_etag(uid: i32, body: &[u8]) -> String {
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for b in uid.to_le_bytes() {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    for &b in body {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    format!("\"{hash:016x}\"")
 }
 
 /// Mapeo declarativo de rutas de lectura GET cacheables en `ReactiveCache` (por usuario + URI).

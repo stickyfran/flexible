@@ -64,7 +64,7 @@
 
   var _skTimer = null;
   document.body.addEventListener('htmx:beforeRequest', function (evt) {
-    if (!evt.detail || !evt.detail.boosted) return;
+    if (!evt.detail || !evt.detail.boosted || evt.defaultPrevented) return;
     clearTimeout(_skTimer);
     // Avoid overwriting current DOM with a skeleton when View Transitions API is animating
     if (document.startViewTransition && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
