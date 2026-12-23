@@ -558,22 +558,35 @@ while (ob_get_level() > 0) {
     $cb_seo_is_wc = class_exists('WooCommerce');
     $cb_seo_name  = trim((string) get_bloginfo('name'));
     $cb_seo_desc  = trim((string) get_bloginfo('description'));
-    if ($cb_seo_is_wc) {
-        $cb_meta_title = 'Catálogo — ' . $cb_seo_name;
-        $cb_meta_desc  = 'Explorar el catálogo completo de ' . $cb_seo_name . '. Imágenes, precios y cuotas.';
+    $cb_resolved_seo = class_exists('Prontera_Admin_UI') ? Prontera_Admin_UI::get_resolved_seo($cb_opts) : null;
+    if ($cb_resolved_seo && (!empty($cb_opts['seo_site_title']) || !empty($cb_opts['seo_meta_description']) || !empty($cb_opts['seo_og_title']))) {
+        $cb_seo_name      = $cb_resolved_seo['site_name'];
+        $cb_meta_title    = $cb_resolved_seo['title'];
+        $cb_meta_desc     = $cb_resolved_seo['description'];
+        $cb_og_title      = $cb_resolved_seo['og_title'];
+        $cb_og_desc       = $cb_resolved_seo['og_desc'];
+        $cb_canonical_url = $cb_resolved_seo['canonical'];
     } else {
-        $cb_meta_title = $cb_seo_desc !== '' ? ($cb_seo_name . ' — ' . $cb_seo_desc) : $cb_seo_name;
-        $cb_meta_desc  = $cb_seo_desc !== '' ? $cb_seo_desc : $cb_seo_name;
+        if ($cb_seo_is_wc) {
+            $cb_meta_title = 'Catálogo — ' . $cb_seo_name;
+            $cb_meta_desc  = 'Explorar el catálogo completo de ' . $cb_seo_name . '. Imágenes, precios y cuotas.';
+        } else {
+            $cb_meta_title = $cb_seo_desc !== '' ? ($cb_seo_name . ' — ' . $cb_seo_desc) : $cb_seo_name;
+            $cb_meta_desc  = $cb_seo_desc !== '' ? $cb_seo_desc : $cb_seo_name;
+        }
+        $cb_og_title      = $cb_meta_title;
+        $cb_og_desc       = $cb_meta_desc;
+        $cb_req_path      = (isset($GLOBALS['wp']) && is_object($GLOBALS['wp']) && isset($GLOBALS['wp']->request)) ? $GLOBALS['wp']->request : '';
+        $cb_canonical_url = home_url(add_query_arg([], $cb_req_path));
     }
-    $cb_req_path      = (isset($GLOBALS['wp']) && is_object($GLOBALS['wp']) && isset($GLOBALS['wp']->request)) ? $GLOBALS['wp']->request : '';
-    $cb_canonical_url = home_url(add_query_arg([], $cb_req_path));
+    $GLOBALS['prontera_spa_seo_printed'] = true;
     ?>
     <title><?php echo esc_html($cb_meta_title); ?></title>
     <meta name="description" content="<?php echo esc_attr($cb_meta_desc); ?>">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="<?php echo esc_attr($cb_seo_name); ?>">
-    <meta property="og:title" content="<?php echo esc_attr($cb_meta_title); ?>">
-    <meta property="og:description" content="<?php echo esc_attr($cb_meta_desc); ?>">
+    <meta property="og:title" content="<?php echo esc_attr($cb_og_title); ?>">
+    <meta property="og:description" content="<?php echo esc_attr($cb_og_desc); ?>">
     <meta property="og:url" content="<?php echo esc_url($cb_canonical_url); ?>">
 
     <!-- Google Fonts -->
@@ -6560,6 +6573,7 @@ while (ob_get_level() > 0) {
 <!-- CACHE BUSTER 2026-09-01 -->
 </head>
 <body class="cb-design-<?php echo esc_attr($design); ?><?php echo $dt_contained ? ' cb-contained-layout' : ''; ?>" style="background: <?php echo esc_attr($bg); ?>;">
+<?php if (function_exists('wp_body_open')) { wp_body_open(); } ?>
 
 <!-- HUD de categoría activa -->
 <div id="cb-cat-hud" aria-hidden="true"></div>

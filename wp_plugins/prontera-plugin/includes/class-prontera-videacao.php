@@ -1517,7 +1517,7 @@ class Prontera_Videacao {
                 $opts = Prontera_Plugin::get_spa_options();
                 $opts['videacao_instances'] = $instances;
                 update_option(Prontera_Plugin::SPA_OPT_KEY, $opts);
-                echo '<script>window.location.href="admin.php?page=prontera-spa&tab=videacao";</script>';
+                echo '<script>window.location.href="admin.php?page=prontera-spa&tab=body&sub=paginas&page_mod=videacao";</script>';
                 exit;
             }
         }
@@ -1536,7 +1536,7 @@ class Prontera_Videacao {
                 $opts = Prontera_Plugin::get_spa_options();
                 $opts['videacao_instances'] = $instances;
                 update_option(Prontera_Plugin::SPA_OPT_KEY, $opts);
-                echo '<script>window.location.href="admin.php?page=prontera-spa&tab=videacao&instance=' . esc_js($new_id) . '";</script>';
+                echo '<script>window.location.href="admin.php?page=prontera-spa&tab=body&sub=paginas&page_mod=videacao&instance=' . esc_js($new_id) . '";</script>';
                 exit;
             }
         }
@@ -1799,16 +1799,16 @@ class Prontera_Videacao {
             <!-- Header -->
             <div class="v-admin-header">
                 <div>
-                    <h2 style="margin:0; color:#ffffff; font-size:20px; display:flex; align-items:center; gap:10px;">
-                        <span>🎬</span> Módulo Videacao — Sliders de Videos & Teasers
+                    <h2 style="margin:0; color:var(--pn-text); font-size:16px; font-weight:500; display:flex; align-items:center; gap:8px;">
+                        <?php echo Prontera_Admin_UI::icon('film', 16); ?> Videacao — Sliders de video y teasers
                     </h2>
-                    <p style="margin:4px 0 0 0; color:#94a3b8; font-size:13px;">
-                        Ruta virtual: <code style="background:#111827; color:#93c5fd; border:1px solid #374151; padding:2px 8px; border-radius:4px;"><?php echo esc_html('/prontera_galeria' . ($active_id !== 'default' ? '?id=' . $active_id : '')); ?></code>
+                    <p style="margin:4px 0 0 0; color:var(--pn-text-2); font-size:12.5px;">
+                        Ruta virtual: <span class="pn-code-pill"><?php echo esc_html('/prontera_galeria' . ($active_id !== 'default' ? '?id=' . $active_id : '')); ?></span>
                     </p>
                 </div>
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <a href="<?php echo esc_url($view_url); ?>" target="_blank" style="background:#2563eb; color:#fff; border:1px solid #1d4ed8; padding:7px 14px; border-radius:6px; font-weight:600; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                        <span>🔗</span> Ver Slider en Vivo
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <a href="<?php echo esc_url($view_url); ?>" target="_blank" class="pn-btn">
+                        <?php echo Prontera_Admin_UI::icon('external-link', 14); ?> Ver slider en vivo
                     </a>
                 </div>
             </div>
@@ -1816,28 +1816,26 @@ class Prontera_Videacao {
             <!-- Instance Selector Bar -->
             <div class="v-nav-bar">
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <span style="font-size:11px; font-weight:700; color:#9ca3af; text-transform:uppercase; margin-right:4px;">📂 Sliders:</span>
+                    <span style="font-size:12px; font-weight:500; color:var(--pn-text-3); margin-right:4px;">Sliders:</span>
                     <?php foreach ($instances as $inst_key => $inst_data): 
                         $is_act = ($active_id === $inst_key);
                         $cnt = count($inst_data['slides'] ?? []);
                     ?>
-                        <a href="admin.php?page=prontera-spa&tab=videacao&instance=<?php echo esc_attr($inst_key); ?>" style="display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:6px; font-size:12px; font-weight:600; text-decoration:none; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease; <?php echo $is_act ? 'background:#2563eb; color:#ffffff; border:1px solid #1d4ed8;' : 'background:#1f2937; color:#9ca3af; border:1px solid #374151;'; ?>">
-                            🎬 <?php echo esc_html($inst_data['title'] ?? $inst_key); ?>
-                            <span style="background:<?php echo $is_act ? '#1d4ed8' : '#374151'; ?>; color:<?php echo $is_act ? '#ffffff' : '#d1d5db'; ?>; font-size:10px; padding:2px 6px; border-radius:4px; font-weight:700;"><?php echo $cnt; ?></span>
+                        <a href="admin.php?page=prontera-spa&tab=body&sub=paginas&page_mod=videacao&instance=<?php echo esc_attr($inst_key); ?>" class="pn-subtab<?php echo $is_act ? ' is-active' : ''; ?>" style="border:1px solid <?php echo $is_act ? 'var(--pn-border-strong)' : 'var(--pn-border)'; ?>;">
+                            <span><?php echo esc_html($inst_data['title'] ?? $inst_key); ?></span>
+                            <span class="pn-subtab-meta"><?php echo $cnt; ?></span>
                         </a>
                     <?php endforeach; ?>
                 </div>
 
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <button type="button" onclick="vCreateNewInstance()" style="background:#2563eb; color:#fff; border:1px solid #1d4ed8; border-radius:6px; padding:7px 14px; font-weight:600; font-size:12px; cursor:pointer;">
-                        ➕ Nuevo Slider
-                    </button>
-                    <button type="button" onclick="vCopyShortcode('<?php echo esc_js($active_id); ?>')" style="background:#374151; color:#f9fafb; border:1px solid #4b5563; border-radius:6px; padding:7px 12px; font-weight:600; font-size:12px; cursor:pointer;">
-                        📋 Shortcode
+                    <button type="button" onclick="vCreateNewInstance()" class="pn-btn pn-btn--primary">Nuevo slider</button>
+                    <button type="button" onclick="vCopyShortcode('<?php echo esc_js($active_id); ?>')" class="pn-btn">
+                        <?php echo Prontera_Admin_UI::icon('copy', 13); ?> Shortcode
                     </button>
                     <?php if ($active_id !== 'default'): ?>
-                        <button type="button" onclick="vDeleteCurrentInstance('<?php echo esc_js($active_id); ?>')" style="background:#374151; color:#f87171; border:1px solid #ef4444; border-radius:6px; padding:7px 12px; font-weight:600; font-size:12px; cursor:pointer;">
-                            🗑Eliminar
+                        <button type="button" onclick="vDeleteCurrentInstance('<?php echo esc_js($active_id); ?>')" class="pn-btn pn-btn--danger">
+                            <?php echo Prontera_Admin_UI::icon('trash', 13); ?> Eliminar
                         </button>
                     <?php endif; ?>
                 </div>
@@ -1852,13 +1850,13 @@ class Prontera_Videacao {
                 var title = prompt("Ingresá el Título Principal del nuevo slider:", "Galería de Videos " + slug);
                 if (title === null) return;
                 var nonce = "<?php echo wp_create_nonce('create_v_inst'); ?>";
-                window.location.href = 'admin.php?page=prontera-spa&tab=videacao&action=create_videacao_instance&new_id=' + encodeURIComponent(slug) + '&new_title=' + encodeURIComponent(title) + '&_wpnonce=' + nonce;
+                window.location.href = 'admin.php?page=prontera-spa&tab=body&sub=paginas&page_mod=videacao&action=create_videacao_instance&new_id=' + encodeURIComponent(slug) + '&new_title=' + encodeURIComponent(title) + '&_wpnonce=' + nonce;
             }
 
             function vDeleteCurrentInstance(instId) {
-                if (confirm('¿Estás seguro de eliminar el slider de videos "' + instId + '"? Esta acción no se puede deshacer.')) {
+                if (confirm('¿Eliminar el slider de videos "' + instId + '"? Esta acción no se puede deshacer.')) {
                     var nonce = "<?php echo wp_create_nonce('delete_v_inst_'); ?>" + instId;
-                    window.location.href = 'admin.php?page=prontera-spa&tab=videacao&action=delete_videacao_instance&instance=' + encodeURIComponent(instId) + '&_wpnonce=' + nonce;
+                    window.location.href = 'admin.php?page=prontera-spa&tab=body&sub=paginas&page_mod=videacao&action=delete_videacao_instance&instance=' + encodeURIComponent(instId) + '&_wpnonce=' + nonce;
                 }
             }
 
@@ -1887,9 +1885,9 @@ class Prontera_Videacao {
                     <div>
                         <!-- Sub-Tabs Navigation -->
                         <div class="v-subtabs-nav">
-                            <button type="button" class="v-subtab-btn active" data-tab="layout">🎛1. Disposición & Botones</button>
-                            <button type="button" class="v-subtab-btn" data-tab="style">2. Colores & Tipografía</button>
-                            <button type="button" class="v-subtab-btn" data-tab="slides">🎬 3. Diapositivas (<span id="v-slides-count"><?php echo count($slides); ?></span>)</button>
+                            <button type="button" class="v-subtab-btn active" data-tab="layout">1. Disposición y botones</button>
+                            <button type="button" class="v-subtab-btn" data-tab="style">2. Colores y tipografía</button>
+                            <button type="button" class="v-subtab-btn" data-tab="slides">3. Diapositivas (<span id="v-slides-count"><?php echo count($slides); ?></span>)</button>
                         </div>
 
                         <!-- ─── SUB-TAB 1: DISPOSICIÓN & BOTONES ─── -->
@@ -1952,34 +1950,51 @@ class Prontera_Videacao {
 
                             <!-- Posición & Dimensiones -->
                             <div class="v-panel-card">
-                                <div class="v-panel-card-title">📐 Dimensiones & Posición en Pantalla</div>
-                                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:12px; margin-bottom:12px;">
-                                    <div>
-                                        <label class="v-field-label">Alto del Slider</label>
-                                        <select id="v-sheight-select" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][slider_height]" class="v-input-text">
-                                            <option value="100vh" <?php selected($v_sheight, '100vh'); ?>>🖥100vh Fullscreen</option>
-                                            <option value="700px" <?php selected($v_sheight, '700px'); ?>>📐 700px Destacado</option>
-                                            <option value="600px" <?php selected($v_sheight, '600px'); ?>>📐 600px Estándar</option>
-                                            <option value="16-9" <?php selected($v_sheight, '16-9'); ?>>🎬 16:9 Cinema</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label class="v-field-label">Ancho Contenedor</label>
-                                        <select id="v-cwidth-select" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][container_width]" class="v-input-text">
-                                            <option value="full" <?php selected($v_cwidth, 'full'); ?>>↔100% Ancho Completo</option>
-                                            <option value="boxed_large" <?php selected($v_cwidth, 'boxed_large'); ?>>🔳 Boxed 1400px</option>
-                                            <option value="boxed" <?php selected($v_cwidth, 'boxed'); ?>>📦 Boxed 1200px</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label class="v-field-label">Posición Vertical</label>
-                                        <select id="v-cpos-select" name="prontera_spa_options[videacao_instances][<?php echo esc_attr($active_id); ?>][content_position]" class="v-input-text">
-                                            <option value="centered" <?php selected($v_cpos, 'centered'); ?>>🎯 Centro Vertical</option>
-                                            <option value="behind_header" <?php selected($v_cpos, 'behind_header'); ?>>Por Detrás del Header</option>
-                                            <option value="below_header" <?php selected($v_cpos, 'below_header'); ?>>⬇Debajo del Header</option>
-                                            <option value="bottom" <?php selected($v_cpos, 'bottom'); ?>>⏬ Parte Inferior</option>
-                                        </select>
-                                    </div>
+                                <div class="v-panel-card-title">Dimensiones y posición en pantalla</div>
+                                <div style="display:flex; flex-direction:column; gap:14px; margin-bottom:14px;">
+                                    <?php
+                                    echo Prontera_Admin_UI::render_visual_select([
+                                        'name'     => 'prontera_spa_options[videacao_instances][' . esc_attr($active_id) . '][slider_height]',
+                                        'id'       => 'v-sheight-select',
+                                        'value'    => $v_sheight,
+                                        'cols'     => 4,
+                                        'label'    => 'Alto del slider',
+                                        'onchange' => 'updateVLivePreview()',
+                                        'options'  => [
+                                            '100vh' => ['title' => '100vh Fullscreen', 'preview' => '<div class="pn-wf-ratio" style="width:52px;height:36px;">100vh</div>'],
+                                            '700px' => ['title' => '700px Alto', 'preview' => '<div class="pn-wf-ratio" style="width:52px;height:30px;">700px</div>'],
+                                            '600px' => ['title' => '600px Estándar', 'preview' => '<div class="pn-wf-ratio" style="width:52px;height:25px;">600px</div>'],
+                                            '16-9'  => ['title' => '16:9 Cinema', 'preview' => '<div class="pn-wf-ratio" style="width:56px;height:31px;">16:9</div>'],
+                                        ],
+                                    ]);
+                                    echo Prontera_Admin_UI::render_visual_select([
+                                        'name'     => 'prontera_spa_options[videacao_instances][' . esc_attr($active_id) . '][container_width]',
+                                        'id'       => 'v-cwidth-select',
+                                        'value'    => $v_cwidth,
+                                        'cols'     => 3,
+                                        'label'    => 'Ancho del contenedor',
+                                        'onchange' => 'updateVLivePreview()',
+                                        'options'  => [
+                                            'full'        => ['title' => '100% Ancho completo', 'preview' => '<div style="width:72px;height:28px;border:1px solid rgba(237,237,237,0.14);border-radius:4px;padding:2px;"><div class="pn-wf-cell" style="width:100%;height:100%;"></div></div>'],
+                                            'boxed_large' => ['title' => 'Boxed 1400px', 'preview' => '<div style="width:72px;height:28px;border:1px solid rgba(237,237,237,0.14);border-radius:4px;padding:2px 8px;"><div class="pn-wf-cell" style="width:100%;height:100%;"></div></div>'],
+                                            'boxed'       => ['title' => 'Boxed 1200px', 'preview' => '<div style="width:72px;height:28px;border:1px solid rgba(237,237,237,0.14);border-radius:4px;padding:2px 14px;"><div class="pn-wf-cell" style="width:100%;height:100%;"></div></div>'],
+                                        ],
+                                    ]);
+                                    echo Prontera_Admin_UI::render_visual_select([
+                                        'name'     => 'prontera_spa_options[videacao_instances][' . esc_attr($active_id) . '][content_position]',
+                                        'id'       => 'v-cpos-select',
+                                        'value'    => $v_cpos,
+                                        'cols'     => 4,
+                                        'label'    => 'Posición vertical del contenido',
+                                        'onchange' => 'updateVLivePreview()',
+                                        'options'  => [
+                                            'centered'      => ['title' => 'Centro vertical', 'preview' => '<div style="width:52px;height:36px;border:1px solid rgba(237,237,237,0.16);border-radius:4px;display:flex;align-items:center;justify-content:center;"><span style="width:28px;height:6px;background:var(--pn-accent);border-radius:2px;"></span></div>'],
+                                            'behind_header' => ['title' => 'Detrás del header', 'preview' => '<div style="width:52px;height:36px;border:1px solid rgba(237,237,237,0.16);border-radius:4px;position:relative;background:rgba(212,175,90,0.12);"><div style="height:8px;border-bottom:1px dashed rgba(237,237,237,0.28);"></div></div>'],
+                                            'below_header'  => ['title' => 'Debajo del header', 'preview' => '<div style="width:52px;height:36px;border:1px solid rgba(237,237,237,0.16);border-radius:4px;display:flex;flex-direction:column;"><div style="height:9px;background:#232325;border-bottom:1px solid rgba(237,237,237,0.14);"></div><div style="flex:1;padding:4px;"><span style="display:block;width:26px;height:5px;background:var(--pn-accent);border-radius:2px;"></span></div></div>'],
+                                            'bottom'        => ['title' => 'Parte inferior', 'preview' => '<div style="width:52px;height:36px;border:1px solid rgba(237,237,237,0.16);border-radius:4px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;"><span style="width:28px;height:6px;background:var(--pn-accent);border-radius:2px;"></span></div>'],
+                                        ],
+                                    ]);
+                                    ?>
                                 </div>
 
                                 <!-- Oscurecimiento de Fondo -->

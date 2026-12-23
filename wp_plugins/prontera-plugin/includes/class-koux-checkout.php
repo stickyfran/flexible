@@ -516,62 +516,62 @@ class Koux_Checkout {
                 </p>
             </div>
 
-            <form method="post" action="options.php">
+            <form method="post" action="options.php" id="koux-checkout-spa-form">
                 <?php settings_fields('prontera_spa'); ?>
                 <input type="hidden" name="prontera_spa_options[_checkout_spa_form_submitted]" value="1">
 
                 <!-- ─── Diseño ─── -->
-                <h2 style="margin-top:0; border-bottom:1px solid #e0e0e0; padding-bottom:8px;">Tema & Colores</h2>
+                <h2 style="margin-top:0; border-bottom:1px solid var(--pn-border); padding-bottom:10px; font-size:15px; font-weight:500;">Tema y colores del checkout</h2>
                 <table class="form-table" style="margin-bottom:24px;">
                     <tr>
-                        <th>Tema del Checkout</th>
+                        <th>Tema visual</th>
                         <td>
-                            <div class="cb-vgrid cb-vgrid--2col" style="max-width:400px;">
+                            <div class="cb-vgrid cb-vgrid--2col" style="max-width:420px;">
                                 <?php
                                 $c_theme = $d['koux_checkout_theme'] ?? 'dark';
                                 ?>
                                 <label class="cb-vcard <?php echo $c_theme === 'dark' ? 'active' : ''; ?>" onclick="selectVCard(this)">
                                     <input type="radio" name="prontera_spa_options[koux_checkout_theme]" value="dark" <?php checked($c_theme, 'dark'); ?>>
-                                    <div style="background:#1a1a2e; border:1px solid #333; border-radius:6px; height:60px; display:flex; flex-direction:column; padding:6px; margin-bottom:6px;">
-                                        <div style="height:8px; width:40%; background:#333; border-radius:4px; margin-bottom:6px;"></div>
-                                        <div style="flex:1; background:#0f0f1a; border-radius:4px; border:1px solid #2d2d48;"></div>
+                                    <div style="background:#0f0f10; border:1px solid rgba(237,237,237,0.12); border-radius:6px; height:60px; display:flex; flex-direction:column; padding:8px; margin-bottom:6px; gap:6px;">
+                                        <div style="height:6px; width:40%; background:#3f3f46; border-radius:3px;"></div>
+                                        <div style="flex:1; background:#19191b; border-radius:4px; border:1px solid rgba(237,237,237,0.08);"></div>
                                     </div>
-                                    <div class="cb-vcard-title">🌑 Oscuro (Recomendado)</div>
+                                    <div class="cb-vcard-title">Oscuro (recomendado)</div>
                                 </label>
 
                                 <label class="cb-vcard <?php echo $c_theme === 'light' ? 'active' : ''; ?>" onclick="selectVCard(this)">
                                     <input type="radio" name="prontera_spa_options[koux_checkout_theme]" value="light" <?php checked($c_theme, 'light'); ?>>
-                                    <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:6px; height:60px; display:flex; flex-direction:column; padding:6px; margin-bottom:6px;">
-                                        <div style="height:8px; width:40%; background:#e2e8f0; border-radius:4px; margin-bottom:6px;"></div>
-                                        <div style="flex:1; background:#f8fafc; border-radius:4px; border:1px solid #e2e8f0;"></div>
+                                    <div style="background:#fafafa; border:1px solid #d4d4d8; border-radius:6px; height:60px; display:flex; flex-direction:column; padding:8px; margin-bottom:6px; gap:6px;">
+                                        <div style="height:6px; width:40%; background:#a1a1aa; border-radius:3px;"></div>
+                                        <div style="flex:1; background:#ffffff; border-radius:4px; border:1px solid #e4e4e7;"></div>
                                     </div>
-                                    <div class="cb-vcard-title" style="color:#333;">☀Claro</div>
+                                    <div class="cb-vcard-title">Claro</div>
                                 </label>
                             </div>
                         </td>
                     </tr>
                     <tr>
-                        <th>Color de Acento</th>
+                        <th>Color de acento</th>
                         <td>
                             <input type="color" name="prontera_spa_options[koux_checkout_accent_color]"
                                    value="<?php echo esc_attr($d['koux_checkout_accent_color'] ?? '#a8f0c6'); ?>">
-                            <span style="color:#666; font-size:12px;">Color de acento para precios y botones de acción</span>
+                            <span style="color:var(--pn-text-3); font-size:12px; margin-left:8px;">Precios destacados y botones principales</span>
                         </td>
                     </tr>
                     <tr>
-                        <th>Mostrar Trust Badges</th>
+                        <th>Insignias de confianza</th>
                         <td>
-                            <label>
+                            <label style="display:inline-flex; align-items:center; gap:8px; color:var(--pn-text); cursor:pointer;">
                                 <input type="checkbox" name="prontera_spa_options[koux_checkout_trust_badges]" value="1"
                                        <?php checked(!empty($d['koux_checkout_trust_badges']) || !isset($d['koux_checkout_trust_badges'])); ?>>
-                                Mostrar íconos de Envío, Garantía y Seguridad
+                                Mostrar envío, garantía y compra protegida
                             </label>
                         </td>
                     </tr>
                 </table>
 
                 <!-- ─── Textos de Pagos ─── -->
-                <h2 style="border-bottom:1px solid #e0e0e0; padding-bottom:8px;">💳 Textos & Etiquetas de Pago</h2>
+                <h2 style="border-bottom:1px solid var(--pn-border); padding-bottom:10px; font-size:15px; font-weight:500;">Textos y etiquetas de pago</h2>
                 <table class="form-table" style="margin-bottom:24px;">
                     <tr>
                         <th>Transferencia — Label</th>

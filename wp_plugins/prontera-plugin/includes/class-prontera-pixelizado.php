@@ -657,7 +657,7 @@ class Prontera_Pixelizado {
                 $opts = Prontera_Plugin::get_spa_options();
                 $opts['pixelizado_instances'] = $instances;
                 update_option(Prontera_Plugin::SPA_OPT_KEY, $opts);
-                echo '<script>window.location.href="admin.php?page=prontera-spa&tab=pixelizado";</script>';
+                echo '<script>window.location.href="admin.php?page=prontera-spa&tab=body&sub=paginas&page_mod=pixelizado";</script>';
                 exit;
             }
         }
@@ -677,7 +677,7 @@ class Prontera_Pixelizado {
                 $opts = Prontera_Plugin::get_spa_options();
                 $opts['pixelizado_instances'] = $instances;
                 update_option(Prontera_Plugin::SPA_OPT_KEY, $opts);
-                echo '<script>window.location.href="admin.php?page=prontera-spa&tab=pixelizado&instance=' . esc_js($new_id) . '";</script>';
+                echo '<script>window.location.href="admin.php?page=prontera-spa&tab=body&sub=paginas&page_mod=pixelizado&instance=' . esc_js($new_id) . '";</script>';
                 exit;
             }
         }
@@ -740,48 +740,46 @@ class Prontera_Pixelizado {
             }
         </style>
 
-        <div class="card" style="background:#111827; border:1px solid #374151; border-radius:8px; padding:24px; color:#f3f4f6; width:100%; max-width:100%; box-sizing:border-box;">
+        <div class="card">
             <!-- Header bar -->
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px; border-bottom:1px solid #374151; padding-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; border-bottom:1px solid var(--pn-border); padding-bottom:14px;">
                 <div>
-                    <h2 style="margin:0; color:#f3f4f6; font-size:20px; display:flex; align-items:center; gap:10px;">
-                        <span>📸</span> Módulo Pixelizado — Galerías de Fotos & Videos
+                    <h2 style="margin:0; color:var(--pn-text); font-size:16px; font-weight:500; display:flex; align-items:center; gap:8px;">
+                        <?php echo Prontera_Admin_UI::icon('image', 16); ?> Pixelizado — Galerías de fotos y videos
                     </h2>
-                    <p style="margin:4px 0 0 0; color:#9ca3af; font-size:13px;">
-                        Ruta virtual activa: <code style="background:#1f2937; color:#38bdf8; border:1px solid #374151; padding:2px 8px; border-radius:4px;"><?php echo esc_html('/prontera_fotos' . ($active_id !== 'default' ? '?id=' . $active_id : '')); ?></code>
+                    <p style="margin:4px 0 0 0; color:var(--pn-text-2); font-size:12.5px;">
+                        Ruta virtual activa: <span class="pn-code-pill"><?php echo esc_html('/prontera_fotos' . ($active_id !== 'default' ? '?id=' . $active_id : '')); ?></span>
                     </p>
                 </div>
-                <a href="<?php echo esc_url($view_url); ?>" target="_blank" style="background:#2563eb; color:#ffffff; padding:8px 16px; border-radius:6px; font-weight:600; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                    <span>🔗</span> Ver Galería Activa en Vivo
+                <a href="<?php echo esc_url($view_url); ?>" target="_blank" class="pn-btn">
+                    <?php echo Prontera_Admin_UI::icon('external-link', 14); ?> Ver galería en vivo
                 </a>
             </div>
 
-            <!-- Sleek Full-Width Instance Tab Navigator -->
-            <div style="background:#1f2937; padding:14px 18px; border-radius:8px; border:1px solid #374151; margin-bottom:24px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
+            <!-- Instance Tab Navigator -->
+            <div style="background:var(--pn-bg-page); padding:12px 14px; border-radius:10px; border:1px solid var(--pn-border); margin-bottom:20px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
                     <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                        <span style="font-size:11px; font-weight:700; color:#9ca3af; text-transform:uppercase; margin-right:6px;">📂 Galerías Disponibles:</span>
+                        <span style="font-size:12px; font-weight:500; color:var(--pn-text-3); margin-right:4px;">Galerías:</span>
                         <?php foreach ($instances as $inst_key => $inst_data): 
                             $is_act = ($active_id === $inst_key);
                             $cnt = count($inst_data['items'] ?? []);
                         ?>
-                            <a href="admin.php?page=prontera-spa&tab=pixelizado&instance=<?php echo esc_attr($inst_key); ?>" style="display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:6px; font-size:13px; font-weight:600; text-decoration:none; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease; <?php echo $is_act ? 'background:#2563eb; color:#ffffff; border:1px solid #2563eb;' : 'background:#111827; color:#9ca3af; border:1px solid #374151;'; ?>">
-                                <?php echo esc_html($inst_data['title'] ?? $inst_key); ?>
-                                <span style="background:<?php echo $is_act ? '#1d4ed8' : '#374151'; ?>; color:<?php echo $is_act ? '#ffffff' : '#d1d5db'; ?>; font-size:10px; padding:2px 6px; border-radius:4px; font-weight:700;"><?php echo $cnt; ?></span>
+                            <a href="admin.php?page=prontera-spa&tab=body&sub=paginas&page_mod=pixelizado&instance=<?php echo esc_attr($inst_key); ?>" class="pn-subtab<?php echo $is_act ? ' is-active' : ''; ?>" style="border:1px solid <?php echo $is_act ? 'var(--pn-border-strong)' : 'var(--pn-border)'; ?>;">
+                                <span><?php echo esc_html($inst_data['title'] ?? $inst_key); ?></span>
+                                <span class="pn-subtab-meta"><?php echo $cnt; ?></span>
                             </a>
                         <?php endforeach; ?>
                     </div>
 
-                    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-                        <button type="button" onclick="pxCreateNewInstance()" style="background:#2563eb; color:#fff; border:1px solid #2563eb; border-radius:6px; padding:8px 16px; font-weight:600; font-size:12px; cursor:pointer;">
-                            ➕ Crear Nueva Galería
-                        </button>
-                        <button type="button" onclick="pxCopyShortcode('<?php echo esc_js($active_id); ?>')" style="background:#111827; color:#d1d5db; border:1px solid #374151; border-radius:6px; padding:8px 14px; font-weight:600; font-size:12px; cursor:pointer;">
-                            📋 Shortcode: <code style="color:#f3f4f6;">[prontera_fotos<?php echo $active_id !== 'default' ? ' id="' . esc_html($active_id) . '"' : ''; ?>]</code>
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <button type="button" onclick="pxCreateNewInstance()" class="pn-btn pn-btn--primary">Nueva galería</button>
+                        <button type="button" onclick="pxCopyShortcode('<?php echo esc_js($active_id); ?>')" class="pn-btn">
+                            <?php echo Prontera_Admin_UI::icon('copy', 13); ?> <code>[prontera_fotos<?php echo $active_id !== 'default' ? ' id="' . esc_html($active_id) . '"' : ''; ?>]</code>
                         </button>
                         <?php if ($active_id !== 'default'): ?>
-                            <button type="button" onclick="pxDeleteCurrentInstance('<?php echo esc_js($active_id); ?>')" style="background:#dc2626; color:#fff; border:1px solid #dc2626; border-radius:6px; padding:8px 14px; font-weight:600; font-size:12px; cursor:pointer;">
-                                🗑Eliminar esta Galería
+                            <button type="button" onclick="pxDeleteCurrentInstance('<?php echo esc_js($active_id); ?>')" class="pn-btn pn-btn--danger">
+                                <?php echo Prontera_Admin_UI::icon('trash', 13); ?> Eliminar
                             </button>
                         <?php endif; ?>
                     </div>
@@ -797,13 +795,13 @@ class Prontera_Pixelizado {
                 var title = prompt("Ingresá el Título Principal de la nueva galería:", "Galería " + slug);
                 if (title === null) return;
                 var nonce = "<?php echo wp_create_nonce('create_px_inst'); ?>";
-                window.location.href = 'admin.php?page=prontera-spa&tab=pixelizado&action=create_pixelizado_instance&new_id=' + encodeURIComponent(slug) + '&new_title=' + encodeURIComponent(title) + '&_wpnonce=' + nonce;
+                window.location.href = 'admin.php?page=prontera-spa&tab=body&sub=paginas&page_mod=pixelizado&action=create_pixelizado_instance&new_id=' + encodeURIComponent(slug) + '&new_title=' + encodeURIComponent(title) + '&_wpnonce=' + nonce;
             }
 
             function pxDeleteCurrentInstance(instId) {
-                if (confirm('¿Estás seguro de eliminar la galería "' + instId + '"? Esta acción no se puede deshacer.')) {
+                if (confirm('¿Eliminar la galería "' + instId + '"? Esta acción no se puede deshacer.')) {
                     var nonce = "<?php echo wp_create_nonce('delete_px_inst_'); ?>" + instId;
-                    window.location.href = 'admin.php?page=prontera-spa&tab=pixelizado&action=delete_pixelizado_instance&instance=' + encodeURIComponent(instId) + '&_wpnonce=' + nonce;
+                    window.location.href = 'admin.php?page=prontera-spa&tab=body&sub=paginas&page_mod=pixelizado&action=delete_pixelizado_instance&instance=' + encodeURIComponent(instId) + '&_wpnonce=' + nonce;
                 }
             }
 
@@ -848,46 +846,62 @@ class Prontera_Pixelizado {
                         </div>
 
                         <!-- Advanced Layout, Columns & Container Width -->
-                        <div style="background:#1f2937; padding:18px; border-radius:8px; border:1px solid #374151; margin-bottom:20px;">
-                            <h4 style="margin:0 0 14px 0; color:#f3f4f6; font-size:14px; text-transform:uppercase; font-weight:700; display:flex; align-items:center; gap:8px;">
-                                Disposición, Columnas y Ancho del Cuerpo (Full-Width)
-                            </h4>
-                            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:14px;">
-                                <div>
-                                    <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px;">Modo de Disposición (Layout)</label>
-                                    <select id="px-layout-select" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][layout]" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px; font-weight:700;">
-                                        <option value="grid" <?php selected($p_layout, 'grid'); ?>>🔲 Grid Regular Uniforme</option>
-                                        <option value="masonry" <?php selected($p_layout, 'masonry'); ?>>🧱 Masonry Orgánico (Alturas Variables)</option>
-                                        <option value="scroll_x" <?php selected($p_layout, 'scroll_x'); ?>>↔Carrusel Scroll Horizontal</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px;">Cantidad de Columnas</label>
-                                    <select id="px-cols-select" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][columns]" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px; font-weight:700;">
-                                        <option value="2" <?php selected($p_cols, '2'); ?>>2 Columnas (Grandes)</option>
-                                        <option value="3" <?php selected($p_cols, '3'); ?>>3 Columnas (Estándar)</option>
-                                        <option value="4" <?php selected($p_cols, '4'); ?>>4 Columnas (Compactas)</option>
-                                        <option value="5" <?php selected($p_cols, '5'); ?>>5 Columnas (Mosaico Panorama)</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px;">Proporción de Aspecto (Aspect Ratio)</label>
-                                    <select id="px-aspect-select" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][aspect_ratio]" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px; font-weight:700;">
-                                        <option value="auto" <?php selected($p_aspect, 'auto'); ?>>📐 Libre / Original de cada foto</option>
-                                        <option value="1-1" <?php selected($p_aspect, '1-1'); ?>>⏹1:1 Cuadrado Perfecto</option>
-                                        <option value="4-3" <?php selected($p_aspect, '4-3'); ?>>📺 4:3 Fotografía Clásica</option>
-                                        <option value="16-9" <?php selected($p_aspect, '16-9'); ?>>🎬 16:9 Pantalla Ancha Cinema</option>
-                                        <option value="9-16" <?php selected($p_aspect, '9-16'); ?>>📱 9:16 Vertical Story</option>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label style="display:block; font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px;">Ancho del Contenedor (Body Width)</label>
-                                    <select id="px-cwidth-select" name="prontera_spa_options[pixelizado_instances][<?php echo esc_attr($active_id); ?>][container_width]" style="width:100%; background:#14162a; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:8px 12px; border-radius:6px; font-size:13px; font-weight:700;">
-                                        <option value="full" <?php selected($p_cwidth, 'full'); ?>>↔100% Ancho Completo Body (Edge-to-Edge)</option>
-                                        <option value="boxed_large" <?php selected($p_cwidth, 'boxed_large'); ?>>🔳 Ancho Máximo 1400px</option>
-                                        <option value="boxed" <?php selected($p_cwidth, 'boxed'); ?>>📦 Ancho Contenido 1200px</option>
-                                    </select>
-                                </div>
+                        <div class="pn-card">
+                            <h4 class="pn-card-title" style="margin-bottom:14px;">Disposición, columnas y ancho del contenedor</h4>
+                            <div style="display:flex; flex-direction:column; gap:14px;">
+                                <?php
+                                echo Prontera_Admin_UI::render_visual_select([
+                                    'name'  => 'prontera_spa_options[pixelizado_instances][' . esc_attr($active_id) . '][layout]',
+                                    'id'    => 'px-layout-select',
+                                    'value' => $p_layout,
+                                    'cols'  => 3,
+                                    'label' => 'Modo de disposición',
+                                    'options' => [
+                                        'grid'     => ['title' => 'Grilla uniforme', 'sub' => 'Filas regulares', 'preview' => '<div class="pn-wf-grid" style="grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;"><div class="pn-wf-cell"></div><div class="pn-wf-cell"></div><div class="pn-wf-cell"></div><div class="pn-wf-cell"></div><div class="pn-wf-cell"></div><div class="pn-wf-cell"></div></div>'],
+                                        'masonry'  => ['title' => 'Masonry orgánico', 'sub' => 'Alturas variables', 'preview' => '<div style="display:flex;gap:3px;width:68px;height:36px;"><div style="flex:1;display:flex;flex-direction:column;gap:3px;"><div class="pn-wf-cell" style="height:20px;"></div><div class="pn-wf-cell" style="flex:1;"></div></div><div style="flex:1;display:flex;flex-direction:column;gap:3px;"><div class="pn-wf-cell" style="height:12px;"></div><div class="pn-wf-cell" style="flex:1;"></div></div><div style="flex:1;display:flex;flex-direction:column;gap:3px;"><div class="pn-wf-cell" style="height:24px;"></div><div class="pn-wf-cell" style="flex:1;"></div></div></div>'],
+                                        'scroll_x' => ['title' => 'Carrusel horizontal', 'sub' => 'Desplazamiento lateral', 'preview' => '<div style="display:flex;gap:3px;width:76px;height:30px;overflow:hidden;"><div class="pn-wf-cell" style="width:26px;flex-shrink:0;"></div><div class="pn-wf-cell" style="width:26px;flex-shrink:0;"></div><div class="pn-wf-cell" style="width:26px;flex-shrink:0;opacity:0.5;"></div></div>'],
+                                    ],
+                                ]);
+                                echo Prontera_Admin_UI::render_visual_select([
+                                    'name'  => 'prontera_spa_options[pixelizado_instances][' . esc_attr($active_id) . '][columns]',
+                                    'id'    => 'px-cols-select',
+                                    'value' => $p_cols,
+                                    'cols'  => 4,
+                                    'label' => 'Columnas',
+                                    'options' => [
+                                        '2' => ['title' => '2 columnas', 'preview' => '<div class="pn-wf-grid" style="grid-template-columns:repeat(2,1fr);"><div class="pn-wf-cell"></div><div class="pn-wf-cell"></div></div>'],
+                                        '3' => ['title' => '3 columnas', 'preview' => '<div class="pn-wf-grid" style="grid-template-columns:repeat(3,1fr);"><div class="pn-wf-cell"></div><div class="pn-wf-cell"></div><div class="pn-wf-cell"></div></div>'],
+                                        '4' => ['title' => '4 columnas', 'preview' => '<div class="pn-wf-grid" style="grid-template-columns:repeat(4,1fr);"><div class="pn-wf-cell"></div><div class="pn-wf-cell"></div><div class="pn-wf-cell"></div><div class="pn-wf-cell"></div></div>'],
+                                        '5' => ['title' => '5 columnas', 'preview' => '<div class="pn-wf-grid" style="grid-template-columns:repeat(5,1fr);"><div class="pn-wf-cell"></div><div class="pn-wf-cell"></div><div class="pn-wf-cell"></div><div class="pn-wf-cell"></div><div class="pn-wf-cell"></div></div>'],
+                                    ],
+                                ]);
+                                echo Prontera_Admin_UI::render_visual_select([
+                                    'name'  => 'prontera_spa_options[pixelizado_instances][' . esc_attr($active_id) . '][aspect_ratio]',
+                                    'id'    => 'px-aspect-select',
+                                    'value' => $p_aspect,
+                                    'cols'  => 5,
+                                    'label' => 'Proporción de aspecto',
+                                    'options' => [
+                                        'auto' => ['title' => 'Original', 'preview' => '<div class="pn-wf-ratio" style="width:36px;height:30px;border-style:dashed;">Auto</div>'],
+                                        '1-1'  => ['title' => '1:1', 'preview' => '<div class="pn-wf-ratio" style="width:32px;height:32px;">1:1</div>'],
+                                        '4-3'  => ['title' => '4:3', 'preview' => '<div class="pn-wf-ratio" style="width:38px;height:29px;">4:3</div>'],
+                                        '16-9' => ['title' => '16:9', 'preview' => '<div class="pn-wf-ratio" style="width:46px;height:26px;">16:9</div>'],
+                                        '9-16' => ['title' => '9:16', 'preview' => '<div class="pn-wf-ratio" style="width:22px;height:38px;">9:16</div>'],
+                                    ],
+                                ]);
+                                echo Prontera_Admin_UI::render_visual_select([
+                                    'name'  => 'prontera_spa_options[pixelizado_instances][' . esc_attr($active_id) . '][container_width]',
+                                    'id'    => 'px-cwidth-select',
+                                    'value' => $p_cwidth,
+                                    'cols'  => 3,
+                                    'label' => 'Ancho del contenedor',
+                                    'options' => [
+                                        'full'        => ['title' => '100% Completo', 'preview' => '<div style="width:72px;height:26px;border:1px solid rgba(237,237,237,0.14);border-radius:4px;padding:2px;"><div class="pn-wf-cell" style="width:100%;height:100%;"></div></div>'],
+                                        'boxed_large' => ['title' => 'Máximo 1400px', 'preview' => '<div style="width:72px;height:26px;border:1px solid rgba(237,237,237,0.14);border-radius:4px;padding:2px 8px;"><div class="pn-wf-cell" style="width:100%;height:100%;"></div></div>'],
+                                        'boxed'       => ['title' => 'Contenido 1200px', 'preview' => '<div style="width:72px;height:26px;border:1px solid rgba(237,237,237,0.14);border-radius:4px;padding:2px 14px;"><div class="pn-wf-cell" style="width:100%;height:100%;"></div></div>'],
+                                    ],
+                                ]);
+                                ?>
                             </div>
                         </div>
 

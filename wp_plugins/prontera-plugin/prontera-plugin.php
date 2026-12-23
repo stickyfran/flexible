@@ -19,6 +19,7 @@ require_once __DIR__ . '/includes/class-prontera-theme-wizard.php';
 require_once __DIR__ . '/includes/class-prontera-analytics.php';
 require_once __DIR__ . '/includes/class-prontera-aboutme.php';
 require_once __DIR__ . '/includes/class-prontera-mcp-bridge.php';
+require_once __DIR__ . '/includes/class-prontera-admin-ui.php';
 
 class Prontera_Plugin {
     const VERSION       = '1.9.1';
@@ -119,6 +120,7 @@ class Prontera_Plugin {
         Prontera_Theme_Wizard::init();
         Prontera_Analytics::init();
         Prontera_Aboutme::init();
+        Prontera_Admin_UI::init();
     }
 
     public static function plugin_activate() {
@@ -344,6 +346,9 @@ class Prontera_Plugin {
 
     public static function get_spa_options() {
         $spa_defaults = self::default_spa_options();
+        if (class_exists('Prontera_Admin_UI') && method_exists('Prontera_Admin_UI', 'default_options')) {
+            $spa_defaults = array_merge($spa_defaults, Prontera_Admin_UI::default_options());
+        }
         if (class_exists('Koux_Catalogo_Beta') && method_exists('Koux_Catalogo_Beta', 'default_options')) {
             $spa_defaults = array_merge($spa_defaults, Koux_Catalogo_Beta::default_options());
         }
@@ -448,6 +453,9 @@ class Prontera_Plugin {
         }
         if (class_exists('Prontera_Nosotros') && method_exists('Prontera_Nosotros', 'sanitize_into')) {
             Prontera_Nosotros::sanitize_into($clean, $merged_input);
+        }
+        if (class_exists('Prontera_Admin_UI') && method_exists('Prontera_Admin_UI', 'sanitize_into')) {
+            Prontera_Admin_UI::sanitize_into($clean, $merged_input);
         }
 
         if (isset($merged_input['videacao_instances']) && is_array($merged_input['videacao_instances'])) {
@@ -1099,117 +1107,448 @@ class Prontera_Plugin {
             $import_status  = 'success';
         }
 
-        $default_tab   = 'header';
-        $active_tab    = !empty($tab) ? $tab : sanitize_text_field($_GET['tab'] ?? $default_tab);
-        $spa_opts      = self::get_spa_options();
+        $default_tab = 'header';
+        $raw_tab     = !empty($tab) ? sanitize_key($tab) : sanitize_key($_GET['tab'] ?? $default_tab);
+        $raw_sub     = !empty($subtab) ? sanitize_key($subtab) : sanitize_key($_GET['sub'] ?? '');
+        $page_mod    = sanitize_key($_GET['page_mod'] ?? '');
+        $wc_mod      = sanitize_key($_GET['wc_mod'] ?? '');
+        $spa_opts    = self::get_spa_options();
 
-        // Normalización hacia las 5 categorías maestras planas (sin submenús)
-        if (in_array($active_tab, ['home', 'catalogo', 'pricing', 'design', 'experiencia', 'videacao', 'pixelizado', 'nosotros', 'contenido'], true)) {
-            $active_tab = 'contenido';
-        } elseif (in_array($active_tab, ['wholesale', 'sizechart'], true)) {
-            $active_tab = 'checkout';
-        } elseif (in_array($active_tab, ['themewizard', 'backup', 'analytics'], true)) {
-            $active_tab = 'sistema';
-        } elseif (!in_array($active_tab, ['header', 'contenido', 'footer', 'checkout', 'sistema'], true)) {
+        // ─── Normalización jerárquica con retrocompatibilidad 100% para URLs viejas ───
+        $active_tab = $raw_tab;
+        $active_sub = $raw_sub;
+
+        if ($raw_tab === 'header') {
             $active_tab = 'header';
+            if (in_array($raw_sub, ['menus', 'categories'], true)) {
+                $active_sub = 'menus';
+            } else {
+                $active_sub = 'estilos';
+            }
+        } elseif (in_array($raw_tab, ['body', 'contenido', 'home', 'catalogo', 'pricing', 'design', 'experiencia', 'videacao', 'pixelizado', 'nosotros', 'aboutme', 'themewizard', 'checkout', 'wholesale', 'sizechart'], true)) {
+            $active_tab = 'body';
+            if ($raw_tab === 'design' || $raw_tab === 'themewizard' || ($raw_tab === 'body' && $raw_sub === 'estilos')) {
+                $active_sub = 'estilos';
+            } elseif (in_array($raw_tab, ['home', 'experiencia', 'videacao', 'pixelizado', 'nosotros', 'aboutme'], true) || ($raw_tab === 'body' && $raw_sub === 'paginas')) {
+                $active_sub = 'paginas';
+                if ($page_mod === '') {
+                    if ($raw_tab === 'videacao' || $raw_sub === 'videacao') $page_mod = 'videacao';
+                    elseif ($raw_tab === 'pixelizado' || $raw_sub === 'pixelizado') $page_mod = 'pixelizado';
+                    elseif (in_array($raw_tab, ['nosotros', 'aboutme'], true) || in_array($raw_sub, ['nosotros', 'aboutme'], true)) $page_mod = 'nosotros';
+                    else $page_mod = 'portada';
+                }
+            } else {
+                $active_sub = 'woocommerce';
+                if ($wc_mod === '') {
+                    if ($raw_tab === 'pricing' || $raw_sub === 'pricing') $wc_mod = 'pricing';
+                    elseif ($raw_tab === 'sizechart' || $raw_sub === 'sizechart') $wc_mod = 'sizechart';
+                    elseif ($raw_tab === 'wholesale' || $raw_sub === 'wholesale') $wc_mod = 'wholesale';
+                    elseif ($raw_tab === 'checkout' || $raw_sub === 'checkout') $wc_mod = 'checkout';
+                    else $wc_mod = 'catalogo';
+                }
+            }
+        } elseif ($raw_tab === 'footer') {
+            $active_tab = 'footer';
+            $active_sub = '';
+        } elseif (in_array($raw_tab, ['identidad', 'seo'], true)) {
+            $active_tab = 'identidad';
+            $active_sub = '';
+        } elseif (in_array($raw_tab, ['sistema', 'backup', 'analytics'], true)) {
+            if ($raw_tab === 'sistema' && $raw_sub === 'themewizard') {
+                $active_tab = 'body';
+                $active_sub = 'estilos';
+            } else {
+                $active_tab = 'sistema';
+                if ($raw_tab === 'analytics' || $raw_sub === 'analytics') $active_sub = 'analytics';
+                elseif ($raw_sub === 'integraciones') $active_sub = 'integraciones';
+                else $active_sub = 'backups';
+            }
+        } elseif (in_array($raw_tab, ['inyectar', 'inject', 'scripts'], true)) {
+            $active_tab = 'inyectar';
+            $active_sub = '';
+        } else {
+            $active_tab = 'header';
+            $active_sub = 'estilos';
         }
 
-        $nav_categories = [
-            'header'      => ['label' => 'Header',            'full' => 'Header y navegación',   'icon' => '', 'badge' => 'Encabezado'],
-            'contenido'   => ['label' => 'Contenido central', 'full' => 'Contenido central',     'icon' => '', 'badge' => 'Portada, catálogo y multimedia'],
-            'footer'      => ['label' => 'Footer',            'full' => 'Footer y contacto',     'icon' => '', 'badge' => 'Pie y WhatsApp'],
-            'checkout'    => ['label' => 'Checkout y ventas', 'full' => 'Checkout y mayorista',  'icon' => '', 'badge' => 'Pasarela y B2B'],
-            'sistema'     => ['label' => 'Sistema y ajustes', 'full' => 'Sistema y backups',     'icon' => '', 'badge' => 'Wizard y métricas'],
+        if ($active_tab === 'body' && $active_sub === 'paginas' && !in_array($page_mod, ['portada', 'videacao', 'pixelizado', 'nosotros'], true)) {
+            $page_mod = 'portada';
+        }
+        if ($active_tab === 'body' && $active_sub === 'woocommerce' && !in_array($wc_mod, ['catalogo', 'pricing', 'checkout', 'sizechart', 'wholesale'], true)) {
+            $wc_mod = 'catalogo';
+        }
+
+        $sidebar_tree = [
+            'estructura' => [
+                'section' => 'Estructura del sitio',
+                'items'   => [
+                    'header' => [
+                        'label'    => 'Header',
+                        'icon'     => 'panel-top',
+                        'children' => [
+                            'menus'   => ['label' => 'Menús y páginas visibles', 'url' => '?page=prontera-spa&tab=header&sub=menus'],
+                            'estilos' => ['label' => 'Estilos y transiciones',   'url' => '?page=prontera-spa&tab=header&sub=estilos'],
+                        ],
+                    ],
+                    'body' => [
+                        'label'    => 'Body',
+                        'icon'     => 'layout',
+                        'children' => [
+                            'estilos'     => ['label' => 'Estilos y transiciones', 'url' => '?page=prontera-spa&tab=body&sub=estilos'],
+                            'paginas'     => ['label' => 'Páginas visibles',       'url' => '?page=prontera-spa&tab=body&sub=paginas'],
+                            'woocommerce' => ['label' => 'WooCommerce',            'url' => '?page=prontera-spa&tab=body&sub=woocommerce'],
+                        ],
+                    ],
+                    'footer' => [
+                        'label' => 'Footer',
+                        'icon'  => 'panel-bottom',
+                        'url'   => '?page=prontera-spa&tab=footer',
+                    ],
+                ],
+            ],
+            'plataforma' => [
+                'section' => 'Identidad y operación',
+                'items'   => [
+                    'identidad' => [
+                        'label' => 'Identidad de la página',
+                        'icon'  => 'globe',
+                        'url'   => '?page=prontera-spa&tab=identidad',
+                    ],
+                    'sistema' => [
+                        'label'    => 'Backup y Sistema',
+                        'icon'     => 'hard-drive',
+                        'children' => [
+                            'backups'       => ['label' => 'Copias de seguridad', 'url' => '?page=prontera-spa&tab=sistema&sub=backups'],
+                            'analytics'     => ['label' => 'Analytics y métricas', 'url' => '?page=prontera-spa&tab=sistema&sub=analytics'],
+                            'integraciones' => ['label' => 'MCP y diagnóstico',    'url' => '?page=prontera-spa&tab=sistema&sub=integraciones'],
+                        ],
+                    ],
+                    'inyectar' => [
+                        'label' => 'Inyectar',
+                        'icon'  => 'code',
+                        'url'   => '?page=prontera-spa&tab=inyectar',
+                    ],
+                ],
+            ],
         ];
+
+        // Metadatos de cabecera y breadcrumb según ruta activa
+        $view_meta_map = [
+            'header:menus'       => ['parent' => 'Header', 'title' => 'Menús y páginas visibles', 'desc' => 'Ordená categorías, páginas WordPress y experiencias visibles en desktop y móvil'],
+            'header:estilos'     => ['parent' => 'Header', 'title' => 'Estilos y transiciones', 'desc' => 'Disposición del encabezado, logo desplegado y plegado, transparencias y efectos de botón'],
+            'body:estilos'       => ['parent' => 'Body', 'title' => 'Estilos y transiciones', 'desc' => 'Presets visuales del Theme Wizard, paleta global, tipografía, radios y gestos de navegación'],
+            'body:paginas'       => ['parent' => 'Body', 'title' => 'Páginas visibles', 'desc' => 'Configuración de Portada, galerías Videacao, Pixelizado y páginas institucionales Nosotros / About Me'],
+            'body:woocommerce'   => ['parent' => 'Body', 'title' => 'WooCommerce', 'desc' => 'Catálogo SPA, precios y cuotas, checkout Koux, tabla de talles y portal mayorista'],
+            'footer:'            => ['parent' => 'Prontera SPA', 'title' => 'Footer', 'desc' => 'Pie de página, enlaces legales, redes sociales, datos del local y botón flotante de WhatsApp'],
+            'identidad:'         => ['parent' => 'Prontera SPA', 'title' => 'Identidad de la página', 'desc' => 'Nombre del sitio, favicons, tarjetas Open Graph, indexación SEO, sitemap y datos estructurados JSON-LD'],
+            'sistema:backups'    => ['parent' => 'Backup y Sistema', 'title' => 'Copias de seguridad', 'desc' => 'Exportación e importación JSON, snapshots automáticos diarios y restauración en un clic'],
+            'sistema:analytics'  => ['parent' => 'Backup y Sistema', 'title' => 'Analytics y métricas', 'desc' => 'Sesiones, visualizaciones de catálogo, conversiones, dispositivos y configuración de telemetría'],
+            'sistema:integraciones' => ['parent' => 'Backup y Sistema', 'title' => 'MCP y diagnóstico', 'desc' => 'Estado del puente REST prontera-mcp/v1, Koux Flexible, purga de caché y consola de comandos'],
+            'inyectar:'          => ['parent' => 'Prontera SPA', 'title' => 'Inyectar', 'desc' => 'Píxeles de seguimiento, CSS personalizado y bloques de código en head, body y footer'],
+        ];
+        $meta_key  = $active_tab . ':' . $active_sub;
+        $view_meta = $view_meta_map[$meta_key] ?? ['parent' => 'Prontera SPA', 'title' => 'Configuración', 'desc' => ''];
+
+        $has_ajax_save_form = !(
+            ($active_tab === 'sistema' && in_array($active_sub, ['backups', 'integraciones'], true))
+        );
+
+        $v_instances = class_exists('Prontera_Videacao') && method_exists('Prontera_Videacao', 'get_instances') ? Prontera_Videacao::get_instances() : [];
+        $p_instances = class_exists('Prontera_Pixelizado') && method_exists('Prontera_Pixelizado', 'get_instances') ? Prontera_Pixelizado::get_instances() : [];
+        $n_instances = class_exists('Prontera_Nosotros') && method_exists('Prontera_Nosotros', 'get_instances') ? Prontera_Nosotros::get_instances() : [];
+        $wc_active   = class_exists('WooCommerce');
         ?>
         <div class="wrap koux-admin-wrap">
             <?php self::render_admin_dark_styles(); ?>
 
-            <div class="koux-top-module-bar" style="background:#18181b; border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:12px 16px; margin-bottom:20px; display:flex; flex-direction:column; gap:12px;">
-                <!-- Menú Superior Plano Único -->
-                <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
-                    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
-                        <span style="font-size:13px; font-weight:600; color:#f4f4f5; letter-spacing:0; display:inline-flex; align-items:center; gap:8px;">
-                            Prontera SPA <span style="background:rgba(255,255,255,0.06); color:#a1a1aa; border:1px solid rgba(255,255,255,0.1); padding:2px 8px; border-radius:4px; font-size:11px; font-weight:500;">Producción</span>
-                        </span>
+            <div id="prontera-admin-shell" class="pn-shell">
+                <div class="pn-sidebar-backdrop" onclick="pronteraCloseMobileSidebar()"></div>
 
-                        <div style="display:flex; align-items:center; gap:4px; background:#09090b; padding:4px; border-radius:8px; border:1px solid rgba(255,255,255,0.08); flex-wrap:wrap;">
-                            <?php foreach ($nav_categories as $c_key => $c_data):
-                                $is_active = ($active_tab === $c_key);
+                <!-- ─── Menú Lateral Izquierdo Jerárquico ─── -->
+                <aside class="pn-sidebar" aria-label="Navegación de Prontera SPA">
+                    <div class="pn-brand">
+                        <div class="pn-brand-left">
+                            <span class="pn-brand-mark">P</span>
+                            <div class="pn-brand-text">
+                                <span class="pn-brand-name">Prontera SPA</span>
+                                <span class="pn-brand-ver">v<?php echo esc_html(self::VERSION); ?></span>
+                            </div>
+                        </div>
+                        <button type="button" class="pn-collapse-btn" onclick="pronteraToggleSidebar()" title="Contraer o expandir menú">
+                            <?php echo Prontera_Admin_UI::icon('sidebar-left', 15); ?>
+                        </button>
+                        <button type="button" class="pn-mobile-close-btn" onclick="pronteraCloseMobileSidebar()" aria-label="Cerrar menú">
+                            <?php echo Prontera_Admin_UI::icon('x', 15); ?>
+                        </button>
+                    </div>
+
+                    <nav class="pn-nav-scroll">
+                        <?php foreach ($sidebar_tree as $group_block): ?>
+                            <div class="pn-sidebar-section-label"><?php echo esc_html($group_block['section']); ?></div>
+                            <?php foreach ($group_block['items'] as $cat_key => $cat_item):
+                                $is_cat_active = ($active_tab === $cat_key);
+                                $has_children  = !empty($cat_item['children']);
                             ?>
-                                <a href="?page=prontera-spa&tab=<?php echo esc_attr($c_key); ?>"
-                                   style="background:<?php echo $is_active ? '#27272a' : 'transparent'; ?>;
-                                          color:<?php echo $is_active ? '#f4f4f5' : '#a1a1aa'; ?>;
-                                          border:1px solid <?php echo $is_active ? 'rgba(255,255,255,0.12)' : 'transparent'; ?>;
-                                          padding:6px 12px;
-                                          border-radius:6px;
-                                          font-size:12px;
-                                          font-weight:<?php echo $is_active ? '600' : '500'; ?>;
-                                          text-decoration:none;
-                                          display:inline-flex;
-                                          align-items:center;
-                                          gap:6px;
-                                          transition:background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;">
-                                    <span><?php echo esc_html($c_data['label']); ?></span>
-                                </a>
+                                <?php if ($has_children): ?>
+                                    <div class="pn-nav-group<?php echo $is_cat_active ? ' is-open' : ''; ?>">
+                                        <button type="button"
+                                                class="pn-nav-trigger<?php echo $is_cat_active ? ' is-active' : ''; ?>"
+                                                onclick="pronteraToggleNavGroup(this)"
+                                                title="<?php echo esc_attr($cat_item['label']); ?>">
+                                            <?php echo Prontera_Admin_UI::icon($cat_item['icon'], 16); ?>
+                                            <span class="pn-nav-label"><?php echo esc_html($cat_item['label']); ?></span>
+                                            <span class="pn-nav-caret"><?php echo Prontera_Admin_UI::icon('chevron-right', 14); ?></span>
+                                        </button>
+                                        <div class="pn-nav-children">
+                                            <?php foreach ($cat_item['children'] as $sub_key => $sub_item):
+                                                $is_sub_active = ($is_cat_active && $active_sub === $sub_key);
+                                            ?>
+                                                <a href="<?php echo esc_url($sub_item['url']); ?>"
+                                                   class="pn-nav-sublink<?php echo $is_sub_active ? ' is-active' : ''; ?>">
+                                                    <span class="pn-nav-sublink-text"><?php echo esc_html($sub_item['label']); ?></span>
+                                                </a>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="pn-nav-group">
+                                        <a href="<?php echo esc_url($cat_item['url']); ?>"
+                                           class="pn-nav-link<?php echo $is_cat_active ? ' is-active' : ''; ?>"
+                                           title="<?php echo esc_attr($cat_item['label']); ?>">
+                                            <?php echo Prontera_Admin_UI::icon($cat_item['icon'], 16); ?>
+                                            <span class="pn-nav-label"><?php echo esc_html($cat_item['label']); ?></span>
+                                        </a>
+                                    </div>
+                                <?php endif; ?>
                             <?php endforeach; ?>
+                        <?php endforeach; ?>
+                    </nav>
+
+                    <div class="pn-sidebar-footer">
+                        <div class="pn-sidebar-footer-meta">
+                            <span><span class="pn-status-dot"></span>Producción</span>
+                            <span style="font-family:var(--pn-mono);"><?php echo $wc_active ? 'WC' : 'Web'; ?></span>
                         </div>
                     </div>
+                </aside>
 
-                    <div style="display:flex; align-items:center; gap:8px;">
-                        <button type="button" id="pn-purge-cache-btn" onclick="pronteraPurgeGlobalCache(this)" style="background:#27272a; color:#e4e4e7; border:1px solid rgba(255,255,255,0.1); padding:6px 12px; border-radius:6px; font-size:12px; font-weight:500; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;">
-                            Purgar caché
-                        </button>
-                        <a href="<?php echo esc_url(home_url('/')); ?>" target="_blank" style="background:#27272a; color:#f4f4f5; border:1px solid rgba(255,255,255,0.1); padding:6px 12px; border-radius:6px; font-size:12px; font-weight:500; text-decoration:none; display:inline-flex; align-items:center; gap:6px; transition:background-color 0.15s ease, border-color 0.15s ease;">
-                            <span>↗</span> Ver tienda
-                        </a>
-                    </div>
+                <!-- ─── Área Principal ─── -->
+                <div class="pn-main">
+                    <header class="pn-topbar">
+                        <div class="pn-topbar-left">
+                            <button type="button" class="pn-mobile-menu-btn" onclick="pronteraToggleSidebar()" aria-label="Abrir menú">
+                                <?php echo Prontera_Admin_UI::icon('menu', 16); ?>
+                            </button>
+                            <div class="pn-breadcrumb">
+                                <span class="pn-bc-parent"><?php echo esc_html($view_meta['parent']); ?></span>
+                                <span class="pn-bc-sep">/</span>
+                                <span class="pn-bc-current"><?php echo esc_html($view_meta['title']); ?></span>
+                            </div>
+                        </div>
+
+                        <div class="pn-topbar-actions">
+                            <button type="button" id="pn-purge-cache-btn" class="pn-btn" onclick="pronteraPurgeGlobalCache(this)">
+                                <?php echo Prontera_Admin_UI::icon('refresh', 14); ?>
+                                <span class="pn-hide-mobile">Purgar caché</span>
+                            </button>
+                            <a href="<?php echo esc_url(home_url('/')); ?>" target="_blank" class="pn-btn">
+                                <?php echo Prontera_Admin_UI::icon('external-link', 14); ?>
+                                <span class="pn-hide-mobile">Ver sitio</span>
+                            </a>
+                            <?php if ($has_ajax_save_form): ?>
+                                <button type="button" id="pn-topbar-save-btn" class="pn-btn pn-btn--primary" onclick="pronteraGlobalAjaxSave(event)">
+                                    <?php echo Prontera_Admin_UI::icon('save', 14); ?>
+                                    <span>Guardar</span>
+                                    <span class="pn-kbd pn-hide-mobile">Ctrl S</span>
+                                </button>
+                            <?php endif; ?>
+                        </div>
+                    </header>
+
+                    <main class="pn-workspace koux-dashboard-content">
+                        <div class="pn-page-header">
+                            <div>
+                                <h1 class="pn-page-title"><?php echo esc_html($view_meta['title']); ?></h1>
+                                <?php if (!empty($view_meta['desc'])): ?>
+                                    <p class="pn-page-desc"><?php echo esc_html($view_meta['desc']); ?></p>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+
+                        <?php
+                        try {
+                            if ($active_tab === 'header') {
+                                $scope = ($active_sub === 'menus') ? 'header_menus' : 'header_estilos';
+                                Koux_Catalogo_Beta::render_settings_tab($spa_opts, $scope);
+                            } elseif ($active_tab === 'body' && $active_sub === 'estilos') {
+                                ?>
+                                <details class="pn-card" style="padding:16px 20px !important; margin-bottom:20px !important;" <?php echo (!empty($import_message) || !empty($_POST['prontera_theme_action'])) ? 'open' : ''; ?>>
+                                    <summary style="cursor:pointer; list-style:none; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                                        <span class="pn-card-title"><?php echo Prontera_Admin_UI::icon('palette'); ?> Presets visuales y Theme Wizard</span>
+                                        <span class="pn-pill">Cambiar o crear tema completo</span>
+                                    </summary>
+                                    <div style="margin-top:16px; padding-top:16px; border-top:1px solid var(--pn-border);">
+                                        <?php Prontera_Theme_Wizard::render_admin_tab($spa_opts, $import_message, $import_status); ?>
+                                    </div>
+                                </details>
+                                <?php
+                                Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'body_estilos');
+                            } elseif ($active_tab === 'body' && $active_sub === 'paginas') {
+                                ?>
+                                <div class="pn-subtabs" role="tablist" aria-label="Páginas visibles">
+                                    <a href="?page=prontera-spa&tab=body&sub=paginas&page_mod=portada" class="pn-subtab<?php echo $page_mod === 'portada' ? ' is-active' : ''; ?>">
+                                        <?php echo Prontera_Admin_UI::icon('home', 14); ?>
+                                        <span>Portada / Home</span>
+                                        <span class="pn-subtab-meta"><?php echo count($spa_opts['catalogo_beta_home_slides'] ?? []); ?></span>
+                                    </a>
+                                    <a href="?page=prontera-spa&tab=body&sub=paginas&page_mod=videacao" class="pn-subtab<?php echo $page_mod === 'videacao' ? ' is-active' : ''; ?>">
+                                        <?php echo Prontera_Admin_UI::icon('film', 14); ?>
+                                        <span>Videacao</span>
+                                        <span class="pn-subtab-meta"><?php echo count($v_instances); ?></span>
+                                    </a>
+                                    <a href="?page=prontera-spa&tab=body&sub=paginas&page_mod=pixelizado" class="pn-subtab<?php echo $page_mod === 'pixelizado' ? ' is-active' : ''; ?>">
+                                        <?php echo Prontera_Admin_UI::icon('image', 14); ?>
+                                        <span>Pixelizado</span>
+                                        <span class="pn-subtab-meta"><?php echo count($p_instances); ?></span>
+                                    </a>
+                                    <a href="?page=prontera-spa&tab=body&sub=paginas&page_mod=nosotros" class="pn-subtab<?php echo $page_mod === 'nosotros' ? ' is-active' : ''; ?>">
+                                        <?php echo Prontera_Admin_UI::icon('users', 14); ?>
+                                        <span>Nosotros y About Me</span>
+                                        <span class="pn-subtab-meta"><?php echo count($n_instances); ?></span>
+                                    </a>
+                                </div>
+                                <?php
+                                if ($page_mod === 'videacao') {
+                                    Prontera_Videacao::render_admin_tab($spa_opts);
+                                } elseif ($page_mod === 'pixelizado') {
+                                    Prontera_Pixelizado::render_admin_tab($spa_opts);
+                                } elseif ($page_mod === 'nosotros') {
+                                    $cat_cfg = $spa_opts['catalogo_beta_category_config'] ?? [];
+                                    $ab_enabled = !empty($cat_cfg['aboutme']['enabled']) || !empty($cat_cfg['prontera_aboutme']['enabled']);
+                                    ?>
+                                    <div class="pn-card" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+                                        <div>
+                                            <div class="pn-card-title"><?php echo Prontera_Admin_UI::icon('users', 15); ?> Módulo About Me incrustado</div>
+                                            <p class="pn-card-sub">Ruta directa <code>/aboutme</code> y shortcode <code>[prontera_aboutme]</code>. Su visibilidad en el menú se controla desde Header / Menús y páginas visibles.</p>
+                                        </div>
+                                        <div style="display:flex; align-items:center; gap:8px;">
+                                            <span class="pn-pill <?php echo $ab_enabled ? 'pn-pill--ok' : ''; ?>"><?php echo $ab_enabled ? 'Visible en menú' : 'Solo enlace directo'; ?></span>
+                                            <a href="<?php echo esc_url(home_url('/aboutme')); ?>" target="_blank" class="pn-btn">
+                                                <?php echo Prontera_Admin_UI::icon('external-link', 14); ?> Abrir /aboutme
+                                            </a>
+                                        </div>
+                                    </div>
+                                    <?php
+                                    Prontera_Nosotros::render_admin_tab($spa_opts);
+                                } else {
+                                    Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'body_portada');
+                                }
+                            } elseif ($active_tab === 'body' && $active_sub === 'woocommerce') {
+                                if (!$wc_active) {
+                                    echo '<div class="pn-alert pn-alert--warn">' . Prontera_Admin_UI::icon('alert-triangle', 16) . '<div><strong>WooCommerce no está activo en este sitio.</strong> Podés preconfigurar las opciones igualmente; entrarán en efecto solo si WooCommerce está habilitado.</div></div>';
+                                }
+                                ?>
+                                <div class="pn-subtabs" role="tablist" aria-label="Módulos de WooCommerce">
+                                    <a href="?page=prontera-spa&tab=body&sub=woocommerce&wc_mod=catalogo" class="pn-subtab<?php echo $wc_mod === 'catalogo' ? ' is-active' : ''; ?>">
+                                        <?php echo Prontera_Admin_UI::icon('shopping-bag', 14); ?>
+                                        <span>Catálogo SPA</span>
+                                    </a>
+                                    <a href="?page=prontera-spa&tab=body&sub=woocommerce&wc_mod=pricing" class="pn-subtab<?php echo $wc_mod === 'pricing' ? ' is-active' : ''; ?>">
+                                        <?php echo Prontera_Admin_UI::icon('tag', 14); ?>
+                                        <span>Precios y cuotas</span>
+                                    </a>
+                                    <a href="?page=prontera-spa&tab=body&sub=woocommerce&wc_mod=checkout" class="pn-subtab<?php echo $wc_mod === 'checkout' ? ' is-active' : ''; ?>">
+                                        <?php echo Prontera_Admin_UI::icon('credit-card', 14); ?>
+                                        <span>Checkout Koux</span>
+                                    </a>
+                                    <a href="?page=prontera-spa&tab=body&sub=woocommerce&wc_mod=sizechart" class="pn-subtab<?php echo $wc_mod === 'sizechart' ? ' is-active' : ''; ?>">
+                                        <?php echo Prontera_Admin_UI::icon('ruler', 14); ?>
+                                        <span>Tabla de talles</span>
+                                    </a>
+                                    <a href="?page=prontera-spa&tab=body&sub=woocommerce&wc_mod=wholesale" class="pn-subtab<?php echo $wc_mod === 'wholesale' ? ' is-active' : ''; ?>">
+                                        <?php echo Prontera_Admin_UI::icon('building', 14); ?>
+                                        <span>Portal mayorista</span>
+                                    </a>
+                                </div>
+                                <?php
+                                if ($wc_mod === 'pricing') {
+                                    Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'body_wc_pricing');
+                                } elseif ($wc_mod === 'checkout') {
+                                    echo '<div class="pn-card">';
+                                    Koux_Checkout::render_spa_settings_tab($spa_opts);
+                                    echo '</div>';
+                                } elseif ($wc_mod === 'sizechart') {
+                                    self::render_size_chart_tab($spa_opts);
+                                } elseif ($wc_mod === 'wholesale') {
+                                    self::render_wholesale_tab($spa_opts);
+                                } else {
+                                    Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'body_wc_catalogo');
+                                }
+                            } elseif ($active_tab === 'footer') {
+                                Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'footer');
+                            } elseif ($active_tab === 'identidad') {
+                                Prontera_Admin_UI::render_identidad_tab($spa_opts);
+                            } elseif ($active_tab === 'sistema') {
+                                ?>
+                                <div class="pn-subtabs" role="tablist" aria-label="Sistema y copias de seguridad">
+                                    <a href="?page=prontera-spa&tab=sistema&sub=backups" class="pn-subtab<?php echo $active_sub === 'backups' ? ' is-active' : ''; ?>">
+                                        <?php echo Prontera_Admin_UI::icon('hard-drive', 14); ?>
+                                        <span>Copias de seguridad</span>
+                                    </a>
+                                    <a href="?page=prontera-spa&tab=sistema&sub=analytics" class="pn-subtab<?php echo $active_sub === 'analytics' ? ' is-active' : ''; ?>">
+                                        <?php echo Prontera_Admin_UI::icon('bar-chart', 14); ?>
+                                        <span>Analytics y métricas</span>
+                                    </a>
+                                    <a href="?page=prontera-spa&tab=sistema&sub=integraciones" class="pn-subtab<?php echo $active_sub === 'integraciones' ? ' is-active' : ''; ?>">
+                                        <?php echo Prontera_Admin_UI::icon('terminal', 14); ?>
+                                        <span>MCP y diagnóstico</span>
+                                    </a>
+                                </div>
+                                <?php
+                                if ($active_sub === 'analytics') {
+                                    echo '<div class="pn-card">';
+                                    Prontera_Analytics::render_dashboard();
+                                    echo '</div>';
+                                } elseif ($active_sub === 'integraciones') {
+                                    Prontera_Admin_UI::render_integraciones_tab($spa_opts);
+                                } else {
+                                    self::render_backup_tab($spa_opts, $import_message, $import_status);
+                                }
+                            } elseif ($active_tab === 'inyectar') {
+                                Prontera_Admin_UI::render_inyectar_tab($spa_opts);
+                            }
+                        } catch (\Throwable $e) {
+                            echo '<div class="pn-alert pn-alert--err">';
+                            echo Prontera_Admin_UI::icon('alert-triangle', 16);
+                            echo '<div><strong>Aviso de compatibilidad:</strong> No se pudo cargar este módulo: ' . esc_html($e->getMessage()) . '<br>';
+                            echo '<span style="color:var(--pn-text-3); font-family:var(--pn-mono); font-size:11px;">' . esc_html($e->getFile()) . ':' . intval($e->getLine()) . '</span></div>';
+                            echo '</div>';
+                        }
+                        ?>
+                    </main>
                 </div>
             </div>
 
-            <div class="koux-dashboard-content" style="width:100% !important; max-width:100% !important;">
-                <?php
-                try {
-                    if ($active_tab === 'header') {
-                        Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'header');
-                    } elseif ($active_tab === 'contenido') {
-                        Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'contenido');
-                    } elseif ($active_tab === 'footer') {
-                        Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'footer');
-                    } elseif ($active_tab === 'checkout') {
-                        self::render_unified_checkout_tab($spa_opts);
-                    } elseif ($active_tab === 'sistema') {
-                        self::render_unified_sistema_tab($spa_opts, $import_message, $import_status);
-                    } else {
-                        Koux_Catalogo_Beta::render_settings_tab($spa_opts, 'contenido');
-                    }
-                } catch (\Throwable $e) {
-                    echo '<div class="notice notice-error" style="padding:16px; margin:20px 0; background:#2a1215; border-left:4px solid #ef4444; color:#fff;">';
-                    echo '<strong style="color:#f87171;">Aviso de compatibilidad:</strong> Ocurrió un error al cargar este módulo específico: ' . esc_html($e->getMessage()) . '<br>';
-                    echo '<small style="color:#94a3b8;">En ' . esc_html($e->getFile()) . ' línea ' . intval($e->getLine()) . '</small>';
-                    echo '</div>';
-                }
-                ?>
-            </div>
-
+            <?php if ($has_ajax_save_form): ?>
             <!-- Botón Flotante Global de Guardar Cambios -->
             <div id="prontera-floating-save-container" class="pn-floating-save-wrap">
                 <button type="button" id="prontera-global-save-btn" class="pn-floating-save-btn" onclick="pronteraGlobalAjaxSave(event)">
-                    <span class="pn-save-icon"></span>
+                    <span class="pn-save-icon"><?php echo Prontera_Admin_UI::icon('save', 14); ?></span>
                     <span class="pn-save-spinner" style="display:none;">...</span>
                     <span class="pn-save-text">Guardar cambios</span>
-                    <span class="pn-save-kbd">Ctrl+S</span>
+                    <span class="pn-save-kbd">Ctrl S</span>
                 </button>
             </div>
+            <?php endif; ?>
 
             <!-- Notificación Flotante Toast -->
-            <div id="prontera-floating-toast" class="pn-toast" style="display:none;">
-                <div class="pn-toast-icon">✓</div>
+            <div id="prontera-floating-toast" class="pn-toast" style="display:none;" role="status" aria-live="polite">
+                <div class="pn-toast-icon"><?php echo Prontera_Admin_UI::icon('check', 14); ?></div>
                 <div class="pn-toast-content">
                     <div class="pn-toast-title">Cambios guardados</div>
-                    <div class="pn-toast-msg">Se actualizaron todos los ajustes sin recargar la página.</div>
+                    <div class="pn-toast-msg">Se actualizaron los ajustes sin recargar la página</div>
                 </div>
-                <button type="button" class="pn-toast-close" onclick="closePronteraToast()">×</button>
+                <button type="button" class="pn-toast-close" onclick="closePronteraToast()" aria-label="Cerrar">×</button>
             </div>
         </div>
         <?php
@@ -1333,58 +1672,57 @@ class Prontera_Plugin {
                     </p>
 
                     <?php if (!empty($import_message)): ?>
-                        <div style="background: <?php echo $import_status === 'success' ? '#064e3b' : '#7f1d1d'; ?>; border: 1px solid <?php echo $import_status === 'success' ? '#059669' : '#dc2626'; ?>; color: <?php echo $import_status === 'success' ? '#6ee7b7' : '#fca5a5'; ?>; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; font-weight: 600; font-size: 13px;">
-                            <?php echo esc_html($import_message); ?>
+                        <div class="pn-alert <?php echo $import_status === 'success' ? 'pn-alert--ok' : 'pn-alert--err'; ?>">
+                            <?php echo Prontera_Admin_UI::icon($import_status === 'success' ? 'check' : 'alert-triangle', 16); ?>
+                            <div><?php echo esc_html($import_message); ?></div>
                         </div>
                     <?php endif; ?>
 
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px;">
-                        
+                    <div class="pn-grid pn-grid--2">
                         <!-- Columna Exportar -->
-                        <div style="background: #1f2937; border: 1px solid #374151; border-radius: 8px; padding: 20px;">
-                            <h3 style="margin-top: 0; color: #f9fafb; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
-                                <span>📤</span> Exportar Configuración Actual
+                        <div style="background: var(--pn-bg-page); border: 1px solid var(--pn-border); border-radius: 10px; padding: 16px;">
+                            <h3 class="pn-card-title" style="margin-bottom: 6px;">
+                                <?php echo Prontera_Admin_UI::icon('upload', 15); ?> Exportar configuración actual
                             </h3>
-                            <p style="color: #9ca3af; font-size: 12px; margin-bottom: 12px;">
-                                Copiá este código JSON o descargalo para guardar un respaldo completo de tu tienda SPA.
+                            <p class="pn-field-hint" style="margin-bottom: 12px;">
+                                Copiá el JSON o descargá el archivo para guardar un respaldo completo de la configuración SPA.
                             </p>
-                            <textarea id="prontera-export-json" readonly style="width: 100%; height: 260px; font-family: monospace; font-size: 11px; background: #111827; color: #d1d5db; border: 1px solid #374151; border-radius: 6px; padding: 12px; resize: vertical; margin-bottom: 14px;"><?php echo esc_textarea($json_export); ?></textarea>
+                            <textarea id="prontera-export-json" class="pn-code-area" readonly style="width: 100%; height: 240px; resize: vertical; margin-bottom: 12px;"><?php echo esc_textarea($json_export); ?></textarea>
                             
-                            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                                <button type="button" onclick="copyPronteraExportJson()" style="background: #2563eb; color: #ffffff; border: 1px solid #1d4ed8; border-radius: 6px; padding: 9px 16px; font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-                                    <span>📋</span> Copiar al Portapapeles
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                <button type="button" class="pn-btn pn-btn--primary" onclick="copyPronteraExportJson()">
+                                    <?php echo Prontera_Admin_UI::icon('copy', 14); ?> Copiar al portapapeles
                                 </button>
-                                <button type="button" onclick="downloadPronteraExportJson()" style="background: #374151; color: #f9fafb; border: 1px solid #4b5563; border-radius: 6px; padding: 9px 16px; font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-                                    <span>📥</span> Descargar Archivo JSON
+                                <button type="button" class="pn-btn" onclick="downloadPronteraExportJson()">
+                                    <?php echo Prontera_Admin_UI::icon('download', 14); ?> Descargar JSON
                                 </button>
                             </div>
                         </div>
 
                         <!-- Columna Importar -->
-                        <div style="background: #1f2937; border: 1px solid #374151; border-radius: 8px; padding: 20px;">
-                            <h3 style="margin-top: 0; color: #f9fafb; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
-                                <span>📥</span> Restaurar / Cargar Backup
+                        <div style="background: var(--pn-bg-page); border: 1px solid var(--pn-border); border-radius: 10px; padding: 16px;">
+                            <h3 class="pn-card-title" style="margin-bottom: 6px;">
+                                <?php echo Prontera_Admin_UI::icon('download', 15); ?> Restaurar desde archivo o JSON
                             </h3>
-                            <p style="color: #9ca3af; font-size: 12px; margin-bottom: 12px;">
-                                Pegá un código JSON guardado previamente o seleccioná un archivo `.json` de backup.
+                            <p class="pn-field-hint" style="margin-bottom: 12px;">
+                                Pegá un respaldo JSON guardado previamente o seleccioná un archivo <code>.json</code>.
                             </p>
 
-                            <form method="post" action="?page=prontera-spa&tab=backup" onsubmit="return confirm('¿Estás seguro de que deseas sobrescribir la configuración actual de la SPA con este backup?');">
+                            <form method="post" action="?page=prontera-spa&tab=sistema&sub=backups" onsubmit="return confirm('¿Sobrescribir la configuración actual de la SPA con este backup?');">
                                 <?php wp_nonce_field('prontera_spa_import_nonce'); ?>
                                 <input type="hidden" name="prontera_spa_import_action" value="1">
 
                                 <div style="margin-bottom: 10px;">
-                                    <input type="file" id="prontera-import-file-input" accept=".json" style="font-size: 12px; color: #9ca3af;" onchange="loadBackupFile(event)">
+                                    <input type="file" id="prontera-import-file-input" accept=".json" style="font-size: 12px; color: var(--pn-text-2);" onchange="loadBackupFile(event)">
                                 </div>
 
-                                <textarea id="prontera-import-json" name="prontera_backup_json" placeholder="Pegá aquí el JSON de backup..." style="width: 100%; height: 215px; font-family: monospace; font-size: 11px; background: #111827; color: #93c5fd; border: 1px solid #374151; border-radius: 6px; padding: 12px; resize: vertical; margin-bottom: 14px;" required></textarea>
+                                <textarea id="prontera-import-json" class="pn-code-area" name="prontera_backup_json" placeholder="Pegá aquí el JSON de respaldo..." style="width: 100%; height: 196px; resize: vertical; margin-bottom: 12px;" required></textarea>
 
-                                <button type="submit" style="background: #2563eb; color: #ffffff; border: 1px solid #1d4ed8; border-radius: 6px; padding: 9px 18px; font-weight: 600; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
-                                    <span>🔄</span> Restaurar Configuración Ahora
+                                <button type="submit" class="pn-btn pn-btn--primary">
+                                    <?php echo Prontera_Admin_UI::icon('refresh', 14); ?> Restaurar configuración
                                 </button>
                             </form>
                         </div>
-
                     </div>
 
                     <!-- Sección de Historial de Versiones Automáticas (Snapshots) -->
@@ -1393,44 +1731,42 @@ class Prontera_Plugin {
                     if (!is_array($history)) $history = [];
                     self::purge_old_snapshots($history);
                     ?>
-                    <div style="margin-top: 24px; background: #1f2937; border: 1px solid #374151; border-radius: 8px; padding: 20px;">
+                    <div style="margin-top: 20px; background: var(--pn-bg-page); border: 1px solid var(--pn-border); border-radius: 10px; padding: 16px;">
                         <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
                             <div>
-                                <h3 style="margin: 0; color: #f9fafb; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px;">
-                                    <span>📜</span> Historial de Versiones Automáticas (Puntos de Restauración)
+                                <h3 class="pn-card-title" style="margin: 0;">
+                                    <?php echo Prontera_Admin_UI::icon('hard-drive', 15); ?> Historial de snapshots automáticos
                                 </h3>
-                                <p style="color: #9ca3af; font-size: 12px; margin: 4px 0 0 0;">
-                                    Cada cambio realizado o el backup diario automático crea una versión. Se conservan <strong>todas las versiones de hoy</strong> y <strong>al menos 1 versión por día</strong> de días anteriores, hasta <strong>100 copias</strong> en el historial.
+                                <p class="pn-field-hint" style="margin-top: 4px;">
+                                    Cada cambio o respaldo diario genera un punto de restauración. Se conservan todas las versiones de hoy y una versión diaria hasta 100 copias.
                                 </p>
                             </div>
-                            <div style="display: flex; align-items: center; gap: 10px;">
-                                <form method="post" action="?page=prontera-spa&tab=backup" style="margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <form method="post" action="?page=prontera-spa&tab=sistema&sub=backups" style="margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                                     <?php wp_nonce_field('prontera_manual_snap_nonce'); ?>
                                     <input type="hidden" name="prontera_create_manual_snapshot" value="1">
-                                    <input type="text" name="manual_snapshot_name" placeholder="Nombre del backup (opcional)..." style="background: #111827; border: 1px solid #374151; color: #fff; border-radius: 6px; padding: 6px 12px; font-size: 12px; width: 220px;">
-                                    <button type="submit" style="background: #2563eb; color: #ffffff; border: 1px solid #1d4ed8; padding: 6px 14px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;">
-                                        ➕ Crear Backup
-                                    </button>
+                                    <input type="text" name="manual_snapshot_name" placeholder="Nombre del snapshot (opcional)" style="width: 220px;">
+                                    <button type="submit" class="pn-btn pn-btn--primary">Crear backup</button>
                                 </form>
-                                <span style="background: #374151; border: 1px solid #4b5563; color: #9ca3af; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: 600;">
-                                    <?php echo count($history); ?> / 100 Versiones
+                                <span class="pn-pill" style="font-family:var(--pn-mono); font-variant-numeric:tabular-nums;">
+                                    <?php echo count($history); ?> / 100
                                 </span>
                             </div>
                         </div>
 
                         <?php if (empty($history)): ?>
-                            <div style="background: #111827; border: 1px dashed #374151; border-radius: 6px; padding: 24px; text-align: center; color: #9ca3af; font-size: 13px;">
-                                ℹAún no hay versiones automáticas registradas. Se creará una versión diaria automáticamente y cada vez que guardes o modifiques alguna opción.
+                            <div style="background: var(--pn-bg-sidebar); border: 1px dashed var(--pn-border-strong); border-radius: 8px; padding: 24px; text-align: center; color: var(--pn-text-3); font-size: 12.5px;">
+                                Aún no hay versiones automáticas registradas. Se creará una copia diaria y en cada guardado.
                             </div>
                         <?php else: ?>
                             <div style="overflow-x: auto;">
-                                <table style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left;">
+                                <table class="pn-table">
                                     <thead>
-                                        <tr style="background: #111827; color: #9ca3af; text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px;">
-                                            <th style="padding: 10px 14px; border-radius: 6px 0 0 6px;">📅 Fecha y Hora</th>
-                                            <th style="padding: 10px 14px;">📝 Nombre / Nota de Backup</th>
-                                            <th style="padding: 10px 14px;">🏷Retención</th>
-                                            <th style="padding: 10px 14px; text-align: right; border-radius: 0 6px 6px 0;">Acciones</th>
+                                        <tr>
+                                            <th>Fecha y hora</th>
+                                            <th>Nota</th>
+                                            <th>Retención</th>
+                                            <th style="text-align: right;">Acciones</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -1453,42 +1789,33 @@ class Prontera_Plugin {
                                             ];
                                             $snap_json = json_encode($snap_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
                                         ?>
-                                            <tr style="border-bottom: 1px solid #374151; transition: background 0.15s;" onmouseover="this.style.background='#374151'" onmouseout="this.style.background='transparent'">
-                                                <td style="padding: 12px 14px; font-family: monospace; font-weight: 600; color: #fff;">
+                                            <tr>
+                                                <td style="font-family: var(--pn-mono); font-variant-numeric: tabular-nums; font-size: 12px;">
                                                     <?php echo esc_html($snap['time_str'] ?? ''); ?>
                                                 </td>
-                                                <td style="padding: 12px 14px; color: #e5e7eb; font-weight: 500;">
+                                                <td style="color: var(--pn-text);">
                                                     <?php echo esc_html($snap['note'] ?? 'Modificación'); ?>
                                                 </td>
-                                                <td style="padding: 12px 14px;">
+                                                <td>
                                                     <?php if ($is_today): ?>
-                                                        <span style="background: #064e3b; color: #6ee7b7; border: 1px solid #059669; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 600;">
-                                                            Hoy
-                                                        </span>
+                                                        <span class="pn-pill pn-pill--ok">Hoy</span>
                                                     <?php else: ?>
-                                                        <span style="background: #1e3a8a; color: #93c5fd; border: 1px solid #2563eb; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 600;">
-                                                            📌 Diario (1/día)
-                                                        </span>
+                                                        <span class="pn-pill">Diario</span>
                                                     <?php endif; ?>
                                                 </td>
-                                                <td style="padding: 12px 14px; text-align: right;">
+                                                <td style="text-align: right;">
                                                     <div style="display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end;">
-                                                        <form method="post" action="?page=prontera-spa&tab=backup" style="margin:0;" onsubmit="return confirm('¿Estás seguro de que deseas restaurar la configuración al punto: <?php echo esc_js($snap['time_str']); ?>?');">
+                                                        <form method="post" action="?page=prontera-spa&tab=sistema&sub=backups" style="margin:0;" onsubmit="return confirm('¿Restaurar la configuración al punto <?php echo esc_js($snap['time_str']); ?>?');">
                                                             <?php wp_nonce_field('prontera_restore_snapshot_nonce'); ?>
                                                             <input type="hidden" name="prontera_restore_snapshot_action" value="1">
                                                             <input type="hidden" name="prontera_restore_snapshot_id" value="<?php echo esc_attr($snap['id']); ?>">
-                                                            <button type="submit" style="background: #2563eb; color: #ffffff; border: 1px solid #1d4ed8; border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
-                                                                🔄 Restaurar
-                                                            </button>
+                                                            <button type="submit" class="pn-btn pn-btn--primary" style="height:28px; padding:0 10px; font-size:11.5px;">Restaurar</button>
                                                         </form>
-                                                        <button type="button" onclick="promptRenameSnap('<?php echo esc_js($snap['id']); ?>', '<?php echo esc_js($snap['note'] ?? ''); ?>')" style="background: #374151; color: #d1d5db; border: 1px solid #4b5563; border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" title="Renombrar este backup">
-                                                            ✏Renombrar
-                                                        </button>
-                                                        <button type="button" onclick="downloadSingleSnap('<?php echo esc_js($snap['id']); ?>')" style="background: #374151; color: #d1d5db; border: 1px solid #4b5563; border-radius: 6px; padding: 5px 10px; font-size: 11px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
-                                                            📥 JSON
-                                                        </button>
-                                                        <a href="<?php echo esc_url(wp_nonce_url('?page=prontera-spa&tab=backup&action=delete_snapshot&snap_id=' . $snap['id'], 'delete_snap_' . $snap['id'])); ?>" onclick="return confirm('¿Eliminar este snapshot del historial?');" style="background: #7f1d1d; color: #fca5a5; border: 1px solid #b91c1c; border-radius: 6px; padding: 5px 8px; font-size: 11px; text-decoration: none; display: inline-flex; align-items: center;">
-                                                            🗑</a>
+                                                        <button type="button" class="pn-btn" style="height:28px; padding:0 10px; font-size:11.5px;" onclick="promptRenameSnap('<?php echo esc_js($snap['id']); ?>', '<?php echo esc_js($snap['note'] ?? ''); ?>')">Renombrar</button>
+                                                        <button type="button" class="pn-btn" style="height:28px; padding:0 10px; font-size:11.5px;" onclick="downloadSingleSnap('<?php echo esc_js($snap['id']); ?>')">JSON</button>
+                                                        <a href="<?php echo esc_url(wp_nonce_url('?page=prontera-spa&tab=sistema&sub=backups&action=delete_snapshot&snap_id=' . $snap['id'], 'delete_snap_' . $snap['id'])); ?>" onclick="return confirm('¿Eliminar este snapshot del historial?');" class="pn-btn pn-btn--danger" style="height:28px; padding:0 8px;" title="Eliminar">
+                                                            <?php echo Prontera_Admin_UI::icon('trash', 13); ?>
+                                                        </a>
                                                     </div>
                                                     <script>
                                                         if (!window.snapData) window.snapData = {};
@@ -1508,7 +1835,7 @@ class Prontera_Plugin {
         </div>
 
         <!-- Form Oculto para Renombrar Snapshot -->
-        <form id="prontera-rename-snap-form" method="post" action="?page=prontera-spa&tab=backup" style="display: none;">
+        <form id="prontera-rename-snap-form" method="post" action="?page=prontera-spa&tab=sistema&sub=backups" style="display: none;">
             <?php wp_nonce_field('prontera_rename_snapshot_nonce'); ?>
             <input type="hidden" name="prontera_rename_snapshot_action" value="1">
             <input type="hidden" id="prontera_rename_snap_id" name="prontera_rename_snapshot_id" value="">
@@ -1583,22 +1910,25 @@ class Prontera_Plugin {
 
         $tab = sanitize_key($_GET['tab'] ?? 'catalogo');
         $tab_names = [
-            'header'      => 'Header & Logos',
-            'home'        => 'Portada & Inicio',
-            'catalogo'    => 'Catálogo Beta',
-            'pricing'     => 'Precios & Cuotas',
-            'design'      => 'Diseño & Colores',
-            'footer'      => 'Pie de Página',
-            'checkout'    => 'Checkout SPA',
-            'sizechart'   => 'Tabla de Talles',
-            'wholesale'   => 'Modo Mayorista',
-            'videacao'    => 'Módulo Videación',
-            'pixelizado'  => 'Módulo Pixelizado',
-            'nosotros'    => 'Módulo Nosotros',
-            'experiencia' => 'Experiencia SPA',
-            'sistema'     => 'Sistema & Temas',
-            'analytics'   => 'Telemetría',
-            'backup'      => 'Restauración Manual',
+            'header'      => 'Header',
+            'body'        => 'Body',
+            'home'        => 'Portada',
+            'catalogo'    => 'Catálogo SPA',
+            'pricing'     => 'Precios y cuotas',
+            'design'      => 'Estilos y transiciones',
+            'footer'      => 'Footer',
+            'identidad'   => 'Identidad y SEO',
+            'inyectar'    => 'Inyectar código',
+            'checkout'    => 'Checkout Koux',
+            'sizechart'   => 'Tabla de talles',
+            'wholesale'   => 'Portal mayorista',
+            'videacao'    => 'Videacao',
+            'pixelizado'  => 'Pixelizado',
+            'nosotros'    => 'Nosotros',
+            'experiencia' => 'Páginas visibles',
+            'sistema'     => 'Backup y Sistema',
+            'analytics'   => 'Analytics',
+            'backup'      => 'Copias de seguridad',
         ];
         $note = 'Modificación en ' . ($tab_names[$tab] ?? 'Configuración');
 
@@ -2238,6 +2568,11 @@ class Prontera_Plugin {
                 100% { background-position: 120px 0; }
             }
         </style>
+        <?php
+        if (class_exists('Prontera_Admin_UI')) {
+            Prontera_Admin_UI::render_styles();
+        }
+        ?>
         <script>
         window.togglePronteraPicker = function(pickerId) {
             var el = document.getElementById(pickerId);
@@ -2397,20 +2732,23 @@ class Prontera_Plugin {
             if (e && e.preventDefault) e.preventDefault();
 
             var activeForm = document.querySelector('#cb-admin-form') ||
+                             document.querySelector('#prontera-identidad-form') ||
+                             document.querySelector('#prontera-inyectar-form') ||
                              document.querySelector('#prontera-wholesale-form') ||
+                             document.querySelector('#koux-size-chart-admin-form') ||
+                             document.querySelector('#n-admin-form') ||
                              document.querySelector('#prontera-nosotros-form') ||
                              document.querySelector('#px-admin-form') ||
                              document.querySelector('#v-admin-form') ||
-                             document.querySelector('#theme-wizard-form') ||
-                             document.querySelector('.koux-dashboard-content form[action="options.php"]') ||
-                             document.querySelector('.koux-dashboard-content form');
+                             document.querySelector('.koux-dashboard-content form[action="options.php"]');
 
             if (!activeForm) {
-                showPronteraToast('No se encontró formulario de configuración en esta pestaña.', 'error');
+                showPronteraToast('No hay formulario editable en esta vista.', 'error', 'Sin cambios pendientes');
                 return;
             }
 
             var btn = document.getElementById('prontera-global-save-btn');
+            var topBtn = document.getElementById('pn-topbar-save-btn');
             if (btn) {
                 btn.classList.remove('pn-saved');
                 btn.classList.add('pn-saving');
@@ -2421,6 +2759,9 @@ class Prontera_Plugin {
                 if (icon) icon.style.display = 'none';
                 if (spin) spin.style.display = 'inline';
                 if (text) text.textContent = 'Guardando...';
+            }
+            if (topBtn) {
+                topBtn.disabled = true;
             }
 
             if (typeof prepareAdminSubmit === 'function') {
@@ -2466,18 +2807,15 @@ class Prontera_Plugin {
                     var spin = btn.querySelector('.pn-save-spinner');
                     var text = btn.querySelector('.pn-save-text');
                     if (spin) spin.style.display = 'none';
-                    if (icon) {
-                        icon.style.display = 'inline';
-                        icon.textContent = '✓';
-                    }
-                    if (text) text.textContent = '¡Guardado!';
+                    if (icon) icon.style.display = 'inline';
+                    if (text) text.textContent = 'Guardado';
 
                     setTimeout(function() {
                         btn.classList.remove('pn-saved');
-                        if (icon) icon.textContent = '';
-                        if (text) text.textContent = 'Guardar Cambios';
+                        if (text) text.textContent = 'Guardar cambios';
                     }, 2500);
                 }
+                if (topBtn) topBtn.disabled = false;
 
                 var now = new Date();
                 var timeStr = formatPronteraSpanishTime(now);
@@ -2487,13 +2825,13 @@ class Prontera_Plugin {
                     var items = Array.from(pronteraModifiedFeatures);
                     var previewItems = items.slice(0, 3).join(', ');
                     if (items.length > 3) previewItems += ' y ' + (items.length - 3) + ' más';
-                    message = 'Se guardaron los cambios en: ' + previewItems + ' (' + timeStr + ').';
+                    message = 'Guardado en: ' + previewItems + ' (' + timeStr + ')';
                     pronteraModifiedFeatures.clear();
                 } else {
-                    message = 'Todos los cambios fueron guardados y confirmados con éxito (' + timeStr + ').';
+                    message = 'Configuración confirmada (' + timeStr + ')';
                 }
 
-                showPronteraToast(message, 'success', '¡Cambios Guardados Exitosamente!');
+                showPronteraToast(message, 'success', 'Cambios guardados');
             })
             .catch(function(err) {
                 if (btn) {
@@ -2503,13 +2841,11 @@ class Prontera_Plugin {
                     var spin = btn.querySelector('.pn-save-spinner');
                     var text = btn.querySelector('.pn-save-text');
                     if (spin) spin.style.display = 'none';
-                    if (icon) {
-                        icon.style.display = 'inline';
-                        icon.textContent = '!';
-                    }
+                    if (icon) icon.style.display = 'inline';
                     if (text) text.textContent = 'Reintentar';
                 }
-                showPronteraToast('Ocurrió un error al guardar: ' + (err.message || 'Error de red'), 'error');
+                if (topBtn) topBtn.disabled = false;
+                showPronteraToast('No se pudo guardar: ' + (err.message || 'Error de red'), 'error', 'Error al guardar');
             });
         };
 
@@ -2550,9 +2886,10 @@ class Prontera_Plugin {
 
         window.pronteraPurgeGlobalCache = function(btn) {
             if (!btn) btn = document.getElementById('pn-purge-cache-btn');
+            var origHtml = btn ? btn.innerHTML : '';
             if (btn) {
                 btn.disabled = true;
-                btn.innerHTML = '<span>⏳</span> Purgando...';
+                btn.textContent = 'Purgando...';
             }
             var formData = new FormData();
             formData.append('action', 'prontera_purge_cache');
@@ -2567,19 +2904,19 @@ class Prontera_Plugin {
             .then(function(data) {
                 if (btn) {
                     btn.disabled = false;
-                    btn.innerHTML = '<span>✓</span> ¡Caché Purgada!';
+                    btn.textContent = 'Caché purgada';
                     setTimeout(function() {
-                        btn.textContent = 'Purgar caché';
-                    }, 3000);
+                        btn.innerHTML = origHtml || 'Purgar caché';
+                    }, 2600);
                 }
-                showPronteraToast('Caché global purgada exitosamente en LiteSpeed & Hostinger CDN. Los visitantes verán la tienda actualizada.', 'success', '¡Caché Purgada!');
+                showPronteraToast('Caché global purgada en LiteSpeed, Hostinger CDN y transients SPA', 'success', 'Caché purgada');
             })
             .catch(function(err) {
                 if (btn) {
                     btn.disabled = false;
-                    btn.textContent = 'Purgar caché';
+                    btn.innerHTML = origHtml || 'Purgar caché';
                 }
-                showPronteraToast('Error al conectar para purgar la caché.', 'error');
+                showPronteraToast('Error de conexión al purgar la caché', 'error', 'Error al purgar');
             });
         };
 
@@ -2631,10 +2968,10 @@ private static function render_size_chart_tab($opts) {
             <div class="koux-split-container">
                 <div class="koux-controls-column">
                     <div class="card">
-                        <h2>📐 Tabla de Talles — Configuración</h2>
-                        <p style="color:#94a3b8;font-size:13px;margin-bottom:20px;">
-                           Asigná una guía de talles (Masculina, Femenina/Ramona o personalizada) a cada categoría de producto. 
-                           Si una categoría tiene una guía configurada, se mostrará el botón en la ficha individual y modal del producto.
+                        <h2>Tabla de talles</h2>
+                        <p style="color:var(--pn-text-2);font-size:13px;margin-bottom:20px;">
+                           Asigná una guía de talles (Masculina, Femenina/Ramona o personalizada) a cada categoría de producto.
+                           Si una categoría tiene guía configurada, se muestra el botón en la ficha del producto.
                         </p>
 
                         <h3>Personalización del Botón</h3>
@@ -3936,18 +4273,14 @@ private static function render_size_chart_tab($opts) {
         ?>
         <div class="koux-split-container">
             <div class="koux-controls-column">
-                <div class="card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:24px;">
-                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px;">
-                        <h2 style="margin:0; font-size:20px; font-weight: 600; color:#fff; display:flex; align-items:center; gap:8px;">
-                            <span>🏬</span> Portal Mayorista B2B (Prontera SPA)
-                        </h2>
-                        <span style="background:#374151; color:#93c5fd; padding:3px 10px; border-radius:6px; font-size:11px; font-weight:700; border:1px solid #4b5563;">
-                            SPA V1.9
-                        </span>
+                <div class="card">
+                    <div class="pn-card-header">
+                        <div>
+                            <h2 class="pn-card-title" style="font-size:16px;"><?php echo Prontera_Admin_UI::icon('building', 16); ?> Portal mayorista B2B</h2>
+                            <p class="pn-card-sub">Precios mayoristas, banner superior, botón de asesor directo en header y enlaces del catálogo B2B</p>
+                        </div>
+                        <?php echo Prontera_Admin_UI::scope_badge('both'); ?>
                     </div>
-                    <p style="color:#94a3b8; font-size:13px; margin-bottom:24px; line-height:1.6;">
-                        Controla de forma 100% personalizada los precios mayoristas, banner superior, reemplazo del carrito en header por botón de comunicación/asesor directo, y enlaces de catálogo.
-                    </p>
 
                     <form id="prontera-wholesale-form" method="post" action="options.php">
                         <?php settings_fields(self::SPA_OPT_GROUP); ?>
@@ -4037,23 +4370,65 @@ private static function render_size_chart_tab($opts) {
                                     </td>
                                 </tr>
                                 <tr>
-                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_advisor_display">Modo de Visualización</label></th>
+                                    <th scope="row" style="padding:10px 0; color:var(--pn-text-2); font-size:12.5px;"><label for="wholesale_advisor_display">Modo de visualización</label></th>
                                     <td style="padding:10px 0;">
-                                        <select name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_advisor_display]" id="wholesale_advisor_display" style="background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px;" onchange="updateWSPreview()">
-                                            <option value="icon_text" <?php selected($adv_display, 'icon_text'); ?>>Icono + Texto (Recomendado)</option>
-                                            <option value="icon_only" <?php selected($adv_display, 'icon_only'); ?>>Solo Icono (Compacto)</option>
-                                            <option value="text_only" <?php selected($adv_display, 'text_only'); ?>>Solo Texto</option>
-                                        </select>
+                                        <?php
+                                        echo Prontera_Admin_UI::render_visual_select([
+                                            'name'     => self::SPA_OPT_KEY . '[wholesale_advisor_display]',
+                                            'id'       => 'wholesale_advisor_display',
+                                            'value'    => $adv_display,
+                                            'cols'     => 3,
+                                            'onchange' => 'updateWSPreview()',
+                                            'options'  => [
+                                                'icon_text' => [
+                                                    'title'   => 'Ícono y texto',
+                                                    'sub'     => 'Recomendado',
+                                                    'preview' => '<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:#ededed;color:#0f0f10;font-size:10px;font-weight:500;">' . Prontera_Admin_UI::icon('users', 11) . 'Asesor</span>',
+                                                ],
+                                                'icon_only' => [
+                                                    'title'   => 'Solo ícono',
+                                                    'sub'     => 'Compacto',
+                                                    'preview' => '<span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:999px;background:#ededed;color:#0f0f10;">' . Prontera_Admin_UI::icon('users', 13) . '</span>',
+                                                ],
+                                                'text_only' => [
+                                                    'title'   => 'Solo texto',
+                                                    'sub'     => 'Tipográfico',
+                                                    'preview' => '<span style="display:inline-flex;align-items:center;padding:4px 9px;border-radius:6px;border:1px solid rgba(237,237,237,0.2);color:#ededed;font-size:10px;font-weight:500;">Asesor B2B</span>',
+                                                ],
+                                            ],
+                                        ]);
+                                        ?>
                                     </td>
                                 </tr>
                                 <tr>
-                                    <th scope="row" style="padding:10px 0; color:#e2e8f0; font-size:13px;"><label for="wholesale_advisor_icon">Icono de Comunicación</label></th>
+                                    <th scope="row" style="padding:10px 0; color:var(--pn-text-2); font-size:12.5px;"><label for="wholesale_advisor_icon">Ícono de comunicación</label></th>
                                     <td style="padding:10px 0;">
-                                        <select name="<?php echo esc_attr(self::SPA_OPT_KEY); ?>[wholesale_advisor_icon]" id="wholesale_advisor_icon" style="background:#0c0d18; border:1px solid rgba(255,255,255,0.15); color:#fff; padding:6px 10px; border-radius:6px;" onchange="updateWSPreview()">
-                                            <option value="whatsapp" <?php selected($adv_icon, 'whatsapp'); ?>>🟢 WhatsApp (Logo Oficial)</option>
-                                            <option value="chat" <?php selected($adv_icon, 'chat'); ?>>💬 Burbuja de Conversación</option>
-                                            <option value="support" <?php selected($adv_icon, 'support'); ?>>🎧 Soporte / Headset</option>
-                                        </select>
+                                        <?php
+                                        echo Prontera_Admin_UI::render_visual_select([
+                                            'name'     => self::SPA_OPT_KEY . '[wholesale_advisor_icon]',
+                                            'id'       => 'wholesale_advisor_icon',
+                                            'value'    => $adv_icon,
+                                            'cols'     => 3,
+                                            'onchange' => 'updateWSPreview()',
+                                            'options'  => [
+                                                'whatsapp' => [
+                                                    'title'   => 'WhatsApp',
+                                                    'sub'     => 'Símbolo directo',
+                                                    'preview' => '<span style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;background:rgba(52,211,153,0.14);border:1px solid rgba(52,211,153,0.35);color:#34d399;font-size:11px;font-weight:600;font-family:var(--pn-mono);">WA</span>',
+                                                ],
+                                                'chat' => [
+                                                    'title'   => 'Conversación',
+                                                    'sub'     => 'Burbuja limpia',
+                                                    'preview' => '<span style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;background:var(--pn-bg-raised);border:1px solid var(--pn-border-strong);color:var(--pn-text);">' . Prontera_Admin_UI::icon('activity', 14) . '</span>',
+                                                ],
+                                                'support' => [
+                                                    'title'   => 'Soporte',
+                                                    'sub'     => 'Atención directa',
+                                                    'preview' => '<span style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:8px;background:var(--pn-bg-raised);border:1px solid var(--pn-border-strong);color:var(--pn-text);">' . Prontera_Admin_UI::icon('users', 14) . '</span>',
+                                                ],
+                                            ],
+                                        ]);
+                                        ?>
                                     </td>
                                 </tr>
                                 <tr>

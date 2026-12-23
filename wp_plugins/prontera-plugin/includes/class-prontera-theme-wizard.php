@@ -629,8 +629,8 @@ class Prontera_Theme_Wizard {
                             </p>
                         </div>
                         <div>
-                            <button type="button" onclick="openThemeWizard()" style="background: #2563eb; color: #fff; border: 1px solid #1d4ed8; border-radius: 6px; padding: 10px 20px; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05); transition: background 0.15s;">
-                                <span>🪄</span> Abrir Asistente Wizard (Paso a Paso)
+                            <button type="button" onclick="openThemeWizard()" class="pn-btn pn-btn--primary">
+                                <?php echo Prontera_Admin_UI::icon('palette', 14); ?> Abrir asistente de temas
                             </button>
                         </div>
                     </div>
@@ -713,42 +713,41 @@ class Prontera_Theme_Wizard {
                                     </div>
                                 </div>
 
-                                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.06);">
+                                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--pn-border);">
                                     <?php if (!$is_active): ?>
-                                        <form method="post" action="?page=prontera-spa&tab=themewizard" style="margin: 0; flex: 1;">
+                                        <form method="post" action="?page=prontera-spa&tab=body&sub=estilos" style="margin: 0; flex: 1;">
                                             <?php wp_nonce_field('prontera_theme_wizard_nonce'); ?>
                                             <input type="hidden" name="prontera_theme_action" value="apply_theme">
                                             <input type="hidden" name="theme_id" value="<?php echo esc_attr($tid); ?>">
-                                            <button type="submit" style="width: 100%; background: #00d4aa; color: #000; border: none; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 600; cursor: pointer;">
-                                                Activar Tema
+                                            <button type="submit" class="pn-btn pn-btn--primary" style="width: 100%; justify-content: center;">
+                                                Activar tema
                                             </button>
                                         </form>
                                     <?php else: ?>
-                                        <button type="button" disabled style="flex: 1; background: rgba(0,212,170,0.15); color: #00d4aa; border: 1px solid #00d4aa; border-radius: 8px; padding: 8px 12px; font-size: 12px; font-weight: 600;">
-                                            ✓ En Uso Activo
+                                        <button type="button" disabled class="pn-btn" style="flex: 1; justify-content: center; border-color: var(--pn-accent-border); color: var(--pn-accent);">
+                                            <?php echo Prontera_Admin_UI::icon('check', 13); ?> Activo
                                         </button>
                                     <?php endif; ?>
 
-                                    <button type="button" onclick="openThemeWizard('<?php echo esc_js($tid); ?>')" style="background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid #a855f7; border-radius: 8px; padding: 8px 10px; font-size: 12px; font-weight: 700; cursor: pointer;" title="Editar o personalizar en el Wizard">
-                                        ✏Editar
+                                    <button type="button" onclick="openThemeWizard('<?php echo esc_js($tid); ?>')" class="pn-btn" title="Editar en el asistente">
+                                        Editar
                                     </button>
 
-                                    <form method="post" action="?page=prontera-spa&tab=themewizard" style="margin: 0;">
+                                    <form method="post" action="?page=prontera-spa&tab=body&sub=estilos" style="margin: 0;">
                                         <?php wp_nonce_field('prontera_theme_wizard_nonce'); ?>
                                         <input type="hidden" name="prontera_theme_action" value="duplicate_theme">
                                         <input type="hidden" name="theme_id" value="<?php echo esc_attr($tid); ?>">
-                                        <button type="submit" style="background: #1e293b; color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 8px 10px; font-size: 12px; font-weight: 600; cursor: pointer;" title="Duplicar como editable">
-                                            📋 Clonar
-                                        </button>
+                                        <button type="submit" class="pn-btn" title="Clonar preset">Clonar</button>
                                     </form>
 
                                     <?php if (empty($theme['is_builtin'])): ?>
-                                        <form method="post" action="?page=prontera-spa&tab=themewizard" style="margin: 0;" onsubmit="return confirm('¿Eliminar este tema personalizado?');">
+                                        <form method="post" action="?page=prontera-spa&tab=body&sub=estilos" style="margin: 0;" onsubmit="return confirm('¿Eliminar este tema personalizado?');">
                                             <?php wp_nonce_field('prontera_theme_wizard_nonce'); ?>
                                             <input type="hidden" name="prontera_theme_action" value="delete_theme">
                                             <input type="hidden" name="theme_id" value="<?php echo esc_attr($tid); ?>">
-                                            <button type="submit" style="background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); border-radius: 8px; padding: 8px 10px; font-size: 12px; cursor: pointer;">
-                                                🗑</button>
+                                            <button type="submit" class="pn-btn pn-btn--danger" title="Eliminar tema">
+                                                <?php echo Prontera_Admin_UI::icon('trash', 13); ?>
+                                            </button>
                                         </form>
                                     <?php endif; ?>
                                 </div>
@@ -913,7 +912,7 @@ class Prontera_Theme_Wizard {
                     </div>
                 </div>
 
-                <form method="post" action="?page=prontera-spa&tab=themewizard" id="theme-wizard-form">
+                <form method="post" action="?page=prontera-spa&tab=body&sub=estilos" id="theme-wizard-form">
                     <?php wp_nonce_field('prontera_theme_wizard_nonce'); ?>
                     <input type="hidden" name="prontera_theme_action" value="save_wizard_theme">
                     <input type="hidden" name="wizard_editing_id" value="">

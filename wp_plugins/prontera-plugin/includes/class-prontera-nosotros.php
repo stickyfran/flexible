@@ -2419,7 +2419,7 @@ class Prontera_Nosotros {
                 $opts = Prontera_Plugin::get_spa_options();
                 $opts['nosotros_instances'] = $instances;
                 update_option(Prontera_Plugin::SPA_OPT_KEY, $opts);
-                echo '<script>window.location.href="admin.php?page=prontera-spa&tab=nosotros";</script>';
+                echo '<script>window.location.href="admin.php?page=prontera-spa&tab=body&sub=paginas&page_mod=nosotros";</script>';
                 exit;
             }
         }
@@ -2437,7 +2437,7 @@ class Prontera_Nosotros {
                 $opts = Prontera_Plugin::get_spa_options();
                 $opts['nosotros_instances'] = $instances;
                 update_option(Prontera_Plugin::SPA_OPT_KEY, $opts);
-                echo '<script>window.location.href="admin.php?page=prontera-spa&tab=nosotros&instance=' . esc_js($new_id) . '";</script>';
+                echo '<script>window.location.href="admin.php?page=prontera-spa&tab=body&sub=paginas&page_mod=nosotros&instance=' . esc_js($new_id) . '";</script>';
                 exit;
             }
         }
@@ -2564,18 +2564,18 @@ class Prontera_Nosotros {
 
         <div class="n-admin-container">
             <!-- Header -->
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; border-bottom:1px solid #374151; padding-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; border-bottom:1px solid var(--pn-border); padding-bottom:14px;">
                 <div>
-                    <h2 style="margin:0; color:#f3f4f6; font-size:20px; display:flex; align-items:center; gap:10px;">
-                        <span>👥</span> Módulo Nosotros — Presentación Institucional, Manifiesto & Equipo
+                    <h2 style="margin:0; color:var(--pn-text); font-size:16px; font-weight:500; display:flex; align-items:center; gap:8px;">
+                        <?php echo Prontera_Admin_UI::icon('users', 16); ?> Nosotros — Presentación, manifiesto y equipo
                     </h2>
-                    <p style="margin:4px 0 0 0; color:#9ca3af; font-size:13px;">
-                        Ruta virtual: <code style="background:#111827; color:#38bdf8; border:1px solid #374151; padding:2px 8px; border-radius:4px;"><?php echo esc_html('/prontera_nosotros' . ($active_id !== 'default' ? '?id=' . $active_id : '')); ?></code>
+                    <p style="margin:4px 0 0 0; color:var(--pn-text-2); font-size:12.5px;">
+                        Ruta virtual: <span class="pn-code-pill"><?php echo esc_html('/prontera_nosotros' . ($active_id !== 'default' ? '?id=' . $active_id : '')); ?></span>
                     </p>
                 </div>
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <a href="<?php echo esc_url($view_url); ?>" target="_blank" style="background:#2563eb; color:#ffffff; padding:8px 16px; border-radius:6px; font-weight:600; font-size:12px; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                        <span>🔗</span> Ver Nosotros en Vivo
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <a href="<?php echo esc_url($view_url); ?>" target="_blank" class="pn-btn">
+                        <?php echo Prontera_Admin_UI::icon('external-link', 14); ?> Ver página en vivo
                     </a>
                 </div>
             </div>
@@ -2583,28 +2583,26 @@ class Prontera_Nosotros {
             <!-- Instance Selector Bar -->
             <div class="n-nav-bar">
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <span style="font-size:11px; font-weight:700; color:#9ca3af; text-transform:uppercase; margin-right:4px;">📂 Páginas Nosotros:</span>
+                    <span style="font-size:12px; font-weight:500; color:var(--pn-text-3); margin-right:4px;">Páginas:</span>
                     <?php foreach ($instances as $inst_key => $inst_data): 
                         $is_act = ($active_id === $inst_key);
                         $cnt = count($inst_data['nosotros_team_members'] ?? []);
                     ?>
-                        <a href="admin.php?page=prontera-spa&tab=nosotros&instance=<?php echo esc_attr($inst_key); ?>" style="display:inline-flex; align-items:center; gap:6px; padding:6px 14px; border-radius:6px; font-size:12px; font-weight:600; text-decoration:none; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease; <?php echo $is_act ? 'background:#2563eb; color:#ffffff; border:1px solid #2563eb;' : 'background:#1f2937; color:#9ca3af; border:1px solid #374151;'; ?>">
-                            👥 <?php echo esc_html($inst_data['title'] ?? $inst_key); ?>
-                            <span style="background:<?php echo $is_act ? '#1d4ed8' : '#374151'; ?>; color:<?php echo $is_act ? '#ffffff' : '#d1d5db'; ?>; font-size:10px; padding:2px 6px; border-radius:4px; font-weight:700;"><?php echo $cnt; ?> miembros</span>
+                        <a href="admin.php?page=prontera-spa&tab=body&sub=paginas&page_mod=nosotros&instance=<?php echo esc_attr($inst_key); ?>" class="pn-subtab<?php echo $is_act ? ' is-active' : ''; ?>" style="border:1px solid <?php echo $is_act ? 'var(--pn-border-strong)' : 'var(--pn-border)'; ?>;">
+                            <span><?php echo esc_html($inst_data['title'] ?? $inst_key); ?></span>
+                            <span class="pn-subtab-meta"><?php echo $cnt; ?></span>
                         </a>
                     <?php endforeach; ?>
                 </div>
 
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                    <button type="button" onclick="nCreateNewInstance()" style="background:#2563eb; color:#fff; border:1px solid #2563eb; border-radius:6px; padding:7px 14px; font-weight:600; font-size:12px; cursor:pointer;">
-                        ➕ Nueva Página Nosotros
-                    </button>
-                    <button type="button" onclick="nCopyShortcode('<?php echo esc_js($active_id); ?>')" style="background:#1f2937; color:#d1d5db; border:1px solid #374151; border-radius:6px; padding:7px 12px; font-weight:600; font-size:12px; cursor:pointer;">
-                        📋 Shortcode
+                    <button type="button" onclick="nCreateNewInstance()" class="pn-btn pn-btn--primary">Nueva página</button>
+                    <button type="button" onclick="nCopyShortcode('<?php echo esc_js($active_id); ?>')" class="pn-btn">
+                        <?php echo Prontera_Admin_UI::icon('copy', 13); ?> Shortcode
                     </button>
                     <?php if ($active_id !== 'default'): ?>
-                        <button type="button" onclick="nDeleteCurrentInstance('<?php echo esc_js($active_id); ?>')" style="background:#dc2626; color:#fff; border:1px solid #dc2626; border-radius:6px; padding:7px 12px; font-weight:600; font-size:12px; cursor:pointer;">
-                            🗑Eliminar
+                        <button type="button" onclick="nDeleteCurrentInstance('<?php echo esc_js($active_id); ?>')" class="pn-btn pn-btn--danger">
+                            <?php echo Prontera_Admin_UI::icon('trash', 13); ?> Eliminar
                         </button>
                     <?php endif; ?>
                 </div>
@@ -2619,13 +2617,13 @@ class Prontera_Nosotros {
                 var title = prompt("Ingresá el Título de la página:", "Nosotros " + slug);
                 if (title === null) return;
                 var nonce = "<?php echo wp_create_nonce('create_n_inst'); ?>";
-                window.location.href = 'admin.php?page=prontera-spa&tab=nosotros&action=create_nosotros_instance&new_id=' + encodeURIComponent(slug) + '&new_title=' + encodeURIComponent(title) + '&_wpnonce=' + nonce;
+                window.location.href = 'admin.php?page=prontera-spa&tab=body&sub=paginas&page_mod=nosotros&action=create_nosotros_instance&new_id=' + encodeURIComponent(slug) + '&new_title=' + encodeURIComponent(title) + '&_wpnonce=' + nonce;
             }
 
             function nDeleteCurrentInstance(instId) {
-                if (confirm('¿Estás seguro de eliminar la página de Nosotros "' + instId + '"? Esta acción no se puede deshacer.')) {
+                if (confirm('¿Eliminar la página de Nosotros "' + instId + '"? Esta acción no se puede deshacer.')) {
                     var nonce = "<?php echo wp_create_nonce('delete_n_inst_'); ?>" + instId;
-                    window.location.href = 'admin.php?page=prontera-spa&tab=nosotros&action=delete_nosotros_instance&instance=' + encodeURIComponent(instId) + '&_wpnonce=' + nonce;
+                    window.location.href = 'admin.php?page=prontera-spa&tab=body&sub=paginas&page_mod=nosotros&action=delete_nosotros_instance&instance=' + encodeURIComponent(instId) + '&_wpnonce=' + nonce;
                 }
             }
 
@@ -2654,10 +2652,10 @@ class Prontera_Nosotros {
                     <div>
                         <!-- Subtabs Navigation -->
                         <div class="n-subtabs-nav">
-                            <button type="button" class="n-subtab-btn active" data-tab="content">🎛1. Manifiesto & Video</button>
-                            <button type="button" class="n-subtab-btn" data-tab="team">👥 2. Integrantes & Equipo (<span id="n-team-count"><?php echo count($team); ?></span>)</button>
-                            <button type="button" class="n-subtab-btn" data-tab="layout">📐 3. Disposición & Estilos</button>
-                            <button type="button" class="n-subtab-btn" data-tab="colors">4. Paleta de Colores</button>
+                            <button type="button" class="n-subtab-btn active" data-tab="content">1. Manifiesto y video</button>
+                            <button type="button" class="n-subtab-btn" data-tab="team">2. Equipo (<span id="n-team-count"><?php echo count($team); ?></span>)</button>
+                            <button type="button" class="n-subtab-btn" data-tab="layout">3. Disposición y estilos</button>
+                            <button type="button" class="n-subtab-btn" data-tab="colors">4. Paleta de colores</button>
                         </div>
 
                         <!-- ─── SUB-TAB 1: MANIFIESTO & VIDEO ─── -->

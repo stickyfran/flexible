@@ -547,85 +547,67 @@ class Prontera_Analytics {
             <?php endif; ?>
 
             <!-- Cabecera y Filtros -->
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:24px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:16px; margin-bottom:20px;">
                 <div>
-                    <h2 style="color:#ffffff; font-size:22px; margin:0 0 6px 0; font-weight: 600; display:flex; align-items:center; gap:10px;">
-                        <span>📊</span> Telemetría de Marca & Interacciones (Prontera SPA)
-                        <span style="font-size:11px; background:#374151; color:#f59e0b; border:1px solid #4b5563; padding:2px 8px; border-radius:4px; font-weight:700;">EN VIVO</span>
+                    <h2 style="color:var(--pn-text); font-size:16px; margin:0 0 4px 0; font-weight:500; display:flex; align-items:center; gap:8px;">
+                        <?php echo Prontera_Admin_UI::icon('bar-chart', 16); ?> Telemetría e interacciones
+                        <span class="pn-pill pn-pill--ok"><span class="pn-status-dot" style="margin-right:2px;"></span>En vivo</span>
                     </h2>
-                    <p style="color:#94a3b8; margin:0; font-size:13px;">Métricas de tráfico, visualización de camperas, comportamiento de compra y geolocalización.</p>
+                    <p style="color:var(--pn-text-2); margin:0; font-size:12.5px;">Tráfico, visualizaciones de productos, conversión y ubicación de visitas.</p>
                 </div>
 
-                <div style="display:flex; gap:10px; align-items:center;">
+                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
                     <!-- Rango de fecha -->
-                    <div style="background:#111827; border:1px solid #374151; border-radius:6px; padding:3px; display:inline-flex;">
-                        <button type="button" class="koux-range-btn" data-range="today" style="background:transparent; color:#9ca3af; border:none; padding:6px 14px; border-radius:4px; font-size:12px; font-weight:500; cursor:pointer;">Hoy</button>
-                        <button type="button" class="koux-range-btn" data-range="7d" style="background:transparent; color:#9ca3af; border:none; padding:6px 14px; border-radius:4px; font-size:12px; font-weight:500; cursor:pointer;">7 Días</button>
-                        <button type="button" class="koux-range-btn active" data-range="30d" style="background:#2563eb; color:#ffffff; border:none; padding:6px 14px; border-radius:4px; font-size:12px; font-weight:600; cursor:pointer;">30 Días</button>
-                        <button type="button" class="koux-range-btn" data-range="all" style="background:transparent; color:#9ca3af; border:none; padding:6px 14px; border-radius:4px; font-size:12px; font-weight:500; cursor:pointer;">Todo</button>
+                    <div style="background:var(--pn-bg-page); border:1px solid var(--pn-border); border-radius:8px; padding:3px; display:inline-flex; gap:2px;">
+                        <button type="button" class="koux-range-btn" data-range="today" style="background:transparent; color:var(--pn-text-2); border:none; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:400; cursor:pointer;">Hoy</button>
+                        <button type="button" class="koux-range-btn" data-range="7d" style="background:transparent; color:var(--pn-text-2); border:none; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:400; cursor:pointer;">7 días</button>
+                        <button type="button" class="koux-range-btn active" data-range="30d" style="background:var(--pn-primary-bg); color:var(--pn-primary-ink); border:none; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:500; cursor:pointer;">30 días</button>
+                        <button type="button" class="koux-range-btn" data-range="all" style="background:transparent; color:var(--pn-text-2); border:none; padding:5px 12px; border-radius:6px; font-size:12px; font-weight:400; cursor:pointer;">Todo</button>
                     </div>
 
                     <!-- Botón Exportar CSV -->
-                    <a href="<?php echo admin_url('admin-ajax.php?action=koux_spa_export_csv'); ?>" target="_blank" style="background:#374151; color:#f9fafb; border:1px solid #4b5563; padding:6px 14px; border-radius:6px; font-size:12px; font-weight:600; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
-                        <span>📥</span> Exportar CSV
+                    <a href="<?php echo admin_url('admin-ajax.php?action=koux_spa_export_csv'); ?>" target="_blank" class="pn-btn">
+                        <?php echo Prontera_Admin_UI::icon('download', 14); ?> Exportar CSV
                     </a>
                 </div>
             </div>
 
             <!-- Fila de Tarjetas KPI -->
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:16px; margin-bottom:24px;">
-                <div class="koux-stat-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:18px;">
-                    <div style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px; display:flex; justify-content:space-between;">
-                        <span>👥 Sesiones Únicas</span>
-                        <span style="color:#2563eb;">●</span>
-                    </div>
-                    <div id="kpi-sessions" style="font-size:28px; font-weight: 600; color:#ffffff;">—</div>
-                    <div style="font-size:11px; color:#64748b; margin-top:4px;">Visitantes en el período</div>
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:12px; margin-bottom:20px;">
+                <div class="koux-stat-card" style="padding:16px;">
+                    <div style="font-size:12px; font-weight:500; color:var(--pn-text-2); margin-bottom:6px;">Sesiones únicas</div>
+                    <div id="kpi-sessions" style="font-size:26px; font-weight:500; color:var(--pn-text); font-variant-numeric:tabular-nums;">—</div>
+                    <div style="font-size:11.5px; color:var(--pn-text-3); margin-top:4px;">Visitantes en el período</div>
                 </div>
 
-                <div class="koux-stat-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:18px;">
-                    <div style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px; display:flex; justify-content:space-between;">
-                        <span>👁Vistas de Camperas</span>
-                        <span style="color:#38bdf8;">●</span>
-                    </div>
-                    <div id="kpi-product-views" style="font-size:28px; font-weight: 600; color:#38bdf8;">—</div>
-                    <div style="font-size:11px; color:#64748b; margin-top:4px;">Aperturas del visor lateral</div>
+                <div class="koux-stat-card" style="padding:16px;">
+                    <div style="font-size:12px; font-weight:500; color:var(--pn-text-2); margin-bottom:6px;">Vistas de productos</div>
+                    <div id="kpi-product-views" style="font-size:26px; font-weight:500; color:var(--pn-text); font-variant-numeric:tabular-nums;">—</div>
+                    <div style="font-size:11.5px; color:var(--pn-text-3); margin-top:4px;">Aperturas del visor</div>
                 </div>
 
-                <div class="koux-stat-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:18px;">
-                    <div style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px; display:flex; justify-content:space-between;">
-                        <span>Agregados al Carrito</span>
-                        <span style="color:#f59e0b;">●</span>
-                    </div>
-                    <div id="kpi-add-to-cart" style="font-size:28px; font-weight: 600; color:#f59e0b;">—</div>
-                    <div id="kpi-cart-rate" style="font-size:11px; color:#64748b; margin-top:4px;">Tasa de conversión: —%</div>
+                <div class="koux-stat-card" style="padding:16px;">
+                    <div style="font-size:12px; font-weight:500; color:var(--pn-text-2); margin-bottom:6px;">Agregados al carrito</div>
+                    <div id="kpi-add-to-cart" style="font-size:26px; font-weight:500; color:var(--pn-accent); font-variant-numeric:tabular-nums;">—</div>
+                    <div id="kpi-cart-rate" style="font-size:11.5px; color:var(--pn-text-3); margin-top:4px; font-variant-numeric:tabular-nums;">Conversión: —%</div>
                 </div>
 
-                <div class="koux-stat-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:18px;">
-                    <div style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px; display:flex; justify-content:space-between;">
-                        <span>💳 Checkouts Iniciados</span>
-                        <span style="color:#a855f7;">●</span>
-                    </div>
-                    <div id="kpi-checkouts" style="font-size:28px; font-weight: 600; color:#a855f7;">—</div>
-                    <div style="font-size:11px; color:#64748b; margin-top:4px;">Intenciones de compra</div>
+                <div class="koux-stat-card" style="padding:16px;">
+                    <div style="font-size:12px; font-weight:500; color:var(--pn-text-2); margin-bottom:6px;">Checkouts iniciados</div>
+                    <div id="kpi-checkouts" style="font-size:26px; font-weight:500; color:var(--pn-text); font-variant-numeric:tabular-nums;">—</div>
+                    <div style="font-size:11.5px; color:var(--pn-text-3); margin-top:4px;">Intenciones de compra</div>
                 </div>
 
-                <div class="koux-stat-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:18px;">
-                    <div style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px; display:flex; justify-content:space-between;">
-                        <span>⏱Tiempo en Ficha</span>
-                        <span style="color:#10b981;">●</span>
-                    </div>
-                    <div id="kpi-avg-time" style="font-size:28px; font-weight: 600; color:#10b981;">—</div>
-                    <div style="font-size:11px; color:#64748b; margin-top:4px;">Promedio mirando fotos/talles</div>
+                <div class="koux-stat-card" style="padding:16px;">
+                    <div style="font-size:12px; font-weight:500; color:var(--pn-text-2); margin-bottom:6px;">Tiempo en ficha</div>
+                    <div id="kpi-avg-time" style="font-size:26px; font-weight:500; color:var(--pn-text); font-variant-numeric:tabular-nums;">—</div>
+                    <div style="font-size:11.5px; color:var(--pn-text-3); margin-top:4px;">Promedio de lectura</div>
                 </div>
 
-                <div class="koux-stat-card" style="background:#1f2937; border:1px solid #374151; border-radius:8px; padding:18px;">
-                    <div style="font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; margin-bottom:6px; display:flex; justify-content:space-between;">
-                        <span>Pedidos / Ventas</span>
-                        <span style="color:#ec4899;">●</span>
-                    </div>
-                    <div id="kpi-purchases" style="font-size:28px; font-weight: 600; color:#ec4899;">—</div>
-                    <div id="kpi-revenue" style="font-size:11px; color:#64748b; margin-top:4px;">Facturación: $0</div>
+                <div class="koux-stat-card" style="padding:16px;">
+                    <div style="font-size:12px; font-weight:500; color:var(--pn-text-2); margin-bottom:6px;">Pedidos</div>
+                    <div id="kpi-purchases" style="font-size:26px; font-weight:500; color:var(--pn-ok); font-variant-numeric:tabular-nums;">—</div>
+                    <div id="kpi-revenue" style="font-size:11.5px; color:var(--pn-text-3); margin-top:4px; font-variant-numeric:tabular-nums;">Facturación: $0</div>
                 </div>
             </div>
 
