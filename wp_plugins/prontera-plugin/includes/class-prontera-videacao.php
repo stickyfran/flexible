@@ -1807,6 +1807,9 @@ class Prontera_Videacao {
                     </p>
                 </div>
                 <div style="display:flex; align-items:center; gap:8px;">
+                    <a href="admin.php?page=prontera-spa&tab=header&sub=menus" class="pn-btn" title="Activar, ocultar o reordenar en el menú">
+                        <?php echo Prontera_Admin_UI::icon('menu', 14); ?> Visibilidad en menú
+                    </a>
                     <a href="<?php echo esc_url($view_url); ?>" target="_blank" class="pn-btn">
                         <?php echo Prontera_Admin_UI::icon('external-link', 14); ?> Ver slider en vivo
                     </a>

@@ -458,6 +458,8 @@ class Prontera_Admin_UI {
             'copy'          => '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
             'trash'         => '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
             'activity'      => '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+            'info'          => '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+            'plus'          => '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
             'x'             => '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
         ];
         $d = $paths[$name] ?? $paths['sliders'];
@@ -1591,6 +1593,109 @@ class Prontera_Admin_UI {
             .pn-pill--ok { background: var(--pn-ok-soft); border-color: rgba(52,211,153,0.28); color: var(--pn-ok); }
             .pn-pill--warn { background: var(--pn-warn-soft); border-color: rgba(245,158,11,0.28); color: var(--pn-warn); }
 
+            /* ─── Dual-Device Live Header Preview & Segmented Visibility Control ─── */
+            .pn-nav-preview-grid {
+                display: grid;
+                grid-template-columns: 1.5fr 1fr;
+                gap: 12px;
+                margin-bottom: 18px;
+            }
+            @media (max-width: 900px) { .pn-nav-preview-grid { grid-template-columns: 1fr; } }
+            .pn-nav-preview-box {
+                background: var(--pn-bg-page);
+                border: 1px solid var(--pn-border);
+                border-radius: 10px;
+                padding: 12px 14px;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+            }
+            .pn-nav-preview-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                font-size: 11.5px;
+                color: var(--pn-text-2);
+            }
+            .pn-nav-preview-bar {
+                background: var(--pn-bg-sidebar);
+                border: 1px solid var(--pn-border);
+                border-radius: 8px;
+                padding: 8px 12px;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                overflow-x: auto;
+                scrollbar-width: none;
+                min-height: 40px;
+            }
+            .pn-nav-preview-bar::-webkit-scrollbar { display: none; }
+            .pn-nav-pv-logo {
+                font-size: 11px;
+                font-weight: 600;
+                color: var(--pn-text);
+                padding: 3px 8px;
+                border-radius: 5px;
+                background: var(--pn-bg-raised);
+                border: 1px solid var(--pn-border-strong);
+                white-space: nowrap;
+                flex-shrink: 0;
+            }
+            .pn-nav-pv-pill {
+                font-size: 11px;
+                font-weight: 400;
+                color: var(--pn-text-2);
+                padding: 3px 9px;
+                border-radius: 5px;
+                border: 1px solid transparent;
+                white-space: nowrap;
+                flex-shrink: 0;
+            }
+            .pn-nav-pv-pill.is-initial {
+                color: var(--pn-text);
+                background: var(--pn-accent-soft);
+                border-color: var(--pn-accent-border);
+                font-weight: 500;
+            }
+            .pn-nav-pv-cart {
+                margin-left: auto;
+                font-size: 10.5px;
+                color: var(--pn-text-2);
+                padding: 3px 8px;
+                border-radius: 5px;
+                border: 1px solid var(--pn-border);
+                white-space: nowrap;
+                flex-shrink: 0;
+            }
+            .pn-vis-seg {
+                display: inline-flex;
+                background: var(--pn-bg-sidebar);
+                border: 1px solid var(--pn-border);
+                border-radius: 6px;
+                padding: 2px;
+                gap: 2px;
+            }
+            .pn-vis-btn {
+                height: 24px;
+                padding: 0 7px;
+                border-radius: 4px;
+                border: none;
+                background: transparent;
+                color: var(--pn-text-3);
+                font-size: 11px;
+                font-weight: 500;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                gap: 3px;
+                transition: background-color 140ms var(--pn-ease), color 140ms var(--pn-ease);
+            }
+            .pn-vis-btn:hover { color: var(--pn-text); }
+            .pn-vis-btn.is-active {
+                background: var(--pn-bg-raised);
+                color: var(--pn-accent);
+            }
+
             /* ─── Responsive Móvil (Sidebar como Drawer) ─── */
             .pn-mobile-close-btn {
                 display: none;
@@ -2436,11 +2541,13 @@ class Prontera_Admin_UI {
                         </tr>
                     </thead>
                     <tbody>
-                        <tr><td><span class="pn-code-pill">GET / POST</span></td><td><code>/settings</code></td><td>Lectura y actualización de opciones SPA</td></tr>
-                        <tr><td><span class="pn-code-pill">POST</span></td><td><code>/preset</code></td><td>Aplicar presets de estilo con snapshot previo</td></tr>
-                        <tr><td><span class="pn-code-pill">GET / POST</span></td><td><code>/backups</code></td><td>Listar, crear o restaurar snapshots</td></tr>
+                        <tr><td><span class="pn-code-pill">GET / POST</span></td><td><code>/settings</code></td><td>Lectura por sección y escritura validada con <code>dry_run</code></td></tr>
+                        <tr><td><span class="pn-code-pill">GET / POST</span></td><td><code>/menus</code></td><td>Listar, activar, reordenar y fijar visibilidad desktop/móvil</td></tr>
+                        <tr><td><span class="pn-code-pill">GET</span></td><td><code>/experiences</code></td><td>Instancias Videacao y Pixelizado/Fotazao activas</td></tr>
+                        <tr><td><span class="pn-code-pill">GET / POST</span></td><td><code>/preset</code></td><td>Listar o aplicar presets con snapshot preventivo</td></tr>
+                        <tr><td><span class="pn-code-pill">GET / POST</span></td><td><code>/backups</code></td><td>Listar, crear o restaurar snapshots (con <code>confirm</code>)</td></tr>
                         <tr><td><span class="pn-code-pill">GET</span></td><td><code>/debug/health</code></td><td>Estado de memoria, WP y logs</td></tr>
-                        <tr><td><span class="pn-code-pill">POST</span></td><td><code>/cache/purge</code></td><td>Vaciado en caliente de caché global</td></tr>
+                        <tr><td><span class="pn-code-pill">GET / POST</span></td><td><code>/cache/status</code> · <code>/cache/purge</code></td><td>Estado de capas y purga en caliente</td></tr>
                         <tr><td><span class="pn-code-pill">GET</span></td><td><code>/analytics/summary</code></td><td>Resumen de telemetría SPA</td></tr>
                     </tbody>
                 </table>

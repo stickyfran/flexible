@@ -58,6 +58,7 @@ class Prontera_Header {
             $idx_item->name         = $index_cfg['label'];
             $idx_item->custom_label = $index_cfg['label'];
             $idx_item->custom_order = intval($index_cfg['order'] ?? 0);
+            $idx_item->visibility   = $index_cfg['visibility'] ?? 'both';
             $idx_item->url          = home_url('/');
             $nav_items[] = $idx_item;
         }
@@ -72,6 +73,7 @@ class Prontera_Header {
             $all_item->name         = $all_cfg['label'];
             $all_item->custom_label = $all_cfg['label'];
             $all_item->custom_order = intval($all_cfg['order'] ?? 10);
+            $all_item->visibility   = $all_cfg['visibility'] ?? 'both';
             $all_item->url          = home_url('/');
             $nav_items[] = $all_item;
         }
@@ -384,6 +386,12 @@ class Prontera_Header {
                 if (($item->group ?? '') === 'brand') {
                     $pill_type_class .= ' cb-brand-pill';
                 }
+                $vis = $item->visibility ?? 'both';
+                if ($vis === 'desktop') {
+                    $pill_type_class .= ' cb-vis-desktop';
+                } elseif ($vis === 'mobile') {
+                    $pill_type_class .= ' cb-vis-mobile';
+                }
 
                 if ($is_spa_mode) {
                     ?>
@@ -492,6 +500,8 @@ class Prontera_Header {
                 $cart_btn_label    = $cart_cfg_val['label'];
                 $cart_btn_url      = $opts['catalogo_beta_cart_button_url'] ?? '';
                 $cart_order        = intval($cart_cfg_val['order'] ?? 999);
+                $cart_vis          = $cart_cfg_val['visibility'] ?? 'both';
+                $cart_vis_cls      = $cart_vis === 'desktop' ? ' cb-vis-desktop' : ($cart_vis === 'mobile' ? ' cb-vis-mobile' : '');
 
                 if ($cart_btn_enabled):
                     $cart_url   = function_exists('wc_get_cart_url') ? wc_get_cart_url() : home_url('/carrito/');
@@ -514,7 +524,7 @@ class Prontera_Header {
                         $btn_title = esc_attr($cart_btn_label);
                     }
                 ?>
-                <a id="cb-cart" href="<?php echo $href_val; ?>" <?php echo $extra_attrs; ?> title="<?php echo esc_attr($btn_title); ?>" class="cb-cart-action-btn cb-btn-action-<?php echo esc_attr($cart_btn_action); ?> cb-display-<?php echo esc_attr($cart_btn_display); ?>" style="order: <?php echo intval($cart_order); ?>;">
+                <a id="cb-cart" href="<?php echo $href_val; ?>" <?php echo $extra_attrs; ?> title="<?php echo esc_attr($btn_title); ?>" class="cb-cart-action-btn cb-btn-action-<?php echo esc_attr($cart_btn_action); ?> cb-display-<?php echo esc_attr($cart_btn_display); ?><?php echo esc_attr($cart_vis_cls); ?>" style="order: <?php echo intval($cart_order); ?>;">
                     <?php if ($cart_btn_display === 'icon_only' || $cart_btn_display === 'icon_text'): ?>
                         <?php if ($cart_btn_action === 'cart'): ?>
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

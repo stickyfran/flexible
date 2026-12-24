@@ -36,8 +36,36 @@ class Prontera_MCP_Bridge {
 
         // ── 2. Presets de Estilo ──
         register_rest_route(self::REST_NS, '/preset', [
-            'methods'             => 'POST',
-            'callback'            => [__CLASS__, 'rest_apply_preset'],
+            [
+                'methods'             => 'GET',
+                'callback'            => [__CLASS__, 'rest_list_presets'],
+                'permission_callback' => [__CLASS__, 'auth_check'],
+            ],
+            [
+                'methods'             => 'POST',
+                'callback'            => [__CLASS__, 'rest_apply_preset'],
+                'permission_callback' => [__CLASS__, 'auth_check'],
+            ],
+        ]);
+
+        // ── 2b. Menús y Páginas Visibles ──
+        register_rest_route(self::REST_NS, '/menus', [
+            [
+                'methods'             => 'GET',
+                'callback'            => [__CLASS__, 'rest_get_menus'],
+                'permission_callback' => [__CLASS__, 'auth_check'],
+            ],
+            [
+                'methods'             => 'POST',
+                'callback'            => [__CLASS__, 'rest_update_menus'],
+                'permission_callback' => [__CLASS__, 'auth_check'],
+            ],
+        ]);
+
+        // ── 2c. Experiencias (Videacao / Pixelizado / Nosotros) ──
+        register_rest_route(self::REST_NS, '/experiences', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'rest_get_experiences'],
             'permission_callback' => [__CLASS__, 'auth_check'],
         ]);
 
@@ -75,6 +103,11 @@ class Prontera_MCP_Bridge {
         ]);
 
         // ── 5. Caché ──
+        register_rest_route(self::REST_NS, '/cache/status', [
+            'methods'             => 'GET',
+            'callback'            => [__CLASS__, 'rest_cache_status'],
+            'permission_callback' => [__CLASS__, 'auth_check'],
+        ]);
         register_rest_route(self::REST_NS, '/cache/purge', [
             'methods'             => 'POST',
             'callback'            => [__CLASS__, 'rest_purge_cache'],
@@ -139,70 +172,340 @@ class Prontera_MCP_Bridge {
     // ═══════════════════════════════════════════════════════════
 
     public static function rest_get_settings($request) {
-        $opts = get_option('prontera_spa_options', []);
+        $opts = class_exists('Prontera_Plugin') ? Prontera_Plugin::get_spa_options() : get_option('prontera_spa_options', []);
         $section = sanitize_key($request->get_param('section') ?: '');
 
         // Proteger credenciales privadas en el payload de salida
         unset($opts['api_key'], $opts['api_secret'], $opts['max_skew_seconds']);
 
-        if (!empty($section)) {
+        if (!empty($section) && $section !== 'all') {
             $filtered = [];
+            $prefix_map = [
+                'header'    => ['catalogo_beta_header_', 'catalogo_beta_logo_', 'catalogo_beta_menu_', 'catalogo_beta_pills_', 'catalogo_beta_cart_button_', 'catalogo_beta_category_config', 'catalogo_beta_initial_tab', 'catalogo_beta_show_category_hud'],
+                'body'      => ['catalogo_beta_design', 'catalogo_beta_single_design', 'catalogo_beta_columns_', 'catalogo_beta_rows_', 'catalogo_beta_bg_', 'catalogo_beta_card_', 'catalogo_beta_text_', 'catalogo_beta_accent_', 'catalogo_beta_price_', 'catalogo_beta_installment_', 'catalogo_beta_font_', 'catalogo_beta_scale_', 'catalogo_beta_border_', 'catalogo_beta_image_', 'catalogo_beta_hover_', 'catalogo_beta_gallery_', 'catalogo_beta_home_', 'catalogo_beta_hero_', 'catalogo_beta_scroll_', 'catalogo_beta_intro_', 'catalogo_beta_sneak_', 'catalogo_beta_badge_', 'pricing_', 'wholesale_', 'koux_checkout_', 'size_chart_'],
+                'footer'    => ['catalogo_beta_footer_', 'catalogo_beta_contact_', 'catalogo_beta_store_', 'catalogo_beta_whatsapp_', 'catalogo_beta_status_'],
+                'identidad' => ['seo_'],
+                'seo'       => ['seo_'],
+                'inyectar'  => ['inject_'],
+                'sistema'   => ['catalogo_beta_mode', 'catalogo_beta_enabled'],
+            ];
+
+            $prefixes = $prefix_map[$section] ?? null;
             foreach ($opts as $k => $v) {
-                if (strpos($k, $section) !== false) {
+                if ($prefixes !== null) {
+                    foreach ($prefixes as $pf) {
+                        if (strpos($k, $pf) === 0) {
+                            $filtered[$k] = $v;
+                            break;
+                        }
+                    }
+                } elseif (strpos($k, $section) !== false) {
                     $filtered[$k] = $v;
                 }
             }
             return rest_ensure_response([
-                'success' => true,
-                'section' => $section,
-                'options' => $filtered,
+                'success'    => true,
+                'section'    => $section,
+                'total_keys' => count($filtered),
+                'options'    => $filtered,
             ]);
         }
 
         return rest_ensure_response([
-            'success' => true,
+            'success'    => true,
+            'section'    => 'all',
             'total_keys' => count($opts),
-            'options' => $opts,
+            'options'    => $opts,
         ]);
     }
 
     public static function rest_update_settings($request) {
         $body = json_decode($request->get_body(), true);
-        if (!is_array($body) || empty($body['settings'])) {
-            return new WP_Error('prontera_mcp_bad_request', 'Body debe incluir settings[].', ['status' => 400]);
+        if (!is_array($body) || empty($body['settings']) || !is_array($body['settings'])) {
+            return new WP_Error('prontera_mcp_bad_request', 'Body debe incluir settings{}.', ['status' => 400]);
         }
 
-        $incoming = $body['settings'];
+        $incoming    = $body['settings'];
+        $dry_run     = !empty($body['dry_run']);
+        $confirm     = !empty($body['confirm']);
         $skip_backup = !empty($body['skip_auto_backup']);
-        $existing = get_option('prontera_spa_options', []);
+        $existing    = class_exists('Prontera_Plugin') ? Prontera_Plugin::get_spa_options() : get_option('prontera_spa_options', []);
+
+        // Protección explícita para scripts / inyección de código
+        $has_inject_code = false;
+        foreach (array_keys($incoming) as $k) {
+            if (strpos((string)$k, 'inject_') === 0) {
+                $has_inject_code = true;
+                break;
+            }
+        }
+        if ($has_inject_code && !$dry_run && !$confirm) {
+            return new WP_Error(
+                'prontera_mcp_confirm_required',
+                'Modificar bloques de Inyectar requiere confirm=true (o ejecutá primero con dry_run=true).',
+                ['status' => 409]
+            );
+        }
+
+        // Sanitizar usando helpers existentes
+        $candidate = $existing;
+        $sanitized_input = [];
+        foreach ($incoming as $key => $val) {
+            $clean_key = sanitize_key($key);
+            if (in_array($clean_key, ['api_key', 'api_secret', 'max_skew_seconds'], true)) continue;
+            $sanitized_input[$clean_key] = $val;
+        }
+
+        // Aplicar sanitizadores específicos de Identidad/SEO e Inyectar si hay claves de esos dominios
+        $has_seo = false;
+        foreach (array_keys($sanitized_input) as $k) {
+            if (strpos($k, 'seo_') === 0) { $has_seo = true; break; }
+        }
+        if (class_exists('Prontera_Admin_UI')) {
+            if ($has_seo) {
+                $seo_in = array_merge($existing, $sanitized_input, ['_prontera_identidad_submitted' => 1]);
+                Prontera_Admin_UI::sanitize_into($candidate, $seo_in);
+            }
+            if ($has_inject_code) {
+                $inj_in = array_merge($existing, $sanitized_input, ['_prontera_inyectar_submitted' => 1]);
+                Prontera_Admin_UI::sanitize_into($candidate, $inj_in);
+            }
+        }
+
+        // Resto de claves generales
+        $changes = [];
+        foreach ($sanitized_input as $k => $v) {
+            if (!$has_seo || strpos($k, 'seo_') !== 0) {
+                if (!$has_inject_code || strpos($k, 'inject_') !== 0) {
+                    $candidate[$k] = $v;
+                }
+            }
+            $prev = $existing[$k] ?? null;
+            if ($prev !== ($candidate[$k] ?? null)) {
+                $changes[$k] = ['from' => $prev, 'to' => $candidate[$k] ?? null];
+            }
+        }
+
+        if ($dry_run) {
+            return rest_ensure_response([
+                'success'       => true,
+                'dry_run'       => true,
+                'would_change'  => count($changes),
+                'diff'          => $changes,
+                'message'       => 'Simulación completada sin escribir en base de datos.',
+            ]);
+        }
 
         // 1. Auto-Backup Preventivo (Zero-Break Protocol)
         if (!$skip_backup && class_exists('Prontera_Plugin')) {
             Prontera_Plugin::create_snapshot($existing, '[AUTO-MCP] Antes de modificar ajustes');
         }
 
-        // 2. Aplicar cambios
-        $updated_count = 0;
-        foreach ($incoming as $key => $val) {
-            $clean_key = sanitize_key($key);
-            // No permitir sobreescribir credenciales sensibles por esta vía
-            if (in_array($clean_key, ['api_key', 'api_secret'], true)) continue;
-
-            $existing[$clean_key] = $val;
-            $updated_count++;
-        }
-
-        update_option('prontera_spa_options', $existing);
-
-        // 3. Purgar caché
+        // 2. Guardar preservando credenciales y evitando doble sanitización destructiva
         if (class_exists('Prontera_Plugin')) {
+            Prontera_Plugin::$is_restoring_snapshot = true;
+        }
+        update_option('prontera_spa_options', $candidate);
+        if (class_exists('Prontera_Plugin')) {
+            Prontera_Plugin::$is_restoring_snapshot = false;
             Prontera_Plugin::purge_all_cache();
         }
 
         return rest_ensure_response([
-            'success'       => true,
-            'updated_keys'  => $updated_count,
-            'message'       => "Se actualizaron $updated_count ajustes y se purgó la caché con éxito.",
+            'success'      => true,
+            'dry_run'      => false,
+            'updated_keys' => count($changes),
+            'diff'         => $changes,
+            'message'      => 'Se actualizaron ' . count($changes) . ' ajustes y se purgó la caché.',
+        ]);
+    }
+
+    public static function rest_list_presets($request) {
+        $builtin = ['minimalismo_suizo', 'editorial_zara', 'glow_saas'];
+        $wizard  = (class_exists('Prontera_Theme_Wizard') && method_exists('Prontera_Theme_Wizard', 'get_saved_themes'))
+            ? Prontera_Theme_Wizard::get_saved_themes()
+            : [];
+        $wizard_summary = [];
+        foreach ($wizard as $tid => $t) {
+            $wizard_summary[] = [
+                'id'          => $tid,
+                'name'        => $t['name'] ?? $tid,
+                'description' => $t['description'] ?? '',
+                'is_builtin'  => !empty($t['is_builtin']),
+            ];
+        }
+        return rest_ensure_response([
+            'success'         => true,
+            'bridge_presets'  => $builtin,
+            'wizard_themes'   => $wizard_summary,
+            'active_theme_id' => get_option('prontera_spa_active_theme', 'prontera_dark_glass'),
+        ]);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    //  2B. MENÚS Y PÁGINAS VISIBLES + EXPERIENCIAS
+    // ═══════════════════════════════════════════════════════════
+
+    public static function rest_get_menus($request) {
+        $opts    = class_exists('Prontera_Plugin') ? Prontera_Plugin::get_spa_options() : get_option('prontera_spa_options', []);
+        $cat_cfg = is_array($opts['catalogo_beta_category_config'] ?? null) ? $opts['catalogo_beta_category_config'] : [];
+
+        $items = [];
+        foreach ($cat_cfg as $slug => $cfg) {
+            if (!is_array($cfg)) continue;
+            $items[] = [
+                'slug'       => $slug,
+                'enabled'    => !empty($cfg['enabled']),
+                'label'      => (string) ($cfg['label'] ?? $slug),
+                'order'      => intval($cfg['order'] ?? 0),
+                'visibility' => in_array($cfg['visibility'] ?? 'both', ['both', 'desktop', 'mobile'], true) ? ($cfg['visibility'] ?? 'both') : 'both',
+            ];
+        }
+        usort($items, function($a, $b) { return $a['order'] <=> $b['order']; });
+
+        return rest_ensure_response([
+            'success'     => true,
+            'initial_tab' => (string) ($opts['catalogo_beta_initial_tab'] ?? ''),
+            'total'       => count($items),
+            'items'       => $items,
+        ]);
+    }
+
+    public static function rest_update_menus($request) {
+        $body    = json_decode($request->get_body(), true);
+        if (!is_array($body)) {
+            return new WP_Error('prontera_mcp_bad_request', 'Body JSON inválido.', ['status' => 400]);
+        }
+
+        $dry_run  = !empty($body['dry_run']);
+        $existing = class_exists('Prontera_Plugin') ? Prontera_Plugin::get_spa_options() : get_option('prontera_spa_options', []);
+        $cat_cfg  = is_array($existing['catalogo_beta_category_config'] ?? null) ? $existing['catalogo_beta_category_config'] : [];
+        $updated  = $cat_cfg;
+
+        if (isset($body['items']) && is_array($body['items'])) {
+            foreach ($body['items'] as $idx => $it) {
+                if (!is_array($it) || empty($it['slug'])) continue;
+                $slug = sanitize_key($it['slug']);
+                $prev = is_array($updated[$slug] ?? null) ? $updated[$slug] : [];
+                $vis  = sanitize_key($it['visibility'] ?? ($prev['visibility'] ?? 'both'));
+                if (!in_array($vis, ['both', 'desktop', 'mobile'], true)) $vis = 'both';
+                $updated[$slug] = array_merge($prev, [
+                    'enabled'    => array_key_exists('enabled', $it) ? !empty($it['enabled']) : !empty($prev['enabled']),
+                    'label'      => array_key_exists('label', $it) ? sanitize_text_field($it['label']) : ($prev['label'] ?? $slug),
+                    'order'      => array_key_exists('order', $it) ? intval($it['order']) : (($idx + 1) * 10),
+                    'visibility' => $vis,
+                ]);
+            }
+        }
+
+        $new_initial = array_key_exists('initial_tab', $body)
+            ? sanitize_key((string) $body['initial_tab'])
+            : (string) ($existing['catalogo_beta_initial_tab'] ?? '');
+
+        if ($dry_run) {
+            return rest_ensure_response([
+                'success'     => true,
+                'dry_run'     => true,
+                'initial_tab' => $new_initial,
+                'items_count' => count($updated),
+                'items'       => $updated,
+                'message'     => 'Simulación de actualización de menús completada.',
+            ]);
+        }
+
+        if (class_exists('Prontera_Plugin')) {
+            Prontera_Plugin::create_snapshot($existing, '[AUTO-MCP] Antes de modificar menús');
+        }
+
+        $existing['catalogo_beta_category_config'] = $updated;
+        $existing['catalogo_beta_initial_tab']     = $new_initial;
+        if (isset($updated['cart'])) {
+            $existing['catalogo_beta_cart_button_enabled'] = !empty($updated['cart']['enabled']);
+            if (!empty($updated['cart']['label'])) {
+                $existing['catalogo_beta_cart_button_label'] = $updated['cart']['label'];
+            }
+        }
+
+        if (class_exists('Prontera_Plugin')) {
+            Prontera_Plugin::$is_restoring_snapshot = true;
+        }
+        update_option('prontera_spa_options', $existing);
+        if (class_exists('Prontera_Plugin')) {
+            Prontera_Plugin::$is_restoring_snapshot = false;
+            Prontera_Plugin::purge_all_cache();
+        }
+
+        return rest_ensure_response([
+            'success'     => true,
+            'initial_tab' => $new_initial,
+            'items_count' => count($updated),
+            'message'     => 'Menús y visibilidad actualizados correctamente y caché purgada.',
+        ]);
+    }
+
+    public static function rest_get_experiences($request) {
+        $opts    = class_exists('Prontera_Plugin') ? Prontera_Plugin::get_spa_options() : get_option('prontera_spa_options', []);
+        $cat_cfg = is_array($opts['catalogo_beta_category_config'] ?? null) ? $opts['catalogo_beta_category_config'] : [];
+
+        $videacao = [];
+        $v_insts = (class_exists('Prontera_Videacao') && method_exists('Prontera_Videacao', 'get_instances'))
+            ? Prontera_Videacao::get_instances()
+            : ($opts['videacao_instances'] ?? []);
+        if (is_array($v_insts)) {
+            foreach ($v_insts as $id => $v) {
+                $menu_key = ($id === 'default') ? 'prontera_galeria' : $id;
+                $videacao[] = [
+                    'id'           => $id,
+                    'menu_slug'    => $menu_key,
+                    'title'        => $v['title'] ?? $id,
+                    'slides_count' => is_array($v['slides'] ?? null) ? count($v['slides']) : 0,
+                    'in_menu'      => !empty($cat_cfg[$menu_key]['enabled']),
+                    'visibility'   => $cat_cfg[$menu_key]['visibility'] ?? 'both',
+                    'url'          => home_url($id === 'default' ? '/prontera_galeria' : '/' . $id),
+                ];
+            }
+        }
+
+        $pixelizado = [];
+        $p_insts = (class_exists('Prontera_Pixelizado') && method_exists('Prontera_Pixelizado', 'get_instances'))
+            ? Prontera_Pixelizado::get_instances()
+            : ($opts['pixelizado_instances'] ?? []);
+        if (is_array($p_insts)) {
+            foreach ($p_insts as $id => $p) {
+                $menu_key = ($id === 'default') ? 'prontera_fotos' : ('foto_' . $id);
+                $alt_key  = $id;
+                $cfg_hit  = $cat_cfg[$menu_key] ?? ($cat_cfg[$alt_key] ?? []);
+                $pixelizado[] = [
+                    'id'          => $id,
+                    'menu_slug'   => isset($cat_cfg[$alt_key]) ? $alt_key : $menu_key,
+                    'title'       => $p['title'] ?? $id,
+                    'items_count' => is_array($p['items'] ?? null) ? count($p['items']) : 0,
+                    'layout'      => $p['layout'] ?? 'grid',
+                    'in_menu'     => !empty($cfg_hit['enabled']),
+                    'visibility'  => $cfg_hit['visibility'] ?? 'both',
+                    'url'         => home_url($id === 'default' ? '/prontera_fotos' : '/prontera_fotos?id=' . $id),
+                ];
+            }
+        }
+
+        return rest_ensure_response([
+            'success'    => true,
+            'videacao'   => $videacao,
+            'pixelizado' => $pixelizado,
+        ]);
+    }
+
+    public static function rest_cache_status($request) {
+        return rest_ensure_response([
+            'success' => true,
+            'layers'  => [
+                'litespeed_plugin'    => class_exists('\LiteSpeed\Purge') || class_exists('LiteSpeed_Cache_Purge'),
+                'hostinger_cache'     => class_exists('\Hostinger\WpPlugin\Cache\Purge'),
+                'wp_object_cache'     => function_exists('wp_using_ext_object_cache') ? (bool) wp_using_ext_object_cache() : false,
+                'opcache_available'   => function_exists('opcache_reset'),
+                'categories_cached'   => get_transient('koux_cat_beta_categories') !== false,
+            ],
+            'last_daily_backup' => get_option('prontera_spa_last_daily_backup_date', ''),
         ]);
     }
 
@@ -353,6 +656,8 @@ class Prontera_MCP_Bridge {
     public static function rest_restore_backup($request) {
         $body = json_decode($request->get_body(), true);
         $snap_id = sanitize_key($body['snapshot_id'] ?? '');
+        $dry_run = !empty($body['dry_run']);
+        $confirm = !empty($body['confirm']);
 
         if (empty($snap_id)) {
             return new WP_Error('prontera_mcp_bad_request', 'Falta snapshot_id.', ['status' => 400]);
@@ -371,6 +676,26 @@ class Prontera_MCP_Bridge {
 
         if (!$target || empty($target['spa_options'])) {
             return new WP_Error('prontera_mcp_not_found', "Snapshot '$snap_id' no encontrado.", ['status' => 404]);
+        }
+
+        if ($dry_run) {
+            return rest_ensure_response([
+                'success'     => true,
+                'dry_run'     => true,
+                'snapshot_id' => $snap_id,
+                'time_str'    => $target['time_str'] ?? '',
+                'note'        => $target['note'] ?? '',
+                'keys_count'  => count($target['spa_options']),
+                'message'     => "Simulación: se restauraría '$snap_id' preservando api_key y api_secret.",
+            ]);
+        }
+
+        if (!$confirm) {
+            return new WP_Error(
+                'prontera_mcp_confirm_required',
+                'Restaurar un backup es una acción destructiva: pasá confirm=true (o probá primero con dry_run=true).',
+                ['status' => 409]
+            );
         }
 
         // Restaurar opciones preservando credenciales

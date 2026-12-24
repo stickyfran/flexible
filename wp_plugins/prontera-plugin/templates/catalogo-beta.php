@@ -6569,6 +6569,13 @@ while (ob_get_level() > 0) {
             opacity: 0.75 !important;
         }
     }
+    /* Visibilidad independiente por dispositivo (Menús y páginas visibles) */
+    @media (max-width: 768px) {
+        .cb-vis-desktop { display: none !important; }
+    }
+    @media (min-width: 769px) {
+        .cb-vis-mobile { display: none !important; }
+    }
     </style>
 <!-- CACHE BUSTER 2026-09-01 -->
 </head>

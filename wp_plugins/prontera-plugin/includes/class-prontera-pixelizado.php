@@ -751,9 +751,14 @@ class Prontera_Pixelizado {
                         Ruta virtual activa: <span class="pn-code-pill"><?php echo esc_html('/prontera_fotos' . ($active_id !== 'default' ? '?id=' . $active_id : '')); ?></span>
                     </p>
                 </div>
-                <a href="<?php echo esc_url($view_url); ?>" target="_blank" class="pn-btn">
-                    <?php echo Prontera_Admin_UI::icon('external-link', 14); ?> Ver galería en vivo
-                </a>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <a href="admin.php?page=prontera-spa&tab=header&sub=menus" class="pn-btn" title="Activar, ocultar o reordenar en el menú">
+                        <?php echo Prontera_Admin_UI::icon('menu', 14); ?> Visibilidad en menú
+                    </a>
+                    <a href="<?php echo esc_url($view_url); ?>" target="_blank" class="pn-btn">
+                        <?php echo Prontera_Admin_UI::icon('external-link', 14); ?> Ver galería en vivo
+                    </a>
+                </div>
             </div>
 
             <!-- Instance Tab Navigator -->
