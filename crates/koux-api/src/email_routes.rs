@@ -297,7 +297,11 @@ async fn render_email_panel(
                 ComposeFormState {
                     title: "Responder correo".into(),
                     cuenta_id: rm.cuenta_id,
-                    to: rm.de_email,
+                    to: if rm.direccion.eq_ignore_ascii_case("saliente") {
+                        rm.para_emails
+                    } else {
+                        rm.de_email
+                    },
                     cc: String::new(),
                     subject: subj,
                     body_text: String::new(),

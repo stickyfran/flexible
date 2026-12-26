@@ -53,7 +53,7 @@
        data-notif-url="/notificaciones/{{ n.pk }}/marcar-leida"
        class="notif-link flex items-start gap-4 p-4 rounded-2xl transition border
               {% if n.leida %}bg-white border-slate-200 opacity-60{% else %}bg-white border-indigo-200 shadow-sm hover:shadow-md{% endif %}"
-       data-delete-container>>
+       data-delete-container>
         <div class="h-10 w-10 shrink-0 rounded-xl flex items-center justify-center {{ n.badge_color }}">
             <i class="fas {{ n.icono }} text-sm"></i>
         </div>
@@ -98,8 +98,8 @@ kouxReady(function() {
 
             // Visually mark as read immediately
             link.classList.add('opacity-60');
-            link.classList.remove('border-indigo-200 dark:border-indigo-800', 'shadow-sm', 'hover:shadow-md');
-            link.classList.add('border-slate-200 dark:border-slate-800');
+            link.classList.remove('border-indigo-200', 'dark:border-indigo-800', 'shadow-sm', 'hover:shadow-md');
+            link.classList.add('border-slate-200', 'dark:border-slate-800');
             var dot = link.querySelector('.bg-indigo-500');
             if (dot) dot.remove();
 
@@ -131,8 +131,8 @@ kouxReady(function() {
                 if (d.ok) {
                     document.querySelectorAll('.notif-link').forEach(function(el) {
                         el.classList.add('opacity-60');
-                        el.classList.remove('border-indigo-200 dark:border-indigo-800', 'shadow-sm', 'hover:shadow-md');
-                        el.classList.add('border-slate-200 dark:border-slate-800');
+                        el.classList.remove('border-indigo-200', 'dark:border-indigo-800', 'shadow-sm', 'hover:shadow-md');
+                        el.classList.add('border-slate-200', 'dark:border-slate-800');
                         var dot = el.querySelector('.bg-indigo-500');
                         if (dot) dot.remove();
                     });

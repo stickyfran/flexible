@@ -1033,17 +1033,17 @@ kouxReady(function() {
         if (tab === 'producir') {
             tabProducir.classList.remove('hidden');
             tabLibre.classList.add('hidden');
-            btnProducir.classList.add('text-purple-600', 'border-purple-600', 'bg-white dark:bg-slate-900');
-            btnProducir.classList.remove('text-slate-500 dark:text-slate-400', 'border-transparent');
-            btnLibre.classList.remove('text-amber-600', 'border-amber-600', 'bg-white dark:bg-slate-900');
-            btnLibre.classList.add('text-slate-500 dark:text-slate-400', 'border-transparent');
+            btnProducir.classList.add('text-purple-600', 'border-purple-600', 'bg-white', 'dark:bg-slate-900');
+            btnProducir.classList.remove('text-slate-500', 'dark:text-slate-400', 'border-transparent');
+            btnLibre.classList.remove('text-amber-600', 'border-amber-600', 'bg-white', 'dark:bg-slate-900');
+            btnLibre.classList.add('text-slate-500', 'dark:text-slate-400', 'border-transparent');
         } else {
             tabProducir.classList.add('hidden');
             tabLibre.classList.remove('hidden');
-            btnLibre.classList.add('text-amber-600', 'border-amber-600', 'bg-white dark:bg-slate-900');
-            btnLibre.classList.remove('text-slate-500 dark:text-slate-400', 'border-transparent');
-            btnProducir.classList.remove('text-purple-600', 'border-purple-600', 'bg-white dark:bg-slate-900');
-            btnProducir.classList.add('text-slate-500 dark:text-slate-400', 'border-transparent');
+            btnLibre.classList.add('text-amber-600', 'border-amber-600', 'bg-white', 'dark:bg-slate-900');
+            btnLibre.classList.remove('text-slate-500', 'dark:text-slate-400', 'border-transparent');
+            btnProducir.classList.remove('text-purple-600', 'border-purple-600', 'bg-white', 'dark:bg-slate-900');
+            btnProducir.classList.add('text-slate-500', 'dark:text-slate-400', 'border-transparent');
         }
     };
 

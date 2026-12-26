@@ -352,8 +352,8 @@ async function fetchAI(pk) {
         });
         const data = await res.json();
         if (data.ok) {
-            btn.classList.remove('bg-amber-100 dark:bg-amber-900/30', 'text-amber-700 dark:text-amber-300', 'animate-pulse');
-            btn.classList.add('bg-violet-100 dark:bg-violet-900/30', 'text-violet-700 dark:text-violet-300');
+            btn.classList.remove('bg-amber-100', 'dark:bg-amber-900/30', 'text-amber-700', 'dark:text-amber-300', 'animate-pulse');
+            btn.classList.add('bg-violet-100', 'dark:bg-violet-900/30', 'text-violet-700', 'dark:text-violet-300');
             btn.innerHTML = '<i class="fas fa-robot"></i> Re-Fetch';
             if (typeof showGlobalToast === 'function') showGlobalToast(data.msg);
             else alert(data.msg);

@@ -495,7 +495,7 @@ pub async fn imap_mark_seen(
             .await
             .context("Timeout actualizando flag Seen en IMAP")?
             .context("Error actualizando flag Seen en IMAP")?;
-        while let Some(_) = stream.try_next().await? {}
+        while stream.try_next().await?.is_some() {}
     }
     let _ = tokio::time::timeout(Duration::from_secs(5), session.logout()).await;
     Ok(())

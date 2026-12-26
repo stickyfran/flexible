@@ -11,8 +11,38 @@ use std::collections::HashMap;
 
 use crate::{chat2_routes::emit_chat_event, ApiError, AppState};
 
+fn percent_decode(s: &str) -> String {
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'+' => {
+                out.push(b' ');
+                i += 1;
+            }
+            b'%' if i + 2 < bytes.len() => {
+                if let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3]) {
+                    if let Ok(val) = u8::from_str_radix(hex, 16) {
+                        out.push(val);
+                        i += 3;
+                        continue;
+                    }
+                }
+                out.push(b'%');
+                i += 1;
+            }
+            b => {
+                out.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
 /// Lee campos clave-valor tanto desde JSON como desde `multipart/form-data` o `x-www-form-urlencoded`.
-async fn extract_fields_any(req: Request) -> HashMap<String, String> {
+pub(crate) async fn extract_fields_any(req: Request) -> HashMap<String, String> {
     let ct = req
         .headers()
         .get(header::CONTENT_TYPE)
@@ -48,8 +78,7 @@ async fn extract_fields_any(req: Request) -> HashMap<String, String> {
             let text = String::from_utf8_lossy(&bytes);
             for pair in text.split('&') {
                 if let Some((k, v)) = pair.split_once('=') {
-                    let dec = |s: &str| s.replace('+', " ");
-                    map.insert(dec(k), dec(v));
+                    map.insert(percent_decode(k), percent_decode(v));
                 }
             }
         }
@@ -409,8 +438,7 @@ pub async fn ui_competencia_pub_actualizar_post(
     let price_num: Option<Decimal> = f
         .precio
         .as_deref()
-        .map(|s| s.trim().replace('.', "").replace(',', "."))
-        .and_then(|s| s.parse::<Decimal>().ok());
+        .and_then(koux_core::parse_ars_decimal);
 
     if let Some(p) = price_num {
         let old_price: Option<Decimal> = sqlx::query_scalar(

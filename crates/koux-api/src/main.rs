@@ -427,9 +427,11 @@ async fn csrf_protect(req: Request, next: Next) -> Response {
         return next.run(req).await;
     }
     if let Some(origin) = req.headers().get("origin").and_then(|v| v.to_str().ok()) {
-        let allowed = origin.starts_with("https://flexible.koux.com.ar")
-            || origin.starts_with("http://127.0.0.1")
-            || origin.starts_with("http://localhost");
+        let allowed = origin == "https://flexible.koux.com.ar"
+            || origin == "http://127.0.0.1"
+            || origin.starts_with("http://127.0.0.1:")
+            || origin == "http://localhost"
+            || origin.starts_with("http://localhost:");
         if !allowed {
             return (
                 StatusCode::FORBIDDEN,
@@ -4065,7 +4067,8 @@ async fn ui_ventas_reportes(
     let selected_year: i32 = params
         .get("year")
         .and_then(|s| s.parse::<i32>().ok())
-        .unwrap_or_else(|| now_local.year());
+        .unwrap_or_else(|| now_local.year())
+        .clamp(2000, 2100);
     let initial_currency = if params
         .get("cur")
         .map(|s| s.eq_ignore_ascii_case("usd"))
@@ -7802,6 +7805,201 @@ async fn ui_usuarios_toggle_post(
     Ok(StatusCode::NO_CONTENT)
 }
 
+async fn ui_usuarios_toggle_by_id_post(
+    State(st): State<AppState>,
+    axum::Extension(sess): axum::Extension<AuthSession>,
+    axum::extract::Path(id): axum::extract::Path<i64>,
+) -> Result<Response, ApiError> {
+    if id != sess.user_id as i64 {
+        sqlx::query("UPDATE auth_user SET is_active = NOT is_active WHERE id = ? AND is_superuser = 0")
+            .bind(id)
+            .execute(&st.pool)
+            .await?;
+    }
+    Ok(axum::response::Redirect::to("/usuarios").into_response())
+}
+
+async fn ui_usuarios_roles_eliminar_post(
+    State(st): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<i64>,
+) -> Result<Response, ApiError> {
+    sqlx::query("UPDATE usuarios_perfilusuario SET rol_id = NULL WHERE rol_id = ?")
+        .bind(id)
+        .execute(&st.pool)
+        .await?;
+    sqlx::query("DELETE FROM usuarios_rol WHERE id = ?")
+        .bind(id)
+        .execute(&st.pool)
+        .await?;
+    Ok(axum::response::Redirect::to("/usuarios/roles").into_response())
+}
+
+async fn avanzar_unidad_en_db(
+    pool: &MySqlPool,
+    unidad_id: i64,
+    nuevo_estado: &str,
+    taller_corte: Option<i64>,
+    costo_corte: Option<Decimal>,
+    taller_conf: Option<i64>,
+    costo_conf: Option<Decimal>,
+) -> Result<(), sqlx::Error> {
+    match nuevo_estado {
+        "CORTE" => {
+            sqlx::query(
+                "UPDATE produccion_unidadfisica \
+                 SET estado_produccion = 'CORTE', \
+                     taller_corte_id = COALESCE(?, taller_corte_id), \
+                     costo_corte = COALESCE(?, costo_corte), \
+                     fecha_corte = COALESCE(fecha_corte, NOW(6)), \
+                     fecha_actualizacion = NOW(6) \
+                 WHERE id = ? AND is_deleted = 0",
+            )
+            .bind(taller_corte)
+            .bind(costo_corte)
+            .bind(unidad_id)
+            .execute(pool)
+            .await?;
+        }
+        "CONFECCION" => {
+            sqlx::query(
+                "UPDATE produccion_unidadfisica \
+                 SET estado_produccion = 'CONFECCION', \
+                     taller_confeccion_id = COALESCE(?, taller_confeccion_id), \
+                     costo_confeccion = COALESCE(?, costo_confeccion), \
+                     fecha_confeccion = COALESCE(fecha_confeccion, NOW(6)), \
+                     fecha_actualizacion = NOW(6) \
+                 WHERE id = ? AND is_deleted = 0",
+            )
+            .bind(taller_conf)
+            .bind(costo_conf)
+            .bind(unidad_id)
+            .execute(pool)
+            .await?;
+        }
+        "STOCK" => {
+            sqlx::query(
+                "UPDATE produccion_unidadfisica \
+                 SET estado_produccion = 'STOCK', \
+                     fecha_stock = COALESCE(fecha_stock, NOW(6)), \
+                     fecha_actualizacion = NOW(6) \
+                 WHERE id = ? AND is_deleted = 0",
+            )
+            .bind(unidad_id)
+            .execute(pool)
+            .await?;
+        }
+        "VENDIDO" => {
+            sqlx::query(
+                "UPDATE produccion_unidadfisica \
+                 SET estado_produccion = 'VENDIDO', \
+                     fecha_vendido = COALESCE(fecha_vendido, NOW(6)), \
+                     fecha_actualizacion = NOW(6) \
+                 WHERE id = ? AND is_deleted = 0",
+            )
+            .bind(unidad_id)
+            .execute(pool)
+            .await?;
+        }
+        "PENDIENTE" | "CORTE_LISTO" => {
+            sqlx::query(
+                "UPDATE produccion_unidadfisica \
+                 SET estado_produccion = ?, fecha_actualizacion = NOW(6) \
+                 WHERE id = ? AND is_deleted = 0",
+            )
+            .bind(nuevo_estado)
+            .bind(unidad_id)
+            .execute(pool)
+            .await?;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+async fn ui_unidad_avanzar_post(
+    State(st): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<i64>,
+    axum::Form(pairs): axum::Form<Vec<(String, String)>>,
+) -> Result<Response, ApiError> {
+    let mut fields: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for (k, v) in pairs {
+        fields.insert(k, v);
+    }
+    let nuevo_estado = fields
+        .get("nuevo_estado")
+        .map(|s| s.trim().to_ascii_uppercase())
+        .unwrap_or_default();
+    let taller_corte = fields.get("taller_corte").and_then(|s| s.trim().parse::<i64>().ok());
+    let costo_corte = fields.get("costo_corte").and_then(|s| koux_core::parse_ars_decimal(s));
+    let taller_conf = fields.get("taller_confeccion").and_then(|s| s.trim().parse::<i64>().ok());
+    let costo_conf = fields.get("costo_confeccion").and_then(|s| koux_core::parse_ars_decimal(s));
+    if matches!(
+        nuevo_estado.as_str(),
+        "PENDIENTE" | "CORTE" | "CORTE_LISTO" | "CONFECCION" | "STOCK" | "VENDIDO"
+    ) {
+        avanzar_unidad_en_db(
+            &st.pool,
+            id,
+            &nuevo_estado,
+            taller_corte,
+            costo_corte,
+            taller_conf,
+            costo_conf,
+        )
+        .await?;
+        st.cache.invalidate(&[cache::CacheTag::Stock, cache::CacheTag::Modelos]);
+    }
+    let next = safe_next_url(fields.get("next").map(String::as_str), "/produccion/pipeline");
+    Ok(axum::response::Redirect::to(&next).into_response())
+}
+
+async fn ui_pipeline_avanzar_bulk_post(
+    State(st): State<AppState>,
+    axum::Form(pairs): axum::Form<Vec<(String, String)>>,
+) -> Result<Response, ApiError> {
+    let mut unidad_ids: Vec<i64> = Vec::new();
+    let mut fields: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for (k, v) in pairs {
+        if k == "unidad_ids" {
+            if let Ok(uid) = v.trim().parse::<i64>() {
+                unidad_ids.push(uid);
+            }
+        } else {
+            fields.insert(k, v);
+        }
+    }
+    let nuevo_estado = fields
+        .get("nuevo_estado")
+        .map(|s| s.trim().to_ascii_uppercase())
+        .unwrap_or_default();
+    let taller_corte = fields.get("taller_corte").and_then(|s| s.trim().parse::<i64>().ok());
+    let costo_corte = fields.get("costo_corte").and_then(|s| koux_core::parse_ars_decimal(s));
+    let taller_conf = fields.get("taller_confeccion").and_then(|s| s.trim().parse::<i64>().ok());
+    let costo_conf = fields.get("costo_confeccion").and_then(|s| koux_core::parse_ars_decimal(s));
+    if !unidad_ids.is_empty()
+        && matches!(
+            nuevo_estado.as_str(),
+            "PENDIENTE" | "CORTE" | "CORTE_LISTO" | "CONFECCION" | "STOCK" | "VENDIDO"
+        )
+    {
+        for uid in unidad_ids {
+            avanzar_unidad_en_db(
+                &st.pool,
+                uid,
+                &nuevo_estado,
+                taller_corte,
+                costo_corte,
+                taller_conf,
+                costo_conf,
+            )
+            .await?;
+        }
+        st.cache.invalidate(&[cache::CacheTag::Stock, cache::CacheTag::Modelos]);
+    }
+    let next = safe_next_url(fields.get("next").map(String::as_str), "/produccion/pipeline");
+    Ok(axum::response::Redirect::to(&next).into_response())
+}
+
 fn map_taller_unidad_json(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
     use sqlx::Row;
     let uid: i64 = r.get("id");
@@ -8724,7 +8922,7 @@ async fn ui_ventas(
     axum::Extension(sess): axum::Extension<AuthSession>,
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> Result<Html<String>, ApiError> {
-    use chrono::{DateTime, FixedOffset, TimeZone, Utc};
+    use chrono::{DateTime, FixedOffset, Utc};
     use sqlx::Row;
     use std::collections::{BTreeSet, HashMap};
 
@@ -9111,7 +9309,7 @@ async fn ui_ventas(
 
         let tracking = movs.first().and_then(|m| m["numero_seguimiento"].as_str()).unwrap_or("").to_string();
         let req_envio = r.try_get::<i8, _>("requiere_envio").unwrap_or(0) != 0;
-        let (mut fase, mut fase_color, mut fase_icono, mut fase_label, detalle) = if estado_nombre == "Cancelado" {
+        let (fase, mut fase_color, mut fase_icono, mut fase_label, detalle) = if estado_nombre == "Cancelado" {
             ("CANCELADO", "#94a3b8", "fa-times-circle", "Cancelado", "Pedido cancelado".to_string())
         } else if estado_nombre == "Finalizado" {
             ("FINALIZADO", "#10b981", "fa-check-circle", "Finalizado", if req_envio { "Pedido completado".to_string() } else { "Entrega en local".to_string() })
@@ -10109,6 +10307,38 @@ async fn ui_notificaciones_leer_todas_post(State(st): State<AppState>) -> Result
         .execute(&st.pool)
         .await?;
     Ok(axum::response::Redirect::to("/notificaciones").into_response())
+}
+
+async fn ui_notificacion_marcar_leida_get(
+    State(st): State<AppState>,
+    axum::extract::Path(id): axum::extract::Path<i64>,
+    headers: HeaderMap,
+) -> Result<Response, ApiError> {
+    sqlx::query("UPDATE notificaciones_notificacion SET leida = 1 WHERE id = ?")
+        .bind(id)
+        .execute(&st.pool)
+        .await?;
+    let enlace_opt: Option<String> = sqlx::query_scalar(
+        "SELECT COALESCE(enlace, '') FROM notificaciones_notificacion WHERE id = ? LIMIT 1",
+    )
+    .bind(id)
+    .fetch_optional(&st.pool)
+    .await?;
+    st.cache.invalidate(&[cache::CacheTag::Notificaciones]);
+    let target = safe_next_url(enlace_opt.as_deref(), "/notificaciones");
+    let is_ajax = headers
+        .get("x-requested-with")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.eq_ignore_ascii_case("XMLHttpRequest"))
+        .unwrap_or(false);
+    if is_ajax {
+        return Ok(Json(serde_json::json!({ "ok": true, "enlace": target })).into_response());
+    }
+    Ok(axum::response::Redirect::to(&target).into_response())
+}
+
+async fn ui_unidad_redirect_editar(axum::extract::Path(id): axum::extract::Path<i64>) -> Response {
+    axum::response::Redirect::to(&format!("/unidades/{id}/editar")).into_response()
 }
 
 #[derive(Deserialize)]
@@ -11350,8 +11580,7 @@ async fn ui_pedidos_detalle_post(
     }
     let get_f = |k: &str| fields.get(k).map(|s| s.trim()).unwrap_or("");
     let parse_money = |s: &str| -> Decimal {
-        let cleaned = s.trim().replace('.', "").replace(',', ".");
-        cleaned.parse::<Decimal>().unwrap_or(Decimal::ZERO)
+        koux_core::parse_ars_decimal(s).unwrap_or(Decimal::ZERO)
     };
 
     let mut tx = st.pool.begin().await?;
@@ -11527,18 +11756,28 @@ async fn ui_pedidos_entregar_post(
     Ok(axum::response::Redirect::to(&format!("/pedidos/{id}")).into_response())
 }
 
+fn safe_next_url(raw: Option<&str>, fallback: &str) -> String {
+    match raw.map(str::trim) {
+        Some(s) if s.starts_with('/') && !s.starts_with("//") => s.to_string(),
+        _ => fallback.to_string(),
+    }
+}
+
 async fn ui_pedidos_pago_add_post(
     State(st): State<AppState>,
     axum::Extension(sess): axum::Extension<AuthSession>,
     axum::extract::Path(id): axum::extract::Path<i64>,
-    axum::Form(pairs): axum::Form<Vec<(String, String)>>,
+    req: Request,
 ) -> Result<Response, ApiError> {
-    let mut fields: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-    for (k, v) in pairs {
-        fields.insert(k, v);
-    }
+    let is_ajax = req
+        .headers()
+        .get("x-requested-with")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.eq_ignore_ascii_case("XMLHttpRequest"))
+        .unwrap_or(false);
+    let fields = parity_routes::extract_fields_any(req).await;
     let monto_s = fields.get("monto").map(|s| s.trim()).unwrap_or("0");
-    let monto: Decimal = monto_s.replace('.', "").replace(',', ".").parse().unwrap_or(Decimal::ZERO);
+    let monto: Decimal = koux_core::parse_ars_decimal(monto_s).unwrap_or(Decimal::ZERO);
     let mp_id: Option<i64> = fields.get("metodo_pago").and_then(|s| s.trim().parse().ok());
     let moneda = match fields.get("moneda").map(|s| s.trim().to_uppercase()).as_deref() {
         Some("USD") => "USD",
@@ -11559,7 +11798,26 @@ async fn ui_pedidos_pago_add_post(
         .execute(&st.pool)
         .await?;
     }
-    Ok(axum::response::Redirect::to(&format!("/pedidos/{id}")).into_response())
+    if is_ajax {
+        return Ok(Json(serde_json::json!({ "ok": true, "msg": "Pago registrado" })).into_response());
+    }
+    let fallback = format!("/pedidos/{id}");
+    let next = safe_next_url(fields.get("next").map(String::as_str), &fallback);
+    Ok(axum::response::Redirect::to(&next).into_response())
+}
+
+async fn ui_pago_eliminar_by_id_post(
+    State(st): State<AppState>,
+    axum::extract::Path(pago_id): axum::extract::Path<i64>,
+    req: Request,
+) -> Result<Response, ApiError> {
+    let fields = parity_routes::extract_fields_any(req).await;
+    sqlx::query("DELETE FROM ventas_pagopedido WHERE id = ?")
+        .bind(pago_id)
+        .execute(&st.pool)
+        .await?;
+    let next = safe_next_url(fields.get("next").map(String::as_str), "/clientes");
+    Ok(axum::response::Redirect::to(&next).into_response())
 }
 
 async fn ui_pedidos_pago_del_post(
@@ -11590,12 +11848,15 @@ async fn ui_pedidos_envio_avanzar_post(
     State(st): State<AppState>,
     axum::Extension(sess): axum::Extension<AuthSession>,
     axum::extract::Path(id): axum::extract::Path<i64>,
-    axum::Form(pairs): axum::Form<Vec<(String, String)>>,
+    req: Request,
 ) -> Result<Response, ApiError> {
-    let mut fields: std::collections::HashMap<String, String> = std::collections::HashMap::new();
-    for (k, v) in pairs {
-        fields.insert(k, v);
-    }
+    let is_ajax = req
+        .headers()
+        .get("x-requested-with")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.eq_ignore_ascii_case("XMLHttpRequest"))
+        .unwrap_or(false);
+    let fields = parity_routes::extract_fields_any(req).await;
     let nuevo_estado = fields
         .get("estado")
         .or_else(|| fields.get("nuevo_estado"))
@@ -11603,8 +11864,7 @@ async fn ui_pedidos_envio_avanzar_post(
         .unwrap_or("");
     let costo: Decimal = fields
         .get("costo")
-        .map(|s| s.trim().replace('.', "").replace(',', "."))
-        .and_then(|s| s.parse().ok())
+        .and_then(|s| koux_core::parse_ars_decimal(s))
         .unwrap_or(Decimal::ZERO);
     let tracking = fields.get("numero_seguimiento").map(|s| s.trim()).unwrap_or("");
     let notas = fields.get("notas").map(|s| s.trim()).unwrap_or("");
@@ -11627,7 +11887,17 @@ async fn ui_pedidos_envio_avanzar_post(
         .execute(&st.pool)
         .await?;
     }
-    Ok(axum::response::Redirect::to(&format!("/pedidos/{id}")).into_response())
+    if is_ajax {
+        return Ok(Json(serde_json::json!({
+            "ok": true,
+            "msg": format!("Envío actualizado a {nuevo_estado}"),
+            "pedido_pk": 0,
+        }))
+        .into_response());
+    }
+    let fallback = format!("/pedidos/{id}");
+    let next = safe_next_url(fields.get("next").map(String::as_str), &fallback);
+    Ok(axum::response::Redirect::to(&next).into_response())
 }
 
 async fn ui_detalle_eliminar_json_post(
@@ -13189,8 +13459,7 @@ async fn ui_ventas_nuevo_pedido_post(
 
     let get_f = |k: &str| fields.get(k).map(|s| s.trim()).unwrap_or("");
     let parse_money = |s: &str| -> Decimal {
-        let cleaned = s.trim().replace('.', "").replace(',', ".");
-        cleaned.parse::<Decimal>().unwrap_or(Decimal::ZERO)
+        koux_core::parse_ars_decimal(s).unwrap_or(Decimal::ZERO)
     };
 
     let canal_id: i64 = get_f("canal").parse().unwrap_or(1);
@@ -14730,6 +14999,111 @@ async fn ui_admin_canales_metodos_anular_post(
         [(axum::http::header::HeaderName::from_static("hx-refresh"), "true")],
         Html(format!("<span class=\"text-amber-600\">Estado de esquema #{} actualizado.</span>", f.esquema_id)),
     ).into_response())
+}
+
+async fn api_ajustes_canales_canal_post(
+    State(st): State<AppState>,
+    req: Request,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let fields = parity_routes::extract_fields_any(req).await;
+    let Some(canal_id) = fields.get("canal_id").and_then(|s| s.trim().parse::<i64>().ok()) else {
+        return Ok(Json(serde_json::json!({ "ok": false, "msg": "canal_id inválido" })));
+    };
+    if let Some(color) = fields.get("color").map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        sqlx::query("UPDATE ventas_canalventa SET color = ? WHERE id = ?")
+            .bind(color)
+            .bind(canal_id)
+            .execute(&st.pool)
+            .await?;
+        st.cache.invalidate(&[cache::CacheTag::Configuracion]);
+        return Ok(Json(serde_json::json!({ "ok": true, "msg": "Color actualizado" })));
+    }
+    if let Some(metodo_id) = fields.get("metodo_id").and_then(|s| s.trim().parse::<i64>().ok()) {
+        sqlx::query("UPDATE ventas_canalventa SET metodo_pago_default_id = ? WHERE id = ?")
+            .bind(metodo_id)
+            .bind(canal_id)
+            .execute(&st.pool)
+            .await?;
+        st.cache.invalidate(&[cache::CacheTag::Configuracion]);
+        return Ok(Json(serde_json::json!({ "ok": true, "msg": "Método por defecto actualizado" })));
+    }
+    Ok(Json(serde_json::json!({ "ok": false, "msg": "Sin cambios para aplicar" })))
+}
+
+async fn api_ajustes_canales_esquema_post(
+    State(st): State<AppState>,
+    req: Request,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let fields = parity_routes::extract_fields_any(req).await;
+    let ajuste = fields
+        .get("ajuste")
+        .and_then(|s| koux_core::parse_ars_decimal(s))
+        .unwrap_or(Decimal::ZERO);
+
+    if let Some(pk) = fields.get("pk").and_then(|s| s.trim().parse::<i64>().ok()).filter(|&v| v > 0) {
+        sqlx::query("UPDATE ventas_esquemapreciocanal SET ajuste = ?, is_deleted = 0 WHERE id = ?")
+            .bind(ajuste)
+            .bind(pk)
+            .execute(&st.pool)
+            .await?;
+        st.cache.invalidate(&[cache::CacheTag::Configuracion, cache::CacheTag::Precios]);
+        return Ok(Json(serde_json::json!({ "ok": true, "pk": pk, "ajuste": ajuste.to_string(), "msg": "Esquema actualizado" })));
+    }
+
+    let canal_id = fields.get("canal_id").and_then(|s| s.trim().parse::<i64>().ok());
+    let metodo_id = fields.get("metodo_id").and_then(|s| s.trim().parse::<i64>().ok());
+    if let (Some(cid), Some(mid)) = (canal_id, metodo_id) {
+        let existing: Option<i64> = sqlx::query_scalar(
+            "SELECT id FROM ventas_esquemapreciocanal WHERE canal_id = ? AND metodo_pago_id = ? LIMIT 1",
+        )
+        .bind(cid)
+        .bind(mid)
+        .fetch_optional(&st.pool)
+        .await?;
+        let pk = if let Some(eid) = existing {
+            sqlx::query("UPDATE ventas_esquemapreciocanal SET ajuste = ?, is_deleted = 0 WHERE id = ?")
+                .bind(ajuste)
+                .bind(eid)
+                .execute(&st.pool)
+                .await?;
+            eid
+        } else {
+            let res = sqlx::query(
+                "INSERT INTO ventas_esquemapreciocanal (canal_id, metodo_pago_id, porcentaje, ajuste, is_deleted) \
+                 VALUES (?, ?, 0, ?, 0)",
+            )
+            .bind(cid)
+            .bind(mid)
+            .bind(ajuste)
+            .execute(&st.pool)
+            .await?;
+            res.last_insert_id() as i64
+        };
+        st.cache.invalidate(&[cache::CacheTag::Configuracion, cache::CacheTag::Precios]);
+        return Ok(Json(serde_json::json!({ "ok": true, "pk": pk, "ajuste": ajuste.to_string(), "msg": "Esquema guardado" })));
+    }
+
+    Ok(Json(serde_json::json!({ "ok": false, "msg": "Parámetros insuficientes" })))
+}
+
+async fn api_ajustes_canales_esquema_anular_post(
+    State(st): State<AppState>,
+    req: Request,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let fields = parity_routes::extract_fields_any(req).await;
+    let Some(pk) = fields
+        .get("pk")
+        .or_else(|| fields.get("esquema_id"))
+        .and_then(|s| s.trim().parse::<i64>().ok())
+    else {
+        return Ok(Json(serde_json::json!({ "ok": false, "msg": "pk inválido" })));
+    };
+    sqlx::query("UPDATE ventas_esquemapreciocanal SET is_deleted = 1 WHERE id = ?")
+        .bind(pk)
+        .execute(&st.pool)
+        .await?;
+    st.cache.invalidate(&[cache::CacheTag::Configuracion, cache::CacheTag::Precios]);
+    Ok(Json(serde_json::json!({ "ok": true, "msg": "Esquema anulado" })))
 }
 
 async fn ui_proveedor_detail(
@@ -17556,7 +17930,8 @@ async fn ui_ventas_reportes_mes_detalle(
     let year: i32 = params
         .get("year")
         .and_then(|s| s.parse::<i32>().ok())
-        .unwrap_or_else(|| now_local.year());
+        .unwrap_or_else(|| now_local.year())
+        .clamp(2000, 2100);
     let month: u32 = params
         .get("month")
         .and_then(|s| s.parse::<u32>().ok())
@@ -18655,14 +19030,19 @@ async fn main() -> Result<()> {
         .route("/produccion/etiqueta-custom", get(ui_produccion_etiqueta_custom))
         .route("/produccion/etiqueta-custom/", get(ui_produccion_etiqueta_custom))
         .route("/notificaciones", get(ui_notificaciones))
+        .route("/notificaciones/{id}/marcar-leida", get(ui_notificacion_marcar_leida_get))
         .route("/pedidos", get(ui_pedidos))
         .route("/pedidos/{id}", get(ui_pedidos_detalle).post(ui_pedidos_detalle_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_pedido"), require_perm_mw)))
         .route("/pedidos/{id}/entregar", post(ui_pedidos_entregar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pedidos/{id}/pagos", post(ui_pedidos_pago_add_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
         .route("/pedidos/{id}/pagos/agregar", post(ui_pedidos_pago_add_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/ventas/pedidos/{id}/pagos/agregar/", post(ui_pedidos_pago_add_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
         .route("/pedidos/{id}/pagos/{pago_id}/eliminar", post(ui_pedidos_pago_del_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/pagos/{pago_id}/eliminar", post(ui_pago_eliminar_by_id_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
         .route("/pedidos/{id}/imagenes", post(ui_pedidos_imagenes_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
         .route("/pedidos/{id}/imagenes/{img_id}/eliminar", post(ui_pedidos_img_del_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
         .route("/pedidos/{id}/envio-avanzar", post(ui_pedidos_envio_avanzar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
+        .route("/ventas/pedidos/{id}/envio/avanzar/", post(ui_pedidos_envio_avanzar_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
         .route("/pedidos/{id}/vincular-externo", post(ui_pedido_redirect_self_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
         .route("/pedidos/{id}/desvincular-externo/{vid}", post(ui_pedido_desvincular_ext_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
         .route("/pedidos/{id}/convertir-a-arreglo", post(ui_pedido_redirect_self_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.change_pedido"), require_perm_mw)))
@@ -18696,13 +19076,17 @@ async fn main() -> Result<()> {
         .route("/produccion/enviar-a-confeccion/", get(ui_enviar_a_confeccion_get).post(ui_enviar_a_confeccion_post))
         .route("/unidades/nueva", get(ui_unidad_nueva_get).post(ui_unidad_nueva_post))
         .route("/produccion/unidades/nueva/", get(ui_unidad_nueva_get).post(ui_unidad_nueva_post))
+        .route("/unidades/{id}", get(ui_unidad_redirect_editar))
         .route("/unidades/{id}/editar", get(ui_unidad_editar_get).post(ui_unidad_editar_post))
+        .route("/produccion/unidades/crear", get(ui_unidad_nueva_get).post(ui_unidad_nueva_post))
+        .route("/produccion/unidades/{id}/editar", get(ui_unidad_editar_get).post(ui_unidad_editar_post))
         .route("/produccion/unidades/{id}/editar/", get(ui_unidad_editar_get).post(ui_unidad_editar_post))
         .route("/pedidos/exportar", get(ui_pedidos_exportar_csv))
         .route("/ventas/pedidos/exportar/", get(ui_pedidos_exportar_csv))
         .route("/insumos/crear", post(ui_insumos_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.add_insumo"), require_perm_mw)))
         .route("/insumos/{id}/precio", post(ui_insumos_precio_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_insumo"), require_perm_mw)))
         .route("/importaciones", get(ui_importaciones_hub))
+        .route("/ventas/importaciones", get(ui_importaciones_hub))
         .route("/ventas/importaciones/", get(ui_importaciones_hub))
         .route("/importaciones/mercadolibre", get(ui_importaciones_ml))
         .route("/ventas/importaciones/mercadolibre", get(ui_importaciones_ml))
@@ -18895,11 +19279,13 @@ async fn main() -> Result<()> {
         .route("/fiscal/comprobantes-venta", get(ui_fiscal_comprobantes_venta).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
         .route("/fiscal/comprobantes-venta/{id}/imprimir", get(ui_fiscal_imprimir_factura).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
         .route("/fiscal/comprobantes-venta/{id}/imprimir/", get(ui_fiscal_imprimir_factura).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
+        .route("/fiscal/comprobantes/{id}/imprimir", get(ui_fiscal_imprimir_factura).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
         .route("/fiscal/facturar/{id}", get(ui_fiscal_facturar_pedido).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_comprobanteventa"), require_perm_mw)))
         .route("/fiscal/facturar/{id}/", get(ui_fiscal_facturar_pedido).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_comprobanteventa"), require_perm_mw)))
         .route("/fiscal/manual", get(ui_fiscal_manual))
         .route("/fiscal/manual/", get(ui_fiscal_manual))
         .route("/fiscal/comprobantes-venta/{id}/nota-credito", get(ui_fiscal_nota_credito).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
+        .route("/fiscal/nota-credito/{id}", get(ui_fiscal_nota_credito).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
         .route("/fiscal/facturar-manual", get(ui_fiscal_facturar_manual).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_comprobanteventa"), require_perm_mw)))
         .route("/fiscal/facturar-manual/emitir", post(ui_fiscal_facturar_manual_emitir).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.add_comprobanteventa"), require_perm_mw)))
         .route("/fiscal/test-conexion", get(ui_fiscal_test_conexion).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
@@ -18951,6 +19337,9 @@ async fn main() -> Result<()> {
         .route("/admin/canales-metodos/canal", post(ui_admin_canales_metodos_canal_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
         .route("/admin/canales-metodos/esquema", post(ui_admin_canales_metodos_esquema_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
         .route("/admin/canales-metodos/anular", post(ui_admin_canales_metodos_anular_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/produccion/ajustes/canales-metodos/canal/", post(api_ajustes_canales_canal_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/produccion/ajustes/canales-metodos/esquema/", post(api_ajustes_canales_esquema_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
+        .route("/produccion/ajustes/canales-metodos/esquema/anular/", post(api_ajustes_canales_esquema_anular_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
         .route("/admin/precios-categorias", get(ui_admin_precios_categorias).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.view_preciocategoria"), require_perm_mw)))
         .route("/admin/precios-categorias/{id}", post(ui_admin_precios_categoria_update_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_preciocategoria"), require_perm_mw)))
         .route("/admin/precios-masivos", post(ui_admin_precios_masivos_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
@@ -18962,14 +19351,17 @@ async fn main() -> Result<()> {
         .route("/produccion/ajustes/costos-masivos/", get(ui_admin_costos_masivos_get).post(ui_admin_costos_masivos_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
         .route("/ventas/nuevo-pedido", get(ui_ventas_nuevo_pedido_get).post(ui_ventas_nuevo_pedido_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.add_pedido"), require_perm_mw)))
         .route("/admin/configuracion-fiscal", get(ui_admin_configuracion_fiscal).post(ui_admin_configuracion_fiscal_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
+        .route("/fiscal/configuracion", get(ui_admin_configuracion_fiscal).post(ui_admin_configuracion_fiscal_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
         .route("/fiscal/configuracion/", get(ui_admin_configuracion_fiscal).post(ui_admin_configuracion_fiscal_post).route_layer(middleware::from_fn_with_state((state.clone(), "fiscal.view_comprobanteventa"), require_perm_mw)))
         .route("/admin/talleres", get(ui_admin_talleres).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
         .route("/usuarios", get(ui_usuarios).route_layer(middleware::from_fn_with_state((state.clone(), "auth.view_user"), require_perm_mw)))
         .route("/usuarios/roles", get(ui_usuarios_roles).route_layer(middleware::from_fn_with_state((state.clone(), "auth.view_user"), require_perm_mw)))
         .route("/usuarios/roles/", get(ui_usuarios_roles).route_layer(middleware::from_fn_with_state((state.clone(), "auth.view_user"), require_perm_mw)))
         .route("/usuarios/roles/crear", post(ui_usuarios_roles_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "auth.add_user"), require_perm_mw)))
+        .route("/usuarios/roles/{id}/eliminar", post(ui_usuarios_roles_eliminar_post).route_layer(middleware::from_fn_with_state((state.clone(), "auth.delete_user"), require_perm_mw)))
         .route("/usuarios/crear", post(ui_usuarios_crear_post).route_layer(middleware::from_fn_with_state((state.clone(), "auth.add_user"), require_perm_mw)))
         .route("/usuarios/toggle", post(ui_usuarios_toggle_post).route_layer(middleware::from_fn_with_state((state.clone(), "auth.change_user"), require_perm_mw)))
+        .route("/usuarios/{id}/toggle", post(ui_usuarios_toggle_by_id_post).route_layer(middleware::from_fn_with_state((state.clone(), "auth.change_user"), require_perm_mw)))
         .route("/perfil", get(ui_perfil))
         .route("/usuarios/mi-perfil/", get(ui_perfil))
         .route("/perfil/password", post(ui_perfil_password_post))
@@ -19003,6 +19395,7 @@ async fn main() -> Result<()> {
         .route("/ventas/pedidos/nuevo/", get(ui_ventas_nuevo_pedido_get).post(ui_ventas_nuevo_pedido_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.add_pedido"), require_perm_mw)))
         .route("/ventas/pedidos/{id}", get(ui_pedidos_detalle).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_pedido"), require_perm_mw)))
         .route("/ventas/pedidos/{id}/", get(ui_pedidos_detalle).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_pedido"), require_perm_mw)))
+        .route("/clientes", get(ui_ventas_clientes).post(ui_ventas_clientes_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_cliente"), require_perm_mw)))
         .route("/ventas/clientes/", get(ui_ventas_clientes).post(ui_ventas_clientes_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.view_cliente"), require_perm_mw)))
         .route("/ventas/venta-rapida", get(ui_ventas_nuevo_pedido_get).post(ui_ventas_nuevo_pedido_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.add_pedido"), require_perm_mw)))
         .route("/ventas/venta-rapida/", get(ui_ventas_nuevo_pedido_get).post(ui_ventas_nuevo_pedido_post).route_layer(middleware::from_fn_with_state((state.clone(), "ventas.add_pedido"), require_perm_mw)))
@@ -19012,6 +19405,9 @@ async fn main() -> Result<()> {
         .route("/produccion", get(ui_produccion_pipeline))
         .route("/produccion/", get(ui_produccion_pipeline))
         .route("/produccion/pipeline/", get(ui_produccion_pipeline))
+        .route("/produccion/pipeline/avanzar-bulk", post(ui_pipeline_avanzar_bulk_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_unidadfisica"), require_perm_mw)))
+        .route("/produccion/unidades/{id}/avanzar", post(ui_unidad_avanzar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_unidadfisica"), require_perm_mw)))
+        .route("/produccion/unidades/{id}/avanzar/", post(ui_unidad_avanzar_post).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_unidadfisica"), require_perm_mw)))
         .route("/produccion/talleres", get(ui_talleres))
         .route("/produccion/talleres/", get(ui_talleres))
         .route("/produccion/modelos", get(ui_admin_modelos).route_layer(middleware::from_fn_with_state((state.clone(), "produccion.change_modelo"), require_perm_mw)))
