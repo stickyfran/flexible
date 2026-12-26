@@ -2,6 +2,7 @@ mod cache;
 mod channels_routes;
 mod chat2_routes;
 mod correo_routes;
+mod email_routes;
 mod meta_routes;
 mod parity_routes;
 mod pin_routes;
@@ -18476,6 +18477,7 @@ async fn main() -> Result<()> {
     let pool = koux_db::connect(&db_url).await?;
     koux_db::ensure_meta_schema(&pool).await?;
     koux_db::ensure_chat2_schema(&pool).await?;
+    koux_db::ensure_email_schema(&pool).await?;
     koux_db::ensure_system_prefs_schema(&pool).await?;
     correo_routes::ensure_correo_auth_schema(&pool).await?;
     pin_routes::ensure_pin_schema(&pool).await?;
@@ -18490,6 +18492,20 @@ async fn main() -> Result<()> {
     });
     let mut mj = minijinja::Environment::new();
     mj.set_loader(minijinja::path_loader(&tpl_dir));
+    mj.add_filter("urlencode", |val: minijinja::Value| -> String {
+        let s = val.to_string();
+        let mut out = String::with_capacity(s.len());
+        for b in s.bytes() {
+            match b {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                    out.push(b as char);
+                }
+                b' ' => out.push('+'),
+                _ => out.push_str(&format!("%{b:02X}")),
+            }
+        }
+        out
+    });
     mj.add_filter("pesos", |val: minijinja::Value| -> String {
         let raw = val.to_string();
         let trimmed = raw.trim();
@@ -18780,6 +18796,26 @@ async fn main() -> Result<()> {
         .route("/partials/channels/woo-publicaciones", get(channels_routes::partial_channels_woo_publicaciones))
         .route("/partials/channels/meta-publicaciones", get(channels_routes::partial_channels_meta_publicaciones))
         .route("/partials/channels/meta-ads", get(channels_routes::partial_channels_meta_ads))
+        .route("/partials/channels/email", get(email_routes::partial_channels_email))
+        .route("/partials/channels/email/sync", post(email_routes::partial_email_sync_post))
+        .route("/partials/channels/email/send", post(email_routes::partial_email_send_post))
+        .route("/partials/channels/email/accounts/save", post(email_routes::partial_email_account_save_post))
+        .route("/partials/channels/email/accounts/{id}/test", post(email_routes::partial_email_account_test_post))
+        .route("/partials/channels/email/accounts/{id}/delete", post(email_routes::partial_email_account_delete_post))
+        .route("/partials/channels/email/messages/{id}/read", post(email_routes::partial_email_message_read_post))
+        .route("/partials/channels/email/messages/{id}/star", post(email_routes::partial_email_message_star_post))
+        .route("/partials/channels/email/messages/{id}/move", post(email_routes::partial_email_message_move_post))
+        .route("/api/email/accounts", get(email_routes::api_email_accounts_list).post(email_routes::api_email_accounts_upsert))
+        .route("/api/email/accounts/{id}/test", post(email_routes::api_email_account_test))
+        .route("/api/email/accounts/{id}/delete", post(email_routes::api_email_account_delete))
+        .route("/api/email/sync", post(email_routes::api_email_sync))
+        .route("/api/email/messages", get(email_routes::api_email_messages_list))
+        .route("/api/email/messages/{id}", get(email_routes::api_email_message_detail))
+        .route("/api/email/messages/{id}/read", post(email_routes::api_email_message_read))
+        .route("/api/email/messages/{id}/star", post(email_routes::api_email_message_star))
+        .route("/api/email/messages/{id}/move", post(email_routes::api_email_message_move))
+        .route("/api/email/send", post(email_routes::api_email_send))
+        .route("/api/email/clientes-suggest", get(email_routes::api_email_clientes_suggest))
         .route("/chat/api/conversaciones/{id}/sugerir-respuesta/", post(chat2_routes::api_chat_sugerir_respuesta_post))
         .route("/chat/api/auto-reply-rules", get(chat2_routes::api_chat_autoreply_rules_get).post(chat2_routes::api_chat_autoreply_rules_post))
         .route("/chat/api/stream", get(chat2_routes::api_chat_stream))

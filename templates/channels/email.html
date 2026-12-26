@@ -1,0 +1,563 @@
+<div id="koux-email-root" class="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden font-sans h-full">
+    <!-- Barra superior -->
+    <div class="px-2.5 md:px-3 py-2 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-1.5 shrink-0">
+        <button type="button"
+                hx-get="/partials/channels/email?modal=compose&carpeta={{ carpeta }}&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}"
+                hx-target="#koux-email-root" hx-swap="outerHTML"
+                class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition cursor-pointer shrink-0">
+            <i class="fas fa-pen"></i> <span>Redactar</span>
+        </button>
+
+        <form hx-post="/partials/channels/email/sync" hx-target="#koux-email-root" hx-swap="outerHTML" hx-indicator="#email-sync-spin" class="shrink-0">
+            <input type="hidden" name="cuenta_id" value="{{ cuenta_id }}">
+            <input type="hidden" name="carpeta" value="{{ carpeta }}">
+            <input type="hidden" name="q" value="{{ q }}">
+            <input type="hidden" name="msg_id" value="{{ msg_id }}">
+            <button type="submit"
+                    class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+                <i class="fas fa-sync-alt text-indigo-500"></i>
+                <span class="hidden sm:inline">Sincronizar</span>
+                <span id="email-sync-spin" class="htmx-indicator text-[10px] text-indigo-500">…</span>
+            </button>
+        </form>
+
+        <form hx-get="/partials/channels/email" hx-target="#koux-email-root" hx-swap="outerHTML"
+              class="flex flex-wrap items-center gap-1.5 flex-1 min-w-[200px]">
+            <input type="hidden" name="carpeta" value="{{ carpeta }}">
+            <select name="cuenta_id"
+                    hx-get="/partials/channels/email" hx-include="closest form" hx-trigger="change"
+                    hx-target="#koux-email-root" hx-swap="outerHTML"
+                    class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[190px] truncate">
+                <option value="0" {% if cuenta_id == 0 %}selected{% endif %}>Todas las cuentas</option>
+                {% for a in accounts %}
+                <option value="{{ a.id }}" {% if cuenta_id == a.id %}selected{% endif %}>{{ a.nombre or a.email }} ({{ a.email }})</option>
+                {% endfor %}
+            </select>
+
+            <div class="relative flex-1 min-w-[140px]">
+                <i class="fas fa-search absolute left-2.5 top-2 text-[11px] text-slate-400"></i>
+                <input type="text" name="q" value="{{ q }}"
+                       hx-get="/partials/channels/email" hx-include="closest form" hx-trigger="keyup changed delay:350ms, search"
+                       hx-target="#koux-email-root" hx-swap="outerHTML"
+                       placeholder="Buscar por asunto, remitente o cliente..."
+                       class="w-full pl-7 pr-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+        </form>
+
+        <button type="button"
+                hx-get="/partials/channels/email?modal=accounts&carpeta={{ carpeta }}&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}"
+                hx-target="#koux-email-root" hx-swap="outerHTML"
+                class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shrink-0">
+            <i class="fas fa-cog text-slate-500"></i>
+            <span class="hidden sm:inline">Cuentas</span>
+        </button>
+    </div>
+
+    {% if flash %}
+    <div class="px-3 py-1.5 text-[11px] font-semibold border-b shrink-0 flex items-center justify-between gap-2 {% if flash.ok %}bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800{% else %}bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800{% endif %}">
+        <span class="truncate"><i class="fas {% if flash.ok %}fa-check-circle{% else %}fa-exclamation-circle{% endif %} mr-1"></i> {{ flash.text }}</span>
+        <button type="button"
+                hx-get="/partials/channels/email?carpeta={{ carpeta }}&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}&msg_id={{ msg_id }}&modal={{ modal }}"
+                hx-target="#koux-email-root" hx-swap="outerHTML"
+                class="opacity-70 hover:opacity-100 cursor-pointer shrink-0"><i class="fas fa-times"></i></button>
+    </div>
+    {% endif %}
+
+    <!-- Barra de carpetas compacta para móvil -->
+    <div class="md:hidden px-2 py-1.5 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
+        {% for fkey, flabel in [("INBOX", "Recibidos"), ("SENT", "Enviados"), ("STARRED", "Destacados"), ("ARCHIVE", "Archivo"), ("TRASH", "Papelera")] %}
+        <button type="button"
+                hx-get="/partials/channels/email?carpeta={{ fkey }}&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}"
+                hx-target="#koux-email-root" hx-swap="outerHTML"
+                class="px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap cursor-pointer {% if carpeta == fkey %}font-bold bg-indigo-600 text-white{% else %}font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800{% endif %}">
+            {{ flabel }}
+        </button>
+        {% endfor %}
+    </div>
+
+    <!-- Cuerpo principal (3 columnas desktop / master-detail móvil) -->
+    <div class="flex-1 flex overflow-hidden min-h-0">
+        <!-- Columna 1: Carpetas (desktop) -->
+        <aside class="hidden md:flex w-44 lg:w-48 flex-col border-r border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/80 p-2 gap-1 shrink-0 overflow-y-auto">
+            <button type="button"
+                    hx-get="/partials/channels/email?carpeta=INBOX&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}"
+                    hx-target="#koux-email-root" hx-swap="outerHTML"
+                    class="w-full px-2.5 py-2 rounded-xl text-xs flex items-center justify-between gap-2 transition cursor-pointer {% if carpeta == 'INBOX' %}font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300{% else %}font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
+                <span class="flex items-center gap-2"><i class="fas fa-inbox w-4 text-center"></i> Recibidos</span>
+                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/70 text-indigo-700 dark:text-indigo-200">
+                    {% if counts.inbox_unread > 0 %}{{ counts.inbox_unread }}/{{ counts.inbox_total }}{% else %}{{ counts.inbox_total }}{% endif %}
+                </span>
+            </button>
+            <button type="button"
+                    hx-get="/partials/channels/email?carpeta=SENT&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}"
+                    hx-target="#koux-email-root" hx-swap="outerHTML"
+                    class="w-full px-2.5 py-2 rounded-xl text-xs flex items-center justify-between gap-2 transition cursor-pointer {% if carpeta == 'SENT' %}font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300{% else %}font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
+                <span class="flex items-center gap-2"><i class="fas fa-paper-plane w-4 text-center"></i> Enviados</span>
+                <span class="text-[10px] text-slate-400">{{ counts.sent_total }}</span>
+            </button>
+            <button type="button"
+                    hx-get="/partials/channels/email?carpeta=STARRED&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}"
+                    hx-target="#koux-email-root" hx-swap="outerHTML"
+                    class="w-full px-2.5 py-2 rounded-xl text-xs flex items-center justify-between gap-2 transition cursor-pointer {% if carpeta == 'STARRED' %}font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300{% else %}font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
+                <span class="flex items-center gap-2"><i class="fas fa-star w-4 text-center text-amber-500"></i> Destacados</span>
+                <span class="text-[10px] text-slate-400">{{ counts.starred_total }}</span>
+            </button>
+            <button type="button"
+                    hx-get="/partials/channels/email?carpeta=ARCHIVE&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}"
+                    hx-target="#koux-email-root" hx-swap="outerHTML"
+                    class="w-full px-2.5 py-2 rounded-xl text-xs flex items-center justify-between gap-2 transition cursor-pointer {% if carpeta == 'ARCHIVE' %}font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300{% else %}font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
+                <span class="flex items-center gap-2"><i class="fas fa-archive w-4 text-center"></i> Archivo</span>
+                <span class="text-[10px] text-slate-400">{{ counts.archive_total }}</span>
+            </button>
+            <button type="button"
+                    hx-get="/partials/channels/email?carpeta=TRASH&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}"
+                    hx-target="#koux-email-root" hx-swap="outerHTML"
+                    class="w-full px-2.5 py-2 rounded-xl text-xs flex items-center justify-between gap-2 transition cursor-pointer {% if carpeta == 'TRASH' %}font-bold bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300{% else %}font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
+                <span class="flex items-center gap-2"><i class="fas fa-trash w-4 text-center text-rose-500"></i> Papelera</span>
+                <span class="text-[10px] text-slate-400">{{ counts.trash_total }}</span>
+            </button>
+
+            <div class="mt-auto pt-3 px-2 border-t border-slate-200/70 dark:border-slate-800 text-[10px] text-slate-400 dark:text-slate-500 leading-relaxed">
+                <i class="fas fa-bell-slash mr-1"></i> Los correos no generan alertas ni suman a Notificaciones.
+            </div>
+        </aside>
+
+        <!-- Columna 2: Lista de mensajes -->
+        <div class="{% if active_msg %}hidden md:flex{% else %}flex{% endif %} w-full md:w-80 lg:w-96 flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 min-h-0 overflow-hidden">
+            <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain divide-y divide-slate-100 dark:divide-slate-800">
+                {% if messages | length == 0 %}
+                <div class="p-8 text-center text-slate-400 dark:text-slate-500 text-xs flex flex-col items-center gap-2">
+                    <i class="fas fa-envelope-open text-3xl text-slate-300 dark:text-slate-600"></i>
+                    <p>{% if accounts | length > 0 %}No hay correos en esta carpeta.{% else %}Configurá una cuenta IMAP/SMTP para empezar.{% endif %}</p>
+                    {% if accounts | length == 0 %}
+                    <button type="button"
+                            hx-get="/partials/channels/email?modal=accounts&carpeta={{ carpeta }}&cuenta_id={{ cuenta_id }}"
+                            hx-target="#koux-email-root" hx-swap="outerHTML"
+                            class="mt-1 px-3 py-1.5 rounded-xl bg-indigo-600 text-white font-bold cursor-pointer">
+                        Configurar cuenta
+                    </button>
+                    {% endif %}
+                </div>
+                {% else %}
+                {% for m in messages %}
+                <div hx-get="/partials/channels/email?carpeta={{ carpeta }}&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}&msg_id={{ m.id }}&mark_read=1"
+                     hx-target="#koux-email-root" hx-swap="outerHTML"
+                     class="px-3 py-2.5 cursor-pointer transition {% if active_msg and active_msg.id == m.id %}bg-indigo-50/90 dark:bg-indigo-950/40 border-l-4 border-indigo-600{% elif not m.leido %}bg-blue-50/40 dark:bg-blue-950/20 border-l-4 border-blue-500{% else %}border-l-4 border-transparent hover:bg-slate-50 dark:hover:bg-slate-800/50{% endif %}">
+                    <div class="flex items-center justify-between gap-2 leading-tight">
+                        <div class="min-w-0 flex items-center gap-1.5">
+                            {% if not m.leido %}<span class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>{% endif %}
+                            <span class="text-xs truncate {% if not m.leido %}font-black text-slate-900 dark:text-white{% else %}font-semibold text-slate-700 dark:text-slate-200{% endif %}">
+                                {% if carpeta == 'SENT' %}Para: {{ m.para_emails or '—' }}{% else %}{{ m.de_nombre or m.de_email or 'Sin remitente' }}{% endif %}
+                            </span>
+                        </div>
+                        <span class="text-[10px] text-slate-400 shrink-0">{{ m.fecha }}</span>
+                    </div>
+                    <div class="mt-0.5 flex items-center justify-between gap-1.5">
+                        <div class="text-[11px] truncate {% if not m.leido %}font-bold text-slate-800 dark:text-slate-100{% else %}font-medium text-slate-600 dark:text-slate-300{% endif %}">{{ m.asunto or '(Sin asunto)' }}</div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            {% if m.tiene_adjuntos %}<i class="fas fa-paperclip text-[10px] text-slate-400"></i>{% endif %}
+                            {% if m.estado_envio == 'error' %}<i class="fas fa-exclamation-circle text-[10px] text-rose-500" title="Error de envío"></i>{% endif %}
+                            {% if m.destacado %}<i class="fas fa-star text-[10px] text-amber-500"></i>{% endif %}
+                        </div>
+                    </div>
+                    <div class="mt-0.5 flex items-center justify-between gap-1.5">
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ m.snippet }}</p>
+                        {% if m.cliente_nombre %}
+                        <span class="px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[9px] font-bold shrink-0 max-w-[90px] truncate">{{ m.cliente_nombre }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Columna 3: Visor de mensaje -->
+        <div class="{% if active_msg %}flex{% else %}hidden md:flex{% endif %} flex-1 flex-col bg-slate-50/40 dark:bg-slate-950/30 min-w-0 min-h-0 overflow-hidden">
+            {% if not active_msg %}
+            <div class="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400 dark:text-slate-500">
+                <div class="w-16 h-16 rounded-3xl bg-indigo-50 dark:bg-indigo-950/40 flex items-center justify-center text-indigo-500 text-2xl mb-3 shadow-inner">
+                    <i class="fas fa-envelope-open-text"></i>
+                </div>
+                <h3 class="text-base font-bold text-slate-700 dark:text-slate-200 mb-1">Cliente de Email Flexible</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm">Seleccioná un correo de la lista para leerlo o configurá tus cuentas IMAP/SMTP desde el botón <b>Cuentas</b>.</p>
+            </div>
+            {% else %}
+            <div class="flex-1 flex flex-col min-h-0 overflow-hidden">
+                <!-- Header acciones -->
+                <div class="px-3 md:px-4 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <button type="button"
+                                hx-get="/partials/channels/email?carpeta={{ carpeta }}&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}"
+                                hx-target="#koux-email-root" hx-swap="outerHTML"
+                                class="md:hidden px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1 cursor-pointer">
+                            <i class="fas fa-arrow-left"></i> <span>Lista</span>
+                        </button>
+                        <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">{{ active_msg.asunto or '(Sin asunto)' }}</h2>
+                    </div>
+
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button"
+                                hx-get="/partials/channels/email?modal=compose&reply_id={{ active_msg.id }}&carpeta={{ carpeta }}&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}"
+                                hx-target="#koux-email-root" hx-swap="outerHTML"
+                                title="Responder"
+                                class="px-2.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer">
+                            <i class="fas fa-reply"></i> <span class="hidden sm:inline">Responder</span>
+                        </button>
+
+                        <form hx-post="/partials/channels/email/messages/{{ active_msg.id }}/read" hx-target="#koux-email-root" hx-swap="outerHTML">
+                            <input type="hidden" name="cuenta_id" value="{{ cuenta_id }}">
+                            <input type="hidden" name="carpeta" value="{{ carpeta }}">
+                            <input type="hidden" name="q" value="{{ q }}">
+                            <input type="hidden" name="leido" value="{% if active_msg.leido %}0{% else %}1{% endif %}">
+                            <button type="submit" title="{% if active_msg.leido %}Marcar como no leído{% else %}Marcar como leído{% endif %}"
+                                    class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-600 dark:text-slate-300 text-xs cursor-pointer">
+                                <i class="{% if active_msg.leido %}far fa-envelope{% else %}fas fa-envelope-open{% endif %}"></i>
+                            </button>
+                        </form>
+
+                        <form hx-post="/partials/channels/email/messages/{{ active_msg.id }}/star" hx-target="#koux-email-root" hx-swap="outerHTML">
+                            <input type="hidden" name="cuenta_id" value="{{ cuenta_id }}">
+                            <input type="hidden" name="carpeta" value="{{ carpeta }}">
+                            <input type="hidden" name="q" value="{{ q }}">
+                            <button type="submit" title="Destacar"
+                                    class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-xs cursor-pointer">
+                                <i class="{% if active_msg.destacado %}fas fa-star text-amber-500{% else %}far fa-star text-slate-400{% endif %}"></i>
+                            </button>
+                        </form>
+
+                        <form hx-post="/partials/channels/email/messages/{{ active_msg.id }}/move" hx-target="#koux-email-root" hx-swap="outerHTML">
+                            <input type="hidden" name="cuenta_id" value="{{ cuenta_id }}">
+                            <input type="hidden" name="carpeta" value="{{ carpeta }}">
+                            <input type="hidden" name="q" value="{{ q }}">
+                            <input type="hidden" name="dest_carpeta" value="ARCHIVE">
+                            <button type="submit" title="Archivar"
+                                    class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-600 dark:text-slate-300 text-xs cursor-pointer">
+                                <i class="fas fa-archive"></i>
+                            </button>
+                        </form>
+
+                        <form hx-post="/partials/channels/email/messages/{{ active_msg.id }}/move" hx-target="#koux-email-root" hx-swap="outerHTML">
+                            <input type="hidden" name="cuenta_id" value="{{ cuenta_id }}">
+                            <input type="hidden" name="carpeta" value="{{ carpeta }}">
+                            <input type="hidden" name="q" value="{{ q }}">
+                            <input type="hidden" name="dest_carpeta" value="TRASH">
+                            <button type="submit" title="Mover a Papelera"
+                                    class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-rose-50 text-rose-500 text-xs cursor-pointer">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Metadatos del correo -->
+                <div class="px-4 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 text-xs space-y-1 shrink-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="min-w-0 truncate">
+                            <span class="font-bold text-slate-800 dark:text-slate-100">{{ active_msg.de_nombre or active_msg.de_email or 'Sin remitente' }}</span>
+                            {% if active_msg.de_email %}
+                            <span class="text-slate-500 dark:text-slate-400 ml-1">&lt;{{ active_msg.de_email }}&gt;</span>
+                            {% endif %}
+                            {% if active_msg.cliente_nombre %}
+                            <span class="ml-2 px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">
+                                Cliente: {{ active_msg.cliente_nombre }}
+                            </span>
+                            {% endif %}
+                        </div>
+                        <span class="text-[11px] text-slate-400 shrink-0">{{ active_msg.fecha }}</span>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                        <div class="truncate">
+                            <b>Para:</b> {{ active_msg.para_emails or '—' }}
+                            {% if active_msg.cc_emails %}<span class="ml-2"><b>CC:</b> {{ active_msg.cc_emails }}</span>{% endif %}
+                        </div>
+                        {% if has_html and has_text %}
+                        <button type="button"
+                                hx-get="/partials/channels/email?carpeta={{ carpeta }}&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}&msg_id={{ active_msg.id }}&view_mode={% if view_mode == 'html' %}text{% else %}html{% endif %}"
+                                hx-target="#koux-email-root" hx-swap="outerHTML"
+                                class="px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[10px] font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0">
+                            {% if view_mode == 'html' %}Ver texto plano{% else %}Ver HTML{% endif %}
+                        </button>
+                        {% endif %}
+                    </div>
+                    {% if active_msg.error_detalle %}
+                    <div class="px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px]">
+                        Error de envío: {{ active_msg.error_detalle }}
+                    </div>
+                    {% endif %}
+                    {% if active_msg.adjuntos | length > 0 %}
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                        {% for a in active_msg.adjuntos %}
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] text-slate-700 dark:text-slate-200">
+                            <i class="fas fa-paperclip text-slate-400"></i> {{ a.name or 'adjunto' }}
+                            <span class="text-slate-400">({{ a.size }} B)</span>
+                        </span>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Cuerpo del mensaje -->
+                <div class="flex-1 min-h-0 p-3 flex flex-col overflow-hidden">
+                    {% if view_mode == 'html' and has_html %}
+                    <iframe sandbox="" title="Contenido del correo"
+                            srcdoc="{{ active_msg.cuerpo_html }}"
+                            class="w-full flex-1 bg-white rounded-xl border border-slate-200 dark:border-slate-700 min-h-0"></iframe>
+                    {% else %}
+                    <pre class="flex-1 overflow-y-auto whitespace-pre-wrap break-words font-sans text-xs text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 leading-relaxed">{{ active_msg.cuerpo_texto or '(Mensaje sin contenido)' }}</pre>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if modal == 'compose' %}
+    <!-- MODAL: REDACTAR / RESPONDER -->
+    <div class="fixed inset-0 z-[90] bg-slate-950/50 backdrop-blur-[1px] flex items-center justify-center p-3">
+        <div class="w-full max-w-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]">
+            <div class="px-4 py-3 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                    <i class="fas fa-paper-plane text-indigo-500"></i> <span>{{ compose.title }}</span>
+                </h3>
+                <button type="button"
+                        hx-get="/partials/channels/email?carpeta={{ carpeta }}&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}&msg_id={{ msg_id }}"
+                        hx-target="#koux-email-root" hx-swap="outerHTML"
+                        class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form hx-post="/partials/channels/email/send" hx-target="#koux-email-root" hx-swap="outerHTML" class="p-4 space-y-3 overflow-y-auto text-xs flex-1">
+                <input type="hidden" name="filter_cuenta_id" value="{{ cuenta_id }}">
+                <input type="hidden" name="carpeta" value="{{ carpeta }}">
+                <input type="hidden" name="q" value="{{ q }}">
+                <input type="hidden" name="in_reply_to" value="{{ compose.in_reply_to }}">
+
+                {% if flash and not flash.ok %}
+                <div class="px-3 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px] font-semibold">
+                    {{ flash.text }}
+                </div>
+                {% endif %}
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Desde cuenta</label>
+                    <select name="cuenta_id" required
+                            class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                        {% if accounts | length == 0 %}
+                        <option value="0">Sin cuentas configuradas</option>
+                        {% else %}
+                        {% for a in accounts %}
+                        <option value="{{ a.id }}" {% if compose.cuenta_id == a.id %}selected{% endif %}>{{ a.nombre or a.email }} &lt;{{ a.email }}&gt;</option>
+                        {% endfor %}
+                        {% endif %}
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Para</label>
+                    <input type="text" name="to" value="{{ compose.to }}" required list="email-clientes-datalist" placeholder="cliente@ejemplo.com"
+                           class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                    <datalist id="email-clientes-datalist">
+                        {% for c in clientes %}
+                        <option value="{{ c.email }}">{{ c.nombre }}</option>
+                        {% endfor %}
+                    </datalist>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">CC (opcional)</label>
+                    <input type="text" name="cc" value="{{ compose.cc }}" placeholder="copia@ejemplo.com"
+                           class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Asunto</label>
+                    <input type="text" name="subject" value="{{ compose.subject }}" required placeholder="Asunto del mensaje"
+                           class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Mensaje</label>
+                    <textarea name="body_text" rows="8" required placeholder="Escribí tu mensaje..."
+                              class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y">{{ compose.body_text }}</textarea>
+                </div>
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <button type="button"
+                            hx-get="/partials/channels/email?carpeta={{ carpeta }}&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}&msg_id={{ msg_id }}"
+                            hx-target="#koux-email-root" hx-swap="outerHTML"
+                            class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold flex items-center gap-1.5 shadow-sm cursor-pointer">
+                        <i class="fas fa-paper-plane"></i> <span>Enviar</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if modal == 'accounts' %}
+    <!-- MODAL: CUENTAS IMAP / SMTP -->
+    <div class="fixed inset-0 z-[90] bg-slate-950/50 backdrop-blur-[1px] flex items-center justify-center p-3">
+        <div class="w-full max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]">
+            <div class="px-4 py-3 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                    <i class="fas fa-server text-indigo-500"></i> Cuentas de Email (IMAP / SMTP)
+                </h3>
+                <button type="button"
+                        hx-get="/partials/channels/email?carpeta={{ carpeta }}&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}&msg_id={{ msg_id }}"
+                        hx-target="#koux-email-root" hx-swap="outerHTML"
+                        class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="p-4 overflow-y-auto space-y-4 text-xs flex-1">
+                {% if flash %}
+                <div class="px-3 py-2 rounded-xl border text-[11px] font-semibold {% if flash.ok %}bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800{% else %}bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800{% endif %}">
+                    {{ flash.text }}
+                </div>
+                {% endif %}
+
+                <!-- Lista de cuentas -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <h4 class="font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-[11px]">Cuentas configuradas</h4>
+                        <button type="button"
+                                hx-get="/partials/channels/email?modal=accounts&carpeta={{ carpeta }}&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}"
+                                hx-target="#koux-email-root" hx-swap="outerHTML"
+                                class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 font-bold hover:bg-indigo-100 cursor-pointer">
+                            <i class="fas fa-plus mr-1"></i> Nueva cuenta
+                        </button>
+                    </div>
+                    {% if accounts | length == 0 %}
+                    <p class="text-slate-400 italic text-[11px]">No hay cuentas configuradas. Usá el formulario de abajo o elegí un preset (Gmail, Zoho, Hostinger, DonWeb).</p>
+                    {% else %}
+                    <div class="space-y-2">
+                        {% for a in accounts %}
+                        <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 flex flex-wrap items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                                    <span>{{ a.nombre or a.email }}</span>
+                                    <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold {% if a.activa %}bg-emerald-100 text-emerald-700{% else %}bg-slate-200 text-slate-600{% endif %}">
+                                        {% if a.activa %}Activa{% else %}Pausada{% endif %}
+                                    </span>
+                                </div>
+                                <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ a.email }} • IMAP {{ a.imap_host }}:{{ a.imap_port }}</div>
+                                {% if a.ultimo_sync %}<div class="text-[10px] text-slate-400">Último sync: {{ a.ultimo_sync }}</div>{% endif %}
+                                {% if a.ultimo_error %}<div class="text-[10px] text-rose-500 truncate max-w-md">{{ a.ultimo_error }}</div>{% endif %}
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <form hx-post="/partials/channels/email/accounts/{{ a.id }}/test" hx-target="#koux-email-root" hx-swap="outerHTML">
+                                    <input type="hidden" name="cuenta_id" value="{{ cuenta_id }}">
+                                    <input type="hidden" name="carpeta" value="{{ carpeta }}">
+                                    <input type="hidden" name="q" value="{{ q }}">
+                                    <button type="submit" class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-indigo-50 text-indigo-600 font-semibold text-[11px] cursor-pointer">Probar</button>
+                                </form>
+                                <button type="button"
+                                        hx-get="/partials/channels/email?modal=accounts&edit_acc_id={{ a.id }}&carpeta={{ carpeta }}&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}"
+                                        hx-target="#koux-email-root" hx-swap="outerHTML"
+                                        class="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 text-slate-700 dark:text-slate-200 font-semibold text-[11px] cursor-pointer">Editar</button>
+                                <form hx-post="/partials/channels/email/accounts/{{ a.id }}/delete"
+                                      hx-confirm="¿Eliminar esta cuenta y todos sus correos sincronizados localmente?"
+                                      hx-target="#koux-email-root" hx-swap="outerHTML">
+                                    <input type="hidden" name="cuenta_id" value="{{ cuenta_id }}">
+                                    <input type="hidden" name="carpeta" value="{{ carpeta }}">
+                                    <input type="hidden" name="q" value="{{ q }}">
+                                    <button type="submit" title="Eliminar" class="px-2 py-1 rounded-lg border border-rose-200 dark:border-rose-800 bg-white dark:bg-slate-900 hover:bg-rose-50 text-rose-600 text-[11px] cursor-pointer"><i class="fas fa-trash"></i></button>
+                                </form>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- Formulario -->
+                <form hx-post="/partials/channels/email/accounts/save" hx-target="#koux-email-root" hx-swap="outerHTML"
+                      class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                    <input type="hidden" name="id" value="{{ account_form.id }}">
+                    <input type="hidden" name="filter_cuenta_id" value="{{ cuenta_id }}">
+                    <input type="hidden" name="carpeta" value="{{ carpeta }}">
+                    <input type="hidden" name="q" value="{{ q }}">
+
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider text-[11px]">{{ account_form.title }}</h4>
+                        <div class="flex flex-wrap items-center gap-1">
+                            <span class="text-[10px] text-slate-400 mr-1">Presets:</span>
+                            {% for pkey, plabel in [("gmail", "Gmail"), ("zoho", "Zoho"), ("hostinger", "Hostinger"), ("donweb", "DonWeb"), ("manual", "Manual")] %}
+                            <button type="button"
+                                    hx-get="/partials/channels/email?modal=accounts&edit_acc_id={{ account_form.id }}&preset={{ pkey }}&carpeta={{ carpeta }}&cuenta_id={{ cuenta_id }}&q={{ q | urlencode }}"
+                                    hx-target="#koux-email-root" hx-swap="outerHTML"
+                                    class="px-2 py-0.5 rounded-lg border text-[10px] font-semibold cursor-pointer {% if account_form.preset == pkey %}bg-indigo-600 text-white border-indigo-600{% else %}border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800{% endif %}">
+                                {{ plabel }}
+                            </button>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Nombre visible</label>
+                            <input type="text" name="nombre" value="{{ account_form.nombre }}" placeholder="Koux Ventas" required
+                                   class="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-500 mb-1">Email</label>
+                            <input type="email" name="email" value="{{ account_form.email }}" placeholder="ventas@koux.com.ar" required
+                                   class="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2">
+                            <div class="font-bold text-[11px] text-slate-700 dark:text-slate-200">IMAP (Entrada)</div>
+                            <input type="text" name="imap_host" value="{{ account_form.imap_host }}" placeholder="imap.gmail.com" required
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="number" name="imap_port" value="{{ account_form.imap_port }}" placeholder="Puerto"
+                                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                                <select name="imap_tls" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                                    <option value="tls" {% if account_form.imap_tls == 'tls' %}selected{% endif %}>TLS / SSL</option>
+                                    <option value="none" {% if account_form.imap_tls == 'none' %}selected{% endif %}>Sin TLS</option>
+                                </select>
+                            </div>
+                            <input type="text" name="imap_user" value="{{ account_form.imap_user }}" placeholder="Usuario (vacío = email)"
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                            <input type="password" name="imap_password" placeholder="{% if account_form.has_imap_password %}(Sin cambios si queda vacío){% else %}Contraseña / App password{% endif %}"
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                        </div>
+
+                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2">
+                            <div class="font-bold text-[11px] text-slate-700 dark:text-slate-200">SMTP (Salida)</div>
+                            <input type="text" name="smtp_host" value="{{ account_form.smtp_host }}" placeholder="smtp.gmail.com"
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                            <div class="grid grid-cols-2 gap-2">
+                                <input type="number" name="smtp_port" value="{{ account_form.smtp_port }}" placeholder="Puerto"
+                                       class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                                <select name="smtp_tls" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                                    <option value="starttls" {% if account_form.smtp_tls == 'starttls' %}selected{% endif %}>STARTTLS</option>
+                                    <option value="tls" {% if account_form.smtp_tls == 'tls' %}selected{% endif %}>TLS / SSL</option>
+                                    <option value="none" {% if account_form.smtp_tls == 'none' %}selected{% endif %}>Sin TLS</option>
+                                </select>
+                            </div>
+                            <input type="text" name="smtp_user" value="{{ account_form.smtp_user }}" placeholder="Usuario (vacío = IMAP)"
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                            <input type="password" name="smtp_password" placeholder="{% if account_form.has_smtp_password %}(Sin cambios si queda vacío){% else %}Contraseña (vacío = igual IMAP){% endif %}"
+                                   class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2">
+                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+                            <input type="checkbox" name="activa" value="1" {% if account_form.activa %}checked{% endif %} class="accent-indigo-600 rounded">
+                            <span>Cuenta activa (incluir en sincronización)</span>
+                        </label>
+                        <button type="submit"
+                                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-sm cursor-pointer">
+                            Guardar cuenta
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>

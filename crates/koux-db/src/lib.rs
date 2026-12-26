@@ -3,6 +3,7 @@ pub mod auth;
 pub mod chat;
 pub mod competencia;
 pub mod costos;
+pub mod email;
 pub mod fiscal;
 pub mod marketing;
 pub mod meta;
@@ -44,6 +45,15 @@ pub use costos::{
     EstadoResultadosReport, ImpactoDevaluacionReport, InsumoUsdImpacto, MargenEsquemaCanalRow,
     MargenMlSimRow, MargenPorCanalReport, PrecioDesactualizadoItem, PreciosDesactualizadosReport,
     PuntoEquilibrioReport,
+};
+pub use email::{
+    email_clientes_suggest, email_delete_account, email_get_account_full, email_get_message,
+    email_insert_sent, email_list_accounts, email_list_active_accounts_full, email_list_messages,
+    email_move_folder, email_set_read, email_toggle_star, email_update_sync_status,
+    email_upsert_account, email_upsert_fetched, ensure_email_schema, EmailAccountFull,
+    EmailAccountPublic, EmailAccountUpsertInput, EmailClienteSuggest, EmailFetchedInput,
+    EmailFolderCounts, EmailInsertSentInput, EmailListFilter, EmailListResponse,
+    EmailMessageDetail, EmailMessageSummary,
 };
 pub use fiscal::{
     fiscal_actualizar_comprobante_compra, fiscal_actualizar_jurisdiccion,

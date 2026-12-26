@@ -1,3 +1,5 @@
+pub mod email;
+
 use anyhow::{Context, Result};
 use hmac::{Hmac, Mac};
 use reqwest::Client;

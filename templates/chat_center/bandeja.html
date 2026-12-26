@@ -8,6 +8,10 @@
             class="chat-hub-tab-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition whitespace-nowrap inline-flex items-center gap-1.5 bg-indigo-600 text-white shadow-sm cursor-pointer">
         <i class="fas fa-comments"></i> <span>Bandeja Chat</span>
     </button>
+    <button type="button" data-hub-tab="email" onclick="window.switchChatHubTab('email')"
+            class="chat-hub-tab-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition whitespace-nowrap inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+        <i class="fas fa-envelope text-sky-500"></i> <span>Email</span>
+    </button>
     <button type="button" data-hub-tab="meta-pubs" onclick="window.switchChatHubTab('meta-pubs')"
             class="chat-hub-tab-btn px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold transition whitespace-nowrap inline-flex items-center gap-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
         <i class="fab fa-instagram text-pink-500"></i> <span>Meta Publicaciones</span>
@@ -69,7 +73,8 @@
     flex-shrink: 0 !important;
     margin-bottom: 0.5rem !important;
   }
-  #chat-hub-panel-bandeja:not(.hidden) {
+  #chat-hub-panel-bandeja:not(.hidden),
+  #chat-hub-panel-email:not(.hidden) {
     flex: 1 1 0% !important;
     height: auto !important;
     max-height: none !important;
@@ -101,7 +106,7 @@
     }
   }
   /* Cuando se ve un tab de publicaciones (ML/Woo/Meta), permitir scroll vertical interno */
-  .chat-hub-panel:not(#chat-hub-panel-bandeja):not(.hidden) {
+  .chat-hub-panel:not(#chat-hub-panel-bandeja):not(#chat-hub-panel-email):not(.hidden) {
     flex: 1 1 0% !important;
     min-height: 0 !important;
     overflow-y: auto !important;
@@ -174,6 +179,10 @@
                 <button type="button" onclick="window.switchChatHubTab('bandeja'); closeMobileHubDropdown();"
                         class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer">
                     <i class="fas fa-comments text-indigo-500 w-4 text-center"></i> <span>Bandeja Chat</span>
+                </button>
+                <button type="button" onclick="window.switchChatHubTab('email'); closeMobileHubDropdown();"
+                        class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer">
+                    <i class="fas fa-envelope text-sky-500 w-4 text-center"></i> <span>Email</span>
                 </button>
                 <button type="button" onclick="window.switchChatHubTab('meta-pubs'); closeMobileHubDropdown();"
                         class="w-full text-left px-3 py-2 rounded-xl text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer">
@@ -522,6 +531,7 @@
 </div>
 
 <!-- PANELES LAZY PARA LOS 4 TABS UNIFICADOS -->
+<div id="chat-hub-panel-email" class="chat-hub-panel hidden" data-lazy-url="/partials/channels/email"></div>
 <div id="chat-hub-panel-meta-pubs" class="chat-hub-panel hidden" data-lazy-url="/partials/channels/meta-publicaciones"></div>
 <div id="chat-hub-panel-meta-ads" class="chat-hub-panel hidden" data-lazy-url="/partials/channels/meta-ads"></div>
 <div id="chat-hub-panel-ml-pubs" class="chat-hub-panel hidden" data-lazy-url="/partials/channels/ml-publicaciones"></div>
@@ -592,7 +602,7 @@
         var mBar = document.getElementById('mobile-non-bandeja-bar');
         var mTitle = document.getElementById('mobile-non-bandeja-title');
         if (mBar) {
-            var titles = { 'meta-pubs': 'Meta Publicaciones', 'meta-ads': 'Meta Ads', 'ml-pubs': 'Publicaciones ML', 'woo-pubs': 'WordPress / Woo' };
+            var titles = { 'email': 'Email', 'meta-pubs': 'Meta Publicaciones', 'meta-ads': 'Meta Ads', 'ml-pubs': 'Publicaciones ML', 'woo-pubs': 'WordPress / Woo' };
             mBar.classList.toggle('hidden', tabKey === 'bandeja');
             mBar.classList.toggle('flex', tabKey !== 'bandeja');
             if (mTitle) mTitle.textContent = titles[tabKey] || '';
@@ -624,6 +634,7 @@
                 loader
                     .then(function(html) {
                         panel.innerHTML = html;
+                        if (window.htmx) window.htmx.process(panel);
                         chatHubLoadedTabs[tabKey] = true;
                     })
                     .catch(function() {
@@ -1637,7 +1648,13 @@
         if (cliente) {
             document.getElementById('ctx-cliente-nombre').textContent = cliente.nombre;
             document.getElementById('ctx-cliente-tel').innerHTML = `<i class="fas fa-phone text-[10px]"></i> ${cliente.telefono || 'Sin teléfono'}`;
-            document.getElementById('ctx-cliente-email').innerHTML = `<i class="fas fa-envelope text-[10px]"></i> ${cliente.email || 'Sin email'}`;
+            const emailEl = document.getElementById('ctx-cliente-email');
+            if (cliente.email) {
+                emailEl.innerHTML = `<i class="fas fa-envelope text-[10px] text-sky-500"></i> <button type="button" onclick="chatHubLoadedTabs['email']=true;window.switchChatHubTab('email')" hx-get="/partials/channels/email?modal=compose&compose_to=${encodeURIComponent(cliente.email)}" hx-target="#chat-hub-panel-email" hx-swap="innerHTML" class="text-sky-600 dark:text-sky-400 hover:underline cursor-pointer">${escapeHtml(cliente.email)}</button>`;
+                if (window.htmx) window.htmx.process(emailEl);
+            } else {
+                emailEl.innerHTML = `<i class="fas fa-envelope text-[10px]"></i> Sin email`;
+            }
             document.getElementById('ctx-btn-ver-cliente').href = `/clientes?q=${encodeURIComponent(cliente.nombre)}`;
             document.getElementById('ctx-btn-nueva-venta').href = `/ventas/nuevo-pedido?cliente_id=${cliente.id}`;
 
