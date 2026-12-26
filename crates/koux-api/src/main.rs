@@ -38,6 +38,20 @@ pub(crate) struct AuthSession {
     pub(crate) username: String,
     #[allow(dead_code)]
     pub(crate) is_staff: bool,
+    pub(crate) operador_id: Option<i32>,
+    pub(crate) operador_nombre: String,
+    pub(crate) operador_color: String,
+    pub(crate) operador_is_admin: bool,
+}
+
+impl AuthSession {
+    pub(crate) fn auditor_name(&self) -> &str {
+        if !self.operador_nombre.trim().is_empty() {
+            self.operador_nombre.as_str()
+        } else {
+            self.username.as_str()
+        }
+    }
 }
 
 pub(crate) struct ApiError(pub(crate) anyhow::Error);
@@ -146,6 +160,50 @@ async fn ventas_remitos_mayoristas(State(st): State<AppState>) -> Result<impl In
     Ok(Json(koux_db::ventas_remitos_mayoristas(&st.pool, 20).await?))
 }
 
+fn should_enforce_operador_redirect(req: &Request) -> bool {
+    if req.method() != axum::http::Method::GET {
+        return false;
+    }
+    if req.headers().contains_key("hx-request") {
+        return false;
+    }
+    if req
+        .headers()
+        .get("x-requested-with")
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.eq_ignore_ascii_case("XMLHttpRequest"))
+        .unwrap_or(false)
+    {
+        return false;
+    }
+    let p = req.uri().path();
+    !(p == "/seleccionar-perfil"
+        || p == "/login"
+        || p == "/logout"
+        || p == "/health"
+        || p == "/manifest.json"
+        || p == "/sw.js"
+        || p.starts_with("/api/")
+        || p.starts_with("/chat/api/")
+        || p.starts_with("/partials/")
+        || p.starts_with("/webhooks/")
+        || p.starts_with("/static/")
+        || p.starts_with("/media/"))
+}
+
+fn urlencode_query_val(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(b as char);
+            }
+            _ => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
 async fn require_auth(State(st): State<AppState>, mut req: Request, next: Next) -> Response {
     let bearer_tok = req
         .headers()
@@ -170,19 +228,23 @@ async fn require_auth(State(st): State<AppState>, mut req: Request, next: Next) 
                 (parts.next(), parts.next(), parts.next())
             {
                 if let Ok(user_id) = id_s.parse::<i32>() {
-                    let mut sess = AuthSession {
+                    let op = pin_routes::parse_operador_cookie(req.headers(), &st.auth_secret, user_id);
+                    let sess = AuthSession {
                         user_id,
                         username: uname.to_string(),
                         is_staff: staff_s == "true",
+                        operador_id: op.as_ref().map(|p| p.perfil_id),
+                        operador_nombre: op.as_ref().map(|p| p.nombre.clone()).unwrap_or_default(),
+                        operador_color: op.as_ref().map(|p| p.color.clone()).unwrap_or_else(|| "#6366f1".into()),
+                        operador_is_admin: op.as_ref().map(|p| p.is_admin).unwrap_or(false),
                     };
-                    if let Some(pin_op) = pin_routes::parse_pin_cookie(req.headers(), &st.auth_secret) {
-                        if !pin_op.is_expired() {
-                            sess = AuthSession {
-                                user_id: pin_op.user_id,
-                                username: pin_op.username,
-                                is_staff: pin_op.is_staff,
-                            };
-                        }
+                    if sess.operador_id.is_none()
+                        && should_enforce_operador_redirect(&req)
+                        && pin_routes::ensure_user_has_profiles(&st.pool, sess.user_id, &sess.username, sess.is_staff).await
+                    {
+                        let orig = req.uri().path_and_query().map(|pq| pq.as_str()).unwrap_or("/");
+                        let dest = format!("/seleccionar-perfil?next={}", urlencode_query_val(orig));
+                        return axum::response::Redirect::to(&dest).into_response();
                     }
                     req.extensions_mut().insert(sess);
                     return next.run(req).await;
@@ -202,19 +264,23 @@ async fn require_auth(State(st): State<AppState>, mut req: Request, next: Next) 
         .ok()
         .flatten();
         if let Some((user_id, username, is_staff)) = dev_user {
-            let mut sess = AuthSession {
+            let op = pin_routes::parse_operador_cookie(req.headers(), &st.auth_secret, user_id);
+            let sess = AuthSession {
                 user_id,
                 username,
                 is_staff: is_staff != 0,
+                operador_id: op.as_ref().map(|p| p.perfil_id),
+                operador_nombre: op.as_ref().map(|p| p.nombre.clone()).unwrap_or_default(),
+                operador_color: op.as_ref().map(|p| p.color.clone()).unwrap_or_else(|| "#6366f1".into()),
+                operador_is_admin: op.as_ref().map(|p| p.is_admin).unwrap_or(false),
             };
-            if let Some(pin_op) = pin_routes::parse_pin_cookie(req.headers(), &st.auth_secret) {
-                if !pin_op.is_expired() {
-                    sess = AuthSession {
-                        user_id: pin_op.user_id,
-                        username: pin_op.username,
-                        is_staff: pin_op.is_staff,
-                    };
-                }
+            if sess.operador_id.is_none()
+                && should_enforce_operador_redirect(&req)
+                && pin_routes::ensure_user_has_profiles(&st.pool, sess.user_id, &sess.username, sess.is_staff).await
+            {
+                let orig = req.uri().path_and_query().map(|pq| pq.as_str()).unwrap_or("/");
+                let dest = format!("/seleccionar-perfil?next={}", urlencode_query_val(orig));
+                return axum::response::Redirect::to(&dest).into_response();
             }
             req.extensions_mut().insert(sess);
             return next.run(req).await;
@@ -972,13 +1038,14 @@ async fn ui_admin_modelos_crear_post(
     let mid = res.last_insert_id();
     let _ = sqlx::query(
         "INSERT INTO auditoria_registroauditoria \
-         (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id) \
-         VALUES (NOW(6), 'CREAR', 'Modelo', ?, ?, ?, NULL, ?)",
+         (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id, operador_nombre) \
+         VALUES (NOW(6), 'CREAR', 'Modelo', ?, ?, ?, NULL, ?, ?)",
     )
     .bind(mid as i64)
     .bind(format!("{nombre} {talle} {color}"))
     .bind(serde_json::json!({ "precio_lista": precio_lista.to_string(), "imagen": imagen_rel }).to_string())
     .bind(sess.user_id)
+    .bind(sess.auditor_name())
     .execute(&st.pool)
     .await;
     Ok(Html(format!(
@@ -1051,13 +1118,14 @@ async fn ui_stock_transicion_post(
     }
     sqlx::query(
         "INSERT INTO auditoria_registroauditoria \
-         (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id) \
-         VALUES (NOW(6), 'EDITAR', 'UnidadFisica', ?, ?, ?, NULL, ?)",
+         (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id, operador_nombre) \
+         VALUES (NOW(6), 'EDITAR', 'UnidadFisica', ?, ?, ?, NULL, ?, ?)",
     )
     .bind(f.unidad_id)
     .bind(format!("Unidad #{} → {}", f.unidad_id, f.nuevo_estado))
     .bind(serde_json::json!({ "nuevo_estado": f.nuevo_estado }).to_string())
     .bind(sess.user_id)
+    .bind(sess.auditor_name())
     .execute(&st.pool)
     .await?;
     Ok(Html(format!(
@@ -1099,13 +1167,14 @@ async fn ui_pedidos_estado_post(
     }
     sqlx::query(
         "INSERT INTO auditoria_registroauditoria \
-         (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id) \
-         VALUES (NOW(6), 'EDITAR', 'Pedido', ?, ?, ?, NULL, ?)",
+         (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id, operador_nombre) \
+         VALUES (NOW(6), 'EDITAR', 'Pedido', ?, ?, ?, NULL, ?, ?)",
     )
     .bind(f.pedido_id)
     .bind(format!("Pedido #{} → {}", f.pedido_id, f.estado_envio))
     .bind(serde_json::json!({ "estado_envio": f.estado_envio }).to_string())
     .bind(sess.user_id)
+    .bind(sess.auditor_name())
     .execute(&st.pool)
     .await?;
     Ok(Html(format!(
@@ -1222,13 +1291,14 @@ async fn ui_talleres_pago_post(
     let pid = res.last_insert_id();
     let _ = sqlx::query(
         "INSERT INTO auditoria_registroauditoria \
-         (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id) \
-         VALUES (NOW(6), 'CREAR', 'PagoTaller', ?, ?, ?, NULL, ?)",
+         (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id, operador_nombre) \
+         VALUES (NOW(6), 'CREAR', 'PagoTaller', ?, ?, ?, NULL, ?, ?)",
     )
     .bind(pid as i64)
     .bind(format!("Pago Taller #{pid} ({tipo} ${})", f.monto_total))
     .bind(serde_json::json!({ "taller_id": f.taller_id, "tipo": tipo, "monto_total": f.monto_total.to_string() }).to_string())
     .bind(sess.user_id)
+    .bind(sess.auditor_name())
     .execute(&st.pool)
     .await;
     Ok(Html(format!(
@@ -1919,13 +1989,14 @@ async fn ui_proveedores_insumo_post(
     let mid = mov.last_insert_id();
     sqlx::query(
         "INSERT INTO auditoria_registroauditoria \
-         (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id) \
-         VALUES (NOW(6), 'CREAR', 'MovimientoInsumo', ?, ?, ?, NULL, ?)",
+         (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id, operador_nombre) \
+         VALUES (NOW(6), 'CREAR', 'MovimientoInsumo', ?, ?, ?, NULL, ?, ?)",
     )
     .bind(mid as i64)
     .bind(format!("Movimiento #{mid} Insumo #{} ({tipo} {})", f.insumo_id, f.cantidad))
     .bind(serde_json::json!({ "insumo_id": f.insumo_id, "tipo": tipo, "cantidad": f.cantidad.to_string() }).to_string())
     .bind(sess.user_id)
+    .bind(sess.auditor_name())
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
@@ -1984,13 +2055,14 @@ async fn ui_pedidos_pago_post(
     let pago_id = res.last_insert_id();
     let _ = sqlx::query(
         "INSERT INTO auditoria_registroauditoria \
-         (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id) \
-         VALUES (NOW(6), 'CREAR', 'PagoPedido', ?, ?, ?, NULL, ?)",
+         (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id, operador_nombre) \
+         VALUES (NOW(6), 'CREAR', 'PagoPedido', ?, ?, ?, NULL, ?, ?)",
     )
     .bind(pago_id as i64)
     .bind(format!("Pago #{pago_id} Pedido #{} ({moneda} {})", f.pedido_id, f.monto))
     .bind(serde_json::json!({ "pedido_id": f.pedido_id, "monto": f.monto.to_string(), "moneda": moneda, "metodo_pago_id": mp_id }).to_string())
     .bind(sess.user_id)
+    .bind(sess.auditor_name())
     .execute(&st.pool)
     .await;
     Ok((
@@ -2105,13 +2177,14 @@ async fn ui_pedidos_agregar_item_post(
 
     let _ = recalcular_total_pedido(&st.pool, f.pedido_id).await?;
     let _ = sqlx::query(
-        "INSERT INTO auditoria_registroauditoria (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id) \
-         VALUES (NOW(6), 'EDITAR', 'Pedido', ?, ?, ?, NULL, ?)",
+        "INSERT INTO auditoria_registroauditoria (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id, operador_nombre) \
+         VALUES (NOW(6), 'EDITAR', 'Pedido', ?, ?, ?, NULL, ?, ?)",
     )
     .bind(f.pedido_id)
     .bind(format!("Item agregado a Pedido #{}: {desc}", f.pedido_id))
     .bind(serde_json::json!({ "descripcion": desc, "precio": precio.to_string(), "tipo_item": tipo_item }).to_string())
     .bind(sess.user_id)
+    .bind(sess.auditor_name())
     .execute(&st.pool)
     .await;
 
@@ -2307,6 +2380,7 @@ async fn ui_costos_fijos_toggle_post(
 async fn ui_admin_ajustes(
     State(st): State<AppState>,
     axum::Extension(sess): axum::Extension<AuthSession>,
+    headers: HeaderMap,
 ) -> Result<Html<String>, ApiError> {
     use sqlx::Row;
 
@@ -2449,6 +2523,7 @@ async fn ui_admin_ajustes(
         serde_json::json!({ "value": "/competencia", "label": "Competencia" }),
     ];
     let cache_stats = st.cache.stats();
+    let pin_daily_expire = pin_routes::is_daily_expire_enabled(&headers);
 
     let tmpl = st.tpl.get_template("produccion/ajustes.html").map_err(anyhow::Error::from)?;
     let html = tmpl
@@ -2466,6 +2541,8 @@ async fn ui_admin_ajustes(
             home_default_url => home_default_url,
             home_default_choices => home_default_choices,
             cache_stats => cache_stats,
+            pin_daily_expire => pin_daily_expire,
+            operador_is_admin => sess.operador_is_admin,
         ))
         .map_err(anyhow::Error::from)?;
     Ok(Html(html))
@@ -2578,13 +2655,14 @@ async fn ui_pedidos_asignar_unidad_post(
 
     sqlx::query(
         "INSERT INTO auditoria_registroauditoria \
-         (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id) \
-         VALUES (NOW(6), 'EDITAR', 'UnidadFisica', ?, ?, ?, NULL, ?)",
+         (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id, operador_nombre) \
+         VALUES (NOW(6), 'EDITAR', 'UnidadFisica', ?, ?, ?, NULL, ?, ?)",
     )
     .bind(f.unidad_id)
     .bind(format!("Unidad #{} → VENDIDO (Pedido #{})", f.unidad_id, f.pedido_id))
     .bind(serde_json::json!({ "pedido_id": f.pedido_id, "detalle_id": det_id, "precio": precio.to_string() }).to_string())
     .bind(sess.user_id)
+    .bind(sess.auditor_name())
     .execute(&mut *tx)
     .await?;
 
@@ -7292,30 +7370,31 @@ async fn ui_auditoria(
         "SELECT COUNT(*) FROM auditoria_registroauditoria a \
          LEFT JOIN auth_user u ON u.id = a.usuario_id \
          WHERE (? = '' OR a.modelo = ?) AND (? = '' OR a.accion = ?) \
-           AND (? = '' OR COALESCE(u.username, '') = ?) \
-           AND (? = '' OR a.objeto_repr LIKE ? OR a.modelo LIKE ? OR COALESCE(u.username, '') LIKE ?)",
+           AND (? = '' OR COALESCE(u.username, '') = ? OR COALESCE(a.operador_nombre, '') = ?) \
+           AND (? = '' OR a.objeto_repr LIKE ? OR a.modelo LIKE ? OR COALESCE(u.username, '') LIKE ? OR COALESCE(a.operador_nombre, '') LIKE ?)",
     )
     .bind(modelo).bind(modelo)
     .bind(accion).bind(accion)
-    .bind(usuario).bind(usuario)
-    .bind(q_txt).bind(&q_like).bind(&q_like).bind(&q_like)
+    .bind(usuario).bind(usuario).bind(usuario)
+    .bind(q_txt).bind(&q_like).bind(&q_like).bind(&q_like).bind(&q_like)
     .fetch_one(&st.pool)
     .await?;
 
     let rows = sqlx::query(
         "SELECT a.id, a.fecha, a.accion, a.modelo, a.objeto_repr, COALESCE(a.ip, '') AS ip, \
-                COALESCE(CAST(a.cambios AS CHAR), '{}') AS cambios, COALESCE(u.username, '') AS username \
+                COALESCE(CAST(a.cambios AS CHAR), '{}') AS cambios, COALESCE(u.username, '') AS username, \
+                COALESCE(a.operador_nombre, '') AS operador_nombre \
          FROM auditoria_registroauditoria a \
          LEFT JOIN auth_user u ON u.id = a.usuario_id \
          WHERE (? = '' OR a.modelo = ?) AND (? = '' OR a.accion = ?) \
-           AND (? = '' OR COALESCE(u.username, '') = ?) \
-           AND (? = '' OR a.objeto_repr LIKE ? OR a.modelo LIKE ? OR COALESCE(u.username, '') LIKE ?) \
+           AND (? = '' OR COALESCE(u.username, '') = ? OR COALESCE(a.operador_nombre, '') = ?) \
+           AND (? = '' OR a.objeto_repr LIKE ? OR a.modelo LIKE ? OR COALESCE(u.username, '') LIKE ? OR COALESCE(a.operador_nombre, '') LIKE ?) \
          ORDER BY a.id DESC LIMIT ? OFFSET ?",
     )
     .bind(modelo).bind(modelo)
     .bind(accion).bind(accion)
-    .bind(usuario).bind(usuario)
-    .bind(q_txt).bind(&q_like).bind(&q_like).bind(&q_like)
+    .bind(usuario).bind(usuario).bind(usuario)
+    .bind(q_txt).bind(&q_like).bind(&q_like).bind(&q_like).bind(&q_like)
     .bind(per_page)
     .bind(offset)
     .fetch_all(&st.pool)
@@ -7335,6 +7414,7 @@ async fn ui_auditoria(
             let fc: Option<chrono::NaiveDateTime> = r.try_get("fecha").ok().flatten();
             let fc_str = fc.map(|d| DateTime::<Utc>::from_naive_utc_and_offset(d, Utc).with_timezone(&tz).format("%d/%m/%Y %H:%M:%S").to_string()).unwrap_or_default();
             let uname: String = r.try_get("username").unwrap_or_default();
+            let op_nom: String = r.try_get("operador_nombre").unwrap_or_default();
             let cambios_s: String = r.try_get("cambios").unwrap_or_else(|_| "{}".to_string());
             let cambios_val = serde_json::from_str::<serde_json::Value>(&cambios_s)
                 .ok()
@@ -7351,6 +7431,7 @@ async fn ui_auditoria(
                 "objeto_repr": r.try_get::<String, _>("objeto_repr").unwrap_or_default(),
                 "ip": r.try_get::<String, _>("ip").unwrap_or_default(),
                 "cambios": cambios_val,
+                "operador_nombre": op_nom,
                 "usuario": if uname.is_empty() { serde_json::Value::Null } else { serde_json::json!({"username": uname}) },
             })
         })
@@ -7723,7 +7804,6 @@ async fn ui_perfil(
         })
         .collect();
 
-    let (has_pin, pin_no_expire_mobile) = pin_routes::get_user_pin_flags(&st.pool, sess.user_id).await;
     let tmpl = st.tpl.get_template("usuarios/perfil.html").map_err(anyhow::Error::from)?;
     let html = tmpl
         .render(minijinja::context!(
@@ -7737,8 +7817,9 @@ async fn ui_perfil(
             is_superuser => is_sup,
             grupos => grupos,
             historial => historial,
-            has_pin => has_pin,
-            pin_no_expire_mobile => pin_no_expire_mobile,
+            operador_nombre => sess.operador_nombre,
+            operador_color => sess.operador_color,
+            operador_is_admin => sess.operador_is_admin,
         ))
         .map_err(anyhow::Error::from)?;
     Ok(Html(html))
@@ -14226,13 +14307,14 @@ async fn ui_admin_modelo_editar_post(
     }
 
     let _ = sqlx::query(
-        "INSERT INTO auditoria_registroauditoria (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id) \
-         VALUES (NOW(6), 'EDITAR', 'Modelo', ?, ?, ?, NULL, ?)",
+        "INSERT INTO auditoria_registroauditoria (fecha, accion, modelo, objeto_id, objeto_repr, cambios, ip, usuario_id, operador_nombre) \
+         VALUES (NOW(6), 'EDITAR', 'Modelo', ?, ?, ?, NULL, ?, ?)",
     )
     .bind(id)
     .bind(format!("{} {}", nombre, color))
     .bind(serde_json::json!({ "precio_lista": precio_lista.to_string() }).to_string())
     .bind(sess.user_id)
+    .bind(sess.auditor_name())
     .execute(&st.pool)
     .await;
 
@@ -19164,13 +19246,17 @@ async fn main() -> Result<()> {
         .route("/chat/api/prioritize-ml/", post(chat2_routes::api_chat_prioritize_ml_post))
         .route("/chat/api/backfill-ml/", post(chat2_routes::api_chat_backfill_ml_post))
         .route("/admin/ajustes/chat-prioritize-ml", post(chat2_routes::ui_admin_ajustes_chat_prioritize_ml_post))
+        .route("/seleccionar-perfil", get(pin_routes::ui_seleccionar_perfil_get))
         .route("/api/auth/pin-status", get(pin_routes::api_pin_status))
         .route("/api/auth/pin-switch", post(pin_routes::api_pin_switch_post))
         .route("/api/auth/pin-clear", post(pin_routes::api_pin_clear_post))
-        .route("/perfil/pin", post(pin_routes::ui_perfil_pin_post))
+        .route("/api/auth/pin-device-policy", post(pin_routes::api_pin_device_policy_post))
+        .route("/perfiles", get(pin_routes::ui_perfiles_admin_get))
+        .route("/perfiles/crear", post(pin_routes::ui_perfiles_crear_post))
+        .route("/perfiles/{id}/editar", post(pin_routes::ui_perfiles_editar_post))
+        .route("/perfiles/{id}/toggle", post(pin_routes::ui_perfiles_toggle_post))
+        .route("/perfiles/device-policy", post(pin_routes::ui_perfiles_device_policy_post))
         .route("/usuarios/perfil", get(ui_perfil))
-        .route("/usuarios/perfil/pin", post(pin_routes::ui_perfil_pin_post))
-        .route("/usuarios/{id}/pin", post(pin_routes::ui_admin_usuario_pin_post))
         .route("/api/channels/ml-publicaciones", get(channels_routes::api_channels_ml_publicaciones))
         .route("/api/channels/ml-publicaciones/{item_id}/detail", get(channels_routes::api_channels_ml_pub_detail))
         .route("/api/channels/ml-publicaciones/{item_id}/update", post(channels_routes::api_channels_ml_pub_update))

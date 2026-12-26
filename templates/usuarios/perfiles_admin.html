@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Perfiles de Operador — {{ app_name }}{% endblock %}
+{% block page_title %}Perfiles de Operador{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+    <!-- Cabecera -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h1 class="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+                <i class="fas fa-users-cog text-indigo-500"></i>
+                Administrador de Perfiles — @{{ username }}
+            </h1>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Gestioná los perfiles de operador que pueden operar bajo este usuario con su propio PIN y registro en auditoría.
+            </p>
+        </div>
+        <a href="/seleccionar-perfil?next=/perfiles" hx-boost="false"
+           class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-2 shadow-sm cursor-pointer">
+            <i class="fas fa-user-lock"></i>
+            <span>Cambiar perfil ({% if operador_nombre %}{{ operador_nombre }}{% else %}Elegir{% endif %})</span>
+        </a>
+    </div>
+
+    <!-- Política de esta PC / dispositivo -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-amber-200 dark:border-amber-800/70 shadow-sm overflow-hidden">
+        <div class="px-5 py-3 bg-amber-50/70 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800/70 flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-2">
+                <i class="fas fa-desktop"></i> Configuración de esta PC / dispositivo
+            </h2>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full {% if daily_expire %}bg-amber-200 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200{% else %}bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300{% endif %}">
+                {% if daily_expire %}Vence al final del día (00:00 hs){% else %}Persistente en este equipo{% endif %}
+            </span>
+        </div>
+        <form method="post" action="/perfiles/device-policy" class="p-5 flex flex-wrap items-center justify-between gap-4">
+            <input type="hidden" name="next" value="/perfiles">
+            <label class="inline-flex items-center gap-3 cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">
+                <input type="checkbox" name="daily_expire" value="1" {% if daily_expire %}checked{% endif %} class="w-4 h-4 accent-amber-500 rounded">
+                <span>Preguntar siempre el PIN al finalizar el día en esta PC (vence a las 00:00 hs Argentina)</span>
+            </label>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs cursor-pointer">
+                <i class="fas fa-save mr-1"></i> Guardar política
+            </button>
+        </form>
+    </div>
+
+    {% if not operador_is_admin %}
+    <div class="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-2xl p-6 text-center space-y-2">
+        <i class="fas fa-shield-halved text-rose-500 text-2xl"></i>
+        <h3 class="text-sm font-bold text-rose-800 dark:text-rose-200">Acceso restringido al Administrador de Perfiles</h3>
+        <p class="text-xs text-rose-700 dark:text-rose-300">
+            Ingresá con un perfil administrador (por ejemplo <b>Franco</b>) para crear, editar o cambiar PINs de operadores.
+        </p>
+        <a href="/seleccionar-perfil?next=/perfiles" hx-boost="false"
+           class="inline-block mt-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer">
+            Cambiar a perfil administrador
+        </a>
+    </div>
+    {% else %}
+    <!-- Crear nuevo perfil -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 space-y-4">
+        <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+            <i class="fas fa-user-plus text-indigo-500"></i> Crear nuevo perfil de operador
+        </h2>
+        <form method="post" action="/perfiles/crear" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end text-xs">
+            <div class="sm:col-span-4">
+                <label class="block font-bold text-slate-500 mb-1">Nombre del operador</label>
+                <input type="text" name="nombre" required placeholder="Ej: Sofía"
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
+            </div>
+            <div class="sm:col-span-2">
+                <label class="block font-bold text-slate-500 mb-1">PIN (4-6 dígitos)</label>
+                <input type="password" name="pin" required inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" placeholder="1234"
+                       class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono tracking-widest text-center">
+            </div>
+            <div class="sm:col-span-2">
+                <label class="block font-bold text-slate-500 mb-1">Color</label>
+                <select name="color" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm">
+                    {% for c in colors %}
+                    <option value="{{ c }}" style="color:{{ c }};font-weight:bold;">● {{ c }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="sm:col-span-2 pb-2">
+                <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
+                    <input type="checkbox" name="es_admin_perfiles" value="1" class="accent-indigo-600 rounded">
+                    <span>Admin perfiles</span>
+                </label>
+            </div>
+            <div class="sm:col-span-2">
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-sm cursor-pointer">
+                    <i class="fas fa-plus mr-1"></i> Agregar
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- Listado y edición de perfiles -->
+    <div class="space-y-3">
+        {% for p in profiles %}
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 {% if not p.activo %}opacity-60{% endif %}">
+            <form method="post" action="/perfiles/{{ p.id }}/editar" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end text-xs">
+                <div class="md:col-span-3 flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-black text-base shrink-0 shadow-xs"
+                         style="background-color: {{ p.color }};">
+                        {{ p.nombre|first|upper }}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <label class="block font-bold text-slate-400 text-[10px] mb-0.5">Nombre</label>
+                        <input type="text" name="nombre" value="{{ p.nombre }}" required
+                               class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold text-sm">
+                    </div>
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block font-bold text-slate-400 text-[10px] mb-0.5">Nuevo PIN (vacío = igual)</label>
+                    <input type="password" name="pin" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" placeholder="••••"
+                           class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono tracking-widest text-center text-sm">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block font-bold text-slate-400 text-[10px] mb-0.5">Color</label>
+                    <input type="color" name="color" value="{{ p.color }}"
+                           class="w-full h-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-0.5 cursor-pointer">
+                </div>
+                <div class="md:col-span-2 flex flex-col gap-1 pb-1">
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
+                        <input type="checkbox" name="es_admin_perfiles" value="1" {% if p.es_admin_perfiles %}checked{% endif %} class="accent-indigo-600 rounded">
+                        <span>Admin</span>
+                    </label>
+                    <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
+                        <input type="checkbox" name="activo" value="1" {% if p.activo %}checked{% endif %} class="accent-emerald-600 rounded">
+                        <span>Activo</span>
+                    </label>
+                </div>
+                <div class="md:col-span-3 flex items-center justify-end gap-2">
+                    <span class="text-[10px] text-slate-400 font-mono">{{ p.pin_len }} díg.</span>
+                    <button type="submit" class="px-3.5 py-2 rounded-xl bg-slate-800 dark:bg-indigo-600 hover:bg-slate-900 dark:hover:bg-indigo-700 text-white font-bold cursor-pointer">
+                        Guardar
+                    </button>
+                </div>
+            </form>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

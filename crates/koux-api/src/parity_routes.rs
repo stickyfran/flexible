@@ -95,6 +95,11 @@ pub async fn api_chat_enviar_post(
     Path(conv_id): Path<i64>,
     req: Request,
 ) -> Result<Json<serde_json::Value>, ApiError> {
+    let operador_nombre = req
+        .extensions()
+        .get::<crate::AuthSession>()
+        .map(|s| s.auditor_name().to_string())
+        .unwrap_or_else(|| "Operador".to_string());
     let fields = extract_fields_any(req).await;
     let texto_owned = fields.get("texto").cloned().unwrap_or_default();
     let texto = texto_owned.trim();
@@ -249,7 +254,7 @@ pub async fn api_chat_enviar_post(
     .bind(&id_msg_ext)
     .bind(&estado_envio)
     .bind(&error_detalle)
-    .bind(if origen == "auto_replied" { "Auto-Reply MCP" } else { "Operador" })
+    .bind(if origen == "auto_replied" { "Auto-Reply MCP" } else { operador_nombre.as_str() })
     .bind(origen)
     .execute(&st.pool)
     .await?;

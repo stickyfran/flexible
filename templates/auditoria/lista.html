@@ -76,7 +76,15 @@
                     <span class="text-sm text-slate-500 dark:text-slate-400 truncate">{{ r.objeto_repr }}</span>
                 </div>
                 <div class="mt-1 flex items-center gap-4 text-xs text-slate-400 dark:text-slate-500">
-                    <span><i class="fas fa-user mr-1"></i>{{ r.usuario.username|default("Sistema") }}</span>
+                    <span>
+                        <i class="fas fa-user mr-1"></i>
+                        {% if r.operador_nombre %}
+                        <b class="text-indigo-600 dark:text-indigo-400">{{ r.operador_nombre }}</b>
+                        {% if r.usuario %} <span class="opacity-70">· {{ r.usuario.username }}</span>{% endif %}
+                        {% else %}
+                        {{ r.usuario.username|default("Sistema") }}
+                        {% endif %}
+                    </span>
                     <span><i class="fas fa-clock mr-1"></i>{{ r.fecha }}</span>
                     {% if r.ip %}<span><i class="fas fa-globe mr-1"></i>{{ r.ip }}</span>{% endif %}
                     {% if r.cambios %}

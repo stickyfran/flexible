@@ -956,6 +956,39 @@
         </div>
     </div>
 
+    <!-- ═══════════════════════════ PERFILES DE OPERADOR Y VENCIMIENTO PIN EN ESTE EQUIPO ═══════════════════════════ -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-purple-200 dark:border-purple-800 overflow-hidden">
+        <div class="px-6 py-3 border-b border-purple-200 dark:border-purple-800 bg-purple-50/70 dark:bg-purple-950/40 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-user-shield text-purple-600 text-sm"></i>
+                <h2 class="text-xs font-bold text-purple-800 dark:text-purple-300 uppercase tracking-wide">Perfiles de Operador y PIN en este Equipo</h2>
+            </div>
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full {% if pin_daily_expire %}bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200{% else %}bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300{% endif %}">
+                {% if pin_daily_expire %}Vence al fin del día{% else %}Persistente{% endif %}
+            </span>
+        </div>
+        <div class="p-6 space-y-4">
+            <p class="text-sm text-slate-600 dark:text-slate-300">
+                Por defecto el perfil de operador elegido persiste en este ordenador o móvil. Activá esta opción únicamente en una <strong>PC compartida</strong> para que el PIN venza a las 00:00 hs Argentina y vuelva a preguntarse al día siguiente.
+            </p>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <form method="post" action="/perfiles/device-policy" class="flex flex-wrap items-center gap-3">
+                    <input type="hidden" name="next" value="/admin/ajustes">
+                    <label class="inline-flex items-center gap-2.5 cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        <input type="checkbox" name="daily_expire" value="1" {% if pin_daily_expire %}checked{% endif %} class="w-4 h-4 accent-purple-600 rounded">
+                        <span>Preguntar siempre el PIN al finalizar el día en esta PC</span>
+                    </label>
+                    <button type="submit" class="inline-flex items-center gap-2 btn-action-indigo font-bold text-xs px-4 py-2 rounded-xl transition shadow-sm cursor-pointer">
+                        <i class="fas fa-save"></i> Guardar política
+                    </button>
+                </form>
+                <a href="/perfiles" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-purple-200 dark:border-purple-700 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/40 text-xs font-bold">
+                    <i class="fas fa-users-cog"></i> Administrar Perfiles de Operador
+                </a>
+            </div>
+        </div>
+    </div>
+
     <!-- ═══════════════════════════ CORREO ARGENTINO (CREDENCIALES API) ═══════════════════════════ -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-amber-200 dark:border-amber-800 overflow-hidden">
         <div class="px-6 py-3 border-b border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/40 flex items-center justify-between">

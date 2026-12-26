@@ -1,49 +1,186 @@
 use axum::{
-    extract::{Extension, Path, State},
+    extract::{Extension, Path, Query, State},
     http::{header, HeaderMap, StatusCode},
-    response::{Html, IntoResponse, Redirect},
+    response::{Html, IntoResponse, Redirect, Response},
     Form, Json,
 };
-use koux_core::auth::{hash_django_password, sign_session_token, verify_django_password, verify_session_token};
-use serde::Deserialize;
+use chrono::{FixedOffset, TimeZone, Utc};
+use koux_core::auth::{
+    hash_django_password, sign_session_token, verify_django_password, verify_session_token,
+};
+use serde::{Deserialize, Serialize};
 use sqlx::{MySqlPool, Row};
 
-use crate::{ApiError, AppState, AuthSession};
+use crate::{safe_next_url, ApiError, AppState, AuthSession};
 
-pub const PIN_COOKIE_NAME: &str = "koux_pin_op";
-pub const PIN_TTL_SECS: i64 = 8 * 3600; // 8 horas
+pub const OP_COOKIE_NAME: &str = "koux_op_perfil";
+pub const DAILY_COOKIE_NAME: &str = "koux_pin_daily";
+const ONE_YEAR_SECS: i64 = 31_536_000;
 
+/// Crea la tabla `usuarios_operador_perfil`, agrega `operador_nombre` a auditoría
+/// y realiza el seed idempotente de Franco (3001, admin), Bruno (2011) y Maca (1989)
+/// bajo el usuario principal (`koux` o primer superusuario).
 pub async fn ensure_pin_schema(pool: &MySqlPool) -> anyhow::Result<()> {
     sqlx::query(
-        "CREATE TABLE IF NOT EXISTS usuarios_pin_perfil ( \
-            user_id INT NOT NULL PRIMARY KEY, \
-            pin_hash VARCHAR(255) NOT NULL DEFAULT '', \
-            pin_no_expire_mobile TINYINT(1) NOT NULL DEFAULT 0, \
-            updated_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) \
+        "CREATE TABLE IF NOT EXISTS usuarios_operador_perfil ( \
+            id INT AUTO_INCREMENT PRIMARY KEY, \
+            user_id INT NOT NULL, \
+            nombre VARCHAR(80) NOT NULL, \
+            pin_hash VARCHAR(255) NOT NULL, \
+            pin_len TINYINT UNSIGNED NOT NULL DEFAULT 4, \
+            color VARCHAR(24) NOT NULL DEFAULT '#6366f1', \
+            es_admin_perfiles TINYINT(1) NOT NULL DEFAULT 0, \
+            activo TINYINT(1) NOT NULL DEFAULT 1, \
+            orden INT NOT NULL DEFAULT 0, \
+            creado_en DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), \
+            actualizado_en DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6), \
+            UNIQUE KEY uq_user_operador_nombre (user_id, nombre), \
+            KEY idx_user_operador (user_id, activo, orden) \
          ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
     )
     .execute(pool)
     .await?;
+
+    let _ = sqlx::query(
+        "ALTER TABLE auditoria_registroauditoria \
+         ADD COLUMN IF NOT EXISTS operador_nombre VARCHAR(80) NOT NULL DEFAULT ''",
+    )
+    .execute(pool)
+    .await;
+
+    // Seed idempotente para el usuario principal (Koux)
+    let main_user_id: Option<i32> = sqlx::query_scalar(
+        "SELECT id FROM auth_user \
+         WHERE LOWER(username) = 'koux' OR is_superuser = 1 \
+         ORDER BY (LOWER(username) = 'koux') DESC, id ASC \
+         LIMIT 1",
+    )
+    .fetch_optional(pool)
+    .await
+    .ok()
+    .flatten();
+
+    if let Some(uid) = main_user_id {
+        let count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM usuarios_operador_perfil WHERE user_id = ?",
+        )
+        .bind(uid)
+        .fetch_one(pool)
+        .await
+        .unwrap_or(0);
+
+        if count == 0 {
+            let defaults: [(&str, &str, &str, i8, i32); 3] = [
+                ("Franco", "3001", "#4f46e5", 1, 1),
+                ("Bruno", "2011", "#059669", 0, 2),
+                ("Maca", "1989", "#db2777", 0, 3),
+            ];
+            for (nombre, pin, color, es_admin, orden) in defaults {
+                let salt = format!("kouxop{uid}{orden}{}", nombre.to_ascii_lowercase());
+                let hash = hash_django_password(pin, &salt, 10_000);
+                let _ = sqlx::query(
+                    "INSERT IGNORE INTO usuarios_operador_perfil \
+                     (user_id, nombre, pin_hash, pin_len, color, es_admin_perfiles, activo, orden) \
+                     VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
+                )
+                .bind(uid)
+                .bind(nombre)
+                .bind(&hash)
+                .bind(pin.len() as u8)
+                .bind(color)
+                .bind(es_admin)
+                .bind(orden)
+                .execute(pool)
+                .await;
+            }
+        }
+    }
+
     Ok(())
 }
 
-pub struct ParsedPinCookie {
-    pub user_id: i32,
-    pub username: String,
-    pub is_staff: bool,
-    pub exp: i64, // 0 = no vence (móvil autorizado)
+/// Devuelve el timestamp UTC correspondiente a las 00:00:00 del día siguiente en Argentina (UTC-3).
+pub fn next_midnight_ar_utc_ts(now_utc_ts: i64) -> i64 {
+    let tz = FixedOffset::west_opt(3 * 3600).expect("valid UTC-3 offset");
+    let now_utc = chrono::DateTime::<Utc>::from_timestamp(now_utc_ts, 0)
+        .unwrap_or_else(Utc::now);
+    let now_ar = now_utc.with_timezone(&tz);
+    let next_day = now_ar.date_naive().succ_opt().unwrap_or_else(|| now_ar.date_naive());
+    let midnight_naive = next_day.and_hms_opt(0, 0, 0).expect("valid midnight");
+    tz.from_local_datetime(&midnight_naive)
+        .single()
+        .map(|dt| dt.with_timezone(&Utc).timestamp())
+        .unwrap_or(now_utc_ts + 8 * 3600)
 }
 
-impl ParsedPinCookie {
+#[derive(Debug, Clone)]
+pub struct ParsedOperadorCookie {
+    #[allow(dead_code)]
+    pub user_id: i32,
+    pub perfil_id: i32,
+    pub nombre: String,
+    pub color: String,
+    pub is_admin: bool,
+    pub exp: i64, // 0 = persistente (no vence)
+}
+
+impl ParsedOperadorCookie {
     pub fn is_expired(&self) -> bool {
         if self.exp == 0 {
             return false;
         }
-        chrono::Utc::now().timestamp() >= self.exp
+        Utc::now().timestamp() >= self.exp
     }
 }
 
-pub fn parse_pin_cookie(headers: &HeaderMap, secret: &[u8]) -> Option<ParsedPinCookie> {
+pub fn is_daily_expire_enabled(headers: &HeaderMap) -> bool {
+    headers
+        .get(header::COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|cookies| {
+            cookies
+                .split(';')
+                .map(str::trim)
+                .find_map(|kv| kv.strip_prefix(&format!("{DAILY_COOKIE_NAME}=")))
+        })
+        .map(|v| v == "1")
+        .unwrap_or(false)
+}
+
+fn build_op_cookie_header(
+    user_id: i32,
+    perfil_id: i32,
+    nombre: &str,
+    color: &str,
+    is_admin: bool,
+    daily_expire: bool,
+    secret: &[u8],
+) -> (Option<String>, Option<i64>) {
+    let now = Utc::now().timestamp();
+    let (exp, max_age) = if daily_expire {
+        let midnight = next_midnight_ar_utc_ts(now);
+        (midnight, (midnight - now).max(60))
+    } else {
+        (0i64, ONE_YEAR_SECS)
+    };
+    // Evitar ':' en nombre/color dentro del payload
+    let safe_nombre = nombre.replace(':', " ");
+    let safe_color = color.replace(':', "");
+    let adm_flag = if is_admin { "1" } else { "0" };
+    let payload = format!("{user_id}:{perfil_id}:{safe_nombre}:{safe_color}:{adm_flag}:{exp}");
+    let tok = sign_session_token(&payload, secret);
+    let cookie = format!("{OP_COOKIE_NAME}={tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}");
+    let exp_opt = if exp == 0 { None } else { Some(exp) };
+    (Some(cookie), exp_opt)
+}
+
+/// Parsea la cookie firmada `koux_op_perfil`. Devuelve `Some` solo si la firma es válida
+/// y corresponde al `expected_user_id`. El caller debe chequear `is_expired()`.
+pub fn parse_operador_cookie_raw(
+    headers: &HeaderMap,
+    secret: &[u8],
+    expected_user_id: i32,
+) -> Option<ParsedOperadorCookie> {
     let raw = headers
         .get(header::COOKIE)
         .and_then(|v| v.to_str().ok())
@@ -51,114 +188,226 @@ pub fn parse_pin_cookie(headers: &HeaderMap, secret: &[u8]) -> Option<ParsedPinC
             cookies
                 .split(';')
                 .map(str::trim)
-                .find_map(|kv| kv.strip_prefix(&format!("{PIN_COOKIE_NAME}=")))
+                .find_map(|kv| kv.strip_prefix(&format!("{OP_COOKIE_NAME}=")))
         })?;
     let payload = verify_session_token(raw, secret)?;
-    let mut parts = payload.splitn(4, ':');
-    let id_s = parts.next()?;
-    let uname = parts.next()?;
-    let staff_s = parts.next()?;
-    let exp_s = parts.next()?;
-    Some(ParsedPinCookie {
-        user_id: id_s.parse::<i32>().ok()?,
-        username: uname.to_string(),
-        is_staff: staff_s == "true",
-        exp: exp_s.parse::<i64>().ok()?,
+    let mut parts = payload.splitn(6, ':');
+    let uid = parts.next()?.parse::<i32>().ok()?;
+    if uid != expected_user_id {
+        return None;
+    }
+    let perfil_id = parts.next()?.parse::<i32>().ok()?;
+    let nombre = parts.next()?.to_string();
+    let color = parts.next()?.to_string();
+    let is_admin = parts.next()? == "1";
+    let exp = parts.next()?.parse::<i64>().ok()?;
+    Some(ParsedOperadorCookie {
+        user_id: uid,
+        perfil_id,
+        nombre,
+        color,
+        is_admin,
+        exp,
     })
 }
 
-pub async fn get_user_pin_flags(pool: &MySqlPool, user_id: i32) -> (bool, bool) {
-    let row = sqlx::query(
-        "SELECT pin_hash, pin_no_expire_mobile FROM usuarios_pin_perfil WHERE user_id = ? LIMIT 1",
-    )
-    .bind(user_id)
-    .fetch_optional(pool)
-    .await
-    .ok()
-    .flatten();
-    match row {
-        Some(r) => {
-            let h: String = r.try_get("pin_hash").unwrap_or_default();
-            let ne: i8 = r.try_get("pin_no_expire_mobile").unwrap_or(0);
-            (!h.is_empty(), ne != 0)
-        }
-        None => (false, false),
+pub fn parse_operador_cookie(
+    headers: &HeaderMap,
+    secret: &[u8],
+    expected_user_id: i32,
+) -> Option<ParsedOperadorCookie> {
+    let p = parse_operador_cookie_raw(headers, secret, expected_user_id)?;
+    if p.is_expired() {
+        None
+    } else {
+        Some(p)
     }
 }
 
-/// Estado actual del operador por PIN y lista de usuarios activos (sin exponer pin_hash).
+#[derive(Debug, Clone, Serialize)]
+pub struct OperadorPerfilPublic {
+    pub id: i32,
+    pub nombre: String,
+    pub color: String,
+    pub pin_len: u8,
+    pub es_admin_perfiles: bool,
+    pub activo: bool,
+    pub orden: i32,
+}
+
+async fn load_profiles_for_user(
+    pool: &MySqlPool,
+    user_id: i32,
+    only_active: bool,
+) -> anyhow::Result<Vec<OperadorPerfilPublic>> {
+    let sql = if only_active {
+        "SELECT id, nombre, color, pin_len, es_admin_perfiles, activo, orden \
+         FROM usuarios_operador_perfil \
+         WHERE user_id = ? AND activo = 1 \
+         ORDER BY orden ASC, id ASC"
+    } else {
+        "SELECT id, nombre, color, pin_len, es_admin_perfiles, activo, orden \
+         FROM usuarios_operador_perfil \
+         WHERE user_id = ? \
+         ORDER BY activo DESC, orden ASC, id ASC"
+    };
+    let rows = sqlx::query(sql).bind(user_id).fetch_all(pool).await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| OperadorPerfilPublic {
+            id: r.get("id"),
+            nombre: r.try_get("nombre").unwrap_or_default(),
+            color: r.try_get("color").unwrap_or_else(|_| "#6366f1".into()),
+            pin_len: r.try_get::<u8, _>("pin_len").unwrap_or(4).clamp(4, 6),
+            es_admin_perfiles: r.try_get::<i8, _>("es_admin_perfiles").unwrap_or(0) != 0,
+            activo: r.try_get::<i8, _>("activo").unwrap_or(1) != 0,
+            orden: r.try_get("orden").unwrap_or(0),
+        })
+        .collect())
+}
+
+async fn seed_default_profiles_for_user(pool: &MySqlPool, uid: i32) {
+    let defaults: [(&str, &str, &str, i8, i32); 3] = [
+        ("Franco", "3001", "#4f46e5", 1, 1),
+        ("Bruno", "2011", "#059669", 0, 2),
+        ("Maca", "1989", "#db2777", 0, 3),
+    ];
+    for (nombre, pin, color, es_admin, orden) in defaults {
+        let salt = format!("kouxop{uid}{orden}{}", nombre.to_ascii_lowercase());
+        let hash = hash_django_password(pin, &salt, 10_000);
+        let _ = sqlx::query(
+            "INSERT IGNORE INTO usuarios_operador_perfil \
+             (user_id, nombre, pin_hash, pin_len, color, es_admin_perfiles, activo, orden) \
+             VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
+        )
+        .bind(uid)
+        .bind(nombre)
+        .bind(&hash)
+        .bind(pin.len() as u8)
+        .bind(color)
+        .bind(es_admin)
+        .bind(orden)
+        .execute(pool)
+        .await;
+    }
+}
+
+/// Garantiza que el usuario principal (`koux` o staff) tenga los perfiles iniciales
+/// y devuelve `true` si el usuario tiene al menos un perfil activo.
+pub async fn ensure_user_has_profiles(
+    pool: &MySqlPool,
+    user_id: i32,
+    username: &str,
+    is_staff: bool,
+) -> bool {
+    let active_count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM usuarios_operador_perfil WHERE user_id = ? AND activo = 1",
+    )
+    .bind(user_id)
+    .fetch_one(pool)
+    .await
+    .unwrap_or(0);
+    if active_count > 0 {
+        return true;
+    }
+    let total_count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM usuarios_operador_perfil WHERE user_id = ?",
+    )
+    .bind(user_id)
+    .fetch_one(pool)
+    .await
+    .unwrap_or(0);
+    if total_count == 0 && (username.eq_ignore_ascii_case("koux") || is_staff) {
+        seed_default_profiles_for_user(pool, user_id).await;
+        return true;
+    }
+    false
+}
+
+#[derive(Deserialize, Default)]
+pub struct SeleccionarPerfilQuery {
+    pub next: Option<String>,
+}
+
+/// Pantalla dedicada de login por Perfil + Numpad (Desktop y Móvil).
+pub async fn ui_seleccionar_perfil_get(
+    State(st): State<AppState>,
+    Extension(sess): Extension<AuthSession>,
+    headers: HeaderMap,
+    Query(q): Query<SeleccionarPerfilQuery>,
+) -> Result<Html<String>, ApiError> {
+    let _ = ensure_user_has_profiles(&st.pool, sess.user_id, &sess.username, sess.is_staff).await;
+    let profiles = load_profiles_for_user(&st.pool, sess.user_id, true).await?;
+    let raw_op = parse_operador_cookie_raw(&headers, &st.auth_secret, sess.user_id);
+    let expired = raw_op.as_ref().map(|p| p.is_expired()).unwrap_or(false);
+    let daily_expire = is_daily_expire_enabled(&headers);
+    let next_url = safe_next_url(q.next.as_deref(), "/");
+
+    let tmpl = st
+        .tpl
+        .get_template("registration/seleccionar_perfil.html")
+        .map_err(anyhow::Error::from)?;
+    let html = tmpl
+        .render(minijinja::context!(
+            app_name => "Koux Flexible",
+            username => sess.username,
+            profiles => profiles,
+            active_perfil_id => sess.operador_id,
+            has_active => sess.operador_id.is_some(),
+            operador_is_admin => sess.operador_is_admin,
+            expired => expired,
+            daily_expire => daily_expire,
+            next_url => next_url,
+        ))
+        .map_err(anyhow::Error::from)?;
+    Ok(Html(html))
+}
+
+// ═════════════ JSON API PARA SELECTOR DE PERFILES (DESKTOP + MÓVIL) ═════════════
+
 pub async fn api_pin_status(
     State(st): State<AppState>,
     Extension(sess): Extension<AuthSession>,
     headers: HeaderMap,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let parsed = parse_pin_cookie(&headers, &st.auth_secret);
-    let (using_pin, expired, expired_username, pin_expires_at, pin_no_expire) = match parsed {
-        Some(p) if p.is_expired() => (false, true, Some(p.username), Some(p.exp), false),
-        Some(p) => (
-            true,
-            false,
-            None,
-            if p.exp == 0 { None } else { Some(p.exp) },
-            p.exp == 0,
-        ),
-        None => (false, false, None, None, false),
-    };
+    let _ = ensure_user_has_profiles(&st.pool, sess.user_id, &sess.username, sess.is_staff).await;
+    let profiles = load_profiles_for_user(&st.pool, sess.user_id, true).await?;
+    let raw_op = parse_operador_cookie_raw(&headers, &st.auth_secret, sess.user_id);
+    let expired = raw_op.as_ref().map(|p| p.is_expired()).unwrap_or(false);
+    let daily_expire = is_daily_expire_enabled(&headers);
+    let expires_at = raw_op
+        .as_ref()
+        .filter(|p| !p.is_expired() && p.exp > 0)
+        .map(|p| p.exp);
 
-    let rows = sqlx::query(
-        "SELECT u.id, u.username, \
-                TRIM(CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, ''))) AS full_name, \
-                COALESCE(p.pin_hash, '') AS pin_hash, \
-                COALESCE(p.pin_no_expire_mobile, 0) AS pin_no_expire_mobile \
-         FROM auth_user u \
-         LEFT JOIN usuarios_pin_perfil p ON p.user_id = u.id \
-         WHERE u.is_active = 1 \
-         ORDER BY u.username ASC",
-    )
-    .fetch_all(&st.pool)
-    .await?;
-
-    let users: Vec<serde_json::Value> = rows
-        .into_iter()
-        .map(|r| {
-            let uname: String = r.get("username");
-            let full: String = r.get("full_name");
-            let ph: String = r.get("pin_hash");
-            let ne: i8 = r.get("pin_no_expire_mobile");
-            serde_json::json!({
-                "id": r.get::<i32, _>("id"),
-                "username": uname,
-                "full_name": if full.is_empty() { uname.clone() } else { full },
-                "has_pin": !ph.is_empty(),
-                "pin_no_expire_mobile": ne != 0,
-            })
-        })
-        .collect();
+    let needs_pin = !profiles.is_empty() && sess.operador_id.is_none();
 
     Ok(Json(serde_json::json!({
         "ok": true,
-        "active_user_id": sess.user_id,
-        "active_username": sess.username,
-        "using_pin": using_pin,
+        "base_user_id": sess.user_id,
+        "base_username": sess.username,
+        "active_perfil_id": sess.operador_id,
+        "active_perfil_nombre": sess.operador_nombre,
+        "active_perfil_color": sess.operador_color,
+        "active_perfil_is_admin": sess.operador_is_admin,
+        "needs_pin": needs_pin,
         "expired": expired,
-        "expired_username": expired_username,
-        "pin_expires_at": pin_expires_at,
-        "pin_no_expire": pin_no_expire,
-        "users": users,
+        "daily_expire": daily_expire,
+        "expires_at": expires_at,
+        "profiles": profiles,
     })))
 }
 
 #[derive(Deserialize)]
 pub struct PinSwitchPayload {
-    pub user_id: i32,
+    pub perfil_id: i32,
     pub pin: String,
-    #[serde(default)]
-    pub is_mobile: bool,
 }
 
-/// Cambia el operador activo mediante PIN sin cerrar la sesión base del dispositivo.
 pub async fn api_pin_switch_post(
     State(st): State<AppState>,
+    Extension(sess): Extension<AuthSession>,
+    headers: HeaderMap,
     Json(body): Json<PinSwitchPayload>,
 ) -> Result<impl IntoResponse, ApiError> {
     let pin_clean = body.pin.trim();
@@ -166,19 +415,17 @@ pub async fn api_pin_switch_post(
         return Ok((
             StatusCode::BAD_REQUEST,
             HeaderMap::new(),
-            Json(serde_json::json!({ "ok": false, "error": "El PIN debe tener entre 4 y 6 dígitos numéricos." })),
+            Json(serde_json::json!({ "ok": false, "error": "El PIN debe tener entre 4 y 6 dígitos." })),
         ));
     }
 
     let row = sqlx::query(
-        "SELECT u.id, u.username, u.is_staff, u.is_active, \
-                COALESCE(p.pin_hash, '') AS pin_hash, \
-                COALESCE(p.pin_no_expire_mobile, 0) AS pin_no_expire_mobile \
-         FROM auth_user u \
-         LEFT JOIN usuarios_pin_perfil p ON p.user_id = u.id \
-         WHERE u.id = ? LIMIT 1",
+        "SELECT id, nombre, pin_hash, pin_len, color, es_admin_perfiles, activo \
+         FROM usuarios_operador_perfil \
+         WHERE id = ? AND user_id = ? LIMIT 1",
     )
-    .bind(body.user_id)
+    .bind(body.perfil_id)
+    .bind(sess.user_id)
     .fetch_optional(&st.pool)
     .await?;
 
@@ -186,27 +433,19 @@ pub async fn api_pin_switch_post(
         return Ok((
             StatusCode::NOT_FOUND,
             HeaderMap::new(),
-            Json(serde_json::json!({ "ok": false, "error": "Usuario no encontrado." })),
+            Json(serde_json::json!({ "ok": false, "error": "Perfil no encontrado." })),
         ));
     };
 
-    if r.get::<i8, _>("is_active") == 0 {
+    if r.get::<i8, _>("activo") == 0 {
         return Ok((
             StatusCode::FORBIDDEN,
             HeaderMap::new(),
-            Json(serde_json::json!({ "ok": false, "error": "Usuario inactivo." })),
+            Json(serde_json::json!({ "ok": false, "error": "Perfil desactivado." })),
         ));
     }
 
     let pin_hash: String = r.get("pin_hash");
-    if pin_hash.is_empty() {
-        return Ok((
-            StatusCode::BAD_REQUEST,
-            HeaderMap::new(),
-            Json(serde_json::json!({ "ok": false, "error": "Este usuario no tiene un PIN configurado en Mi Perfil." })),
-        ));
-    }
-
     if !verify_django_password(pin_clean, &pin_hash) {
         return Ok((
             StatusCode::UNAUTHORIZED,
@@ -215,26 +454,27 @@ pub async fn api_pin_switch_post(
         ));
     }
 
-    let uid: i32 = r.get("id");
-    let uname: String = r.get("username");
-    let is_staff: bool = r.get::<i8, _>("is_staff") != 0;
-    let allow_no_expire_mobile: bool = r.get::<i8, _>("pin_no_expire_mobile") != 0;
+    let perfil_id: i32 = r.get("id");
+    let nombre: String = r.get("nombre");
+    let color: String = r.try_get("color").unwrap_or_else(|_| "#6366f1".into());
+    let is_admin: bool = r.try_get::<i8, _>("es_admin_perfiles").unwrap_or(0) != 0;
+    let daily_expire = is_daily_expire_enabled(&headers);
 
-    let no_expire = body.is_mobile && allow_no_expire_mobile;
-    let exp = if no_expire {
-        0i64
-    } else {
-        chrono::Utc::now().timestamp() + PIN_TTL_SECS
-    };
-    let max_age = if no_expire { 31_536_000i64 } else { PIN_TTL_SECS };
-
-    let payload = format!("{uid}:{uname}:{is_staff}:{exp}");
-    let tok = sign_session_token(&payload, &st.auth_secret);
-    let cookie = format!("{PIN_COOKIE_NAME}={tok}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}");
+    let (cookie_opt, expires_at) = build_op_cookie_header(
+        sess.user_id,
+        perfil_id,
+        &nombre,
+        &color,
+        is_admin,
+        daily_expire,
+        &st.auth_secret,
+    );
 
     let mut hdrs = HeaderMap::new();
-    if let Ok(val) = cookie.parse() {
-        hdrs.insert(header::SET_COOKIE, val);
+    if let Some(c) = cookie_opt {
+        if let Ok(v) = c.parse() {
+            hdrs.insert(header::SET_COOKIE, v);
+        }
     }
 
     Ok((
@@ -242,18 +482,68 @@ pub async fn api_pin_switch_post(
         hdrs,
         Json(serde_json::json!({
             "ok": true,
-            "user_id": uid,
-            "username": uname,
-            "no_expire": no_expire,
-            "expires_at": if exp == 0 { serde_json::Value::Null } else { serde_json::json!(exp) },
+            "perfil": {
+                "id": perfil_id,
+                "nombre": nombre,
+                "color": color,
+                "es_admin_perfiles": is_admin,
+            },
+            "daily_expire": daily_expire,
+            "expires_at": expires_at,
         })),
     ))
 }
 
-/// Limpia la cookie de operador PIN y vuelve a la sesión base del dispositivo.
+#[derive(Deserialize)]
+pub struct DevicePolicyPayload {
+    pub daily_expire: bool,
+}
+
+pub async fn api_pin_device_policy_post(
+    State(st): State<AppState>,
+    Extension(sess): Extension<AuthSession>,
+    Json(body): Json<DevicePolicyPayload>,
+) -> impl IntoResponse {
+    let mut hdrs = HeaderMap::new();
+    let daily_val = if body.daily_expire { "1" } else { "0" };
+    let daily_cookie = format!(
+        "{DAILY_COOKIE_NAME}={daily_val}; Path=/; SameSite=Lax; Max-Age={ONE_YEAR_SECS}"
+    );
+    if let Ok(v) = daily_cookie.parse() {
+        hdrs.append(header::SET_COOKIE, v);
+    }
+    let mut expires_at = None;
+    if let Some(pid) = sess.operador_id {
+        let (op_c, exp) = build_op_cookie_header(
+            sess.user_id,
+            pid,
+            &sess.operador_nombre,
+            &sess.operador_color,
+            sess.operador_is_admin,
+            body.daily_expire,
+            &st.auth_secret,
+        );
+        expires_at = exp;
+        if let Some(c) = op_c {
+            if let Ok(v) = c.parse() {
+                hdrs.append(header::SET_COOKIE, v);
+            }
+        }
+    }
+    (
+        StatusCode::OK,
+        hdrs,
+        Json(serde_json::json!({
+            "ok": true,
+            "daily_expire": body.daily_expire,
+            "expires_at": expires_at,
+        })),
+    )
+}
+
 pub async fn api_pin_clear_post() -> impl IntoResponse {
     let mut hdrs = HeaderMap::new();
-    let cookie = format!("{PIN_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
+    let cookie = format!("{OP_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
     if let Ok(val) = cookie.parse() {
         hdrs.insert(header::SET_COOKIE, val);
     }
@@ -264,86 +554,289 @@ pub async fn api_pin_clear_post() -> impl IntoResponse {
     )
 }
 
-#[derive(Deserialize)]
-pub struct PerfilPinForm {
-    pub pin_code: Option<String>,
-    pub pin_no_expire_mobile: Option<String>,
-}
+// ═════════════ ADMINISTRADOR DE PERFILES (100% RUST + MINIJINJA) ═════════════
 
-/// Guarda el PIN rápido (4-6 dígitos, hasheado con PBKDF2-SHA256) y la preferencia de no vencer en móvil.
-pub async fn ui_perfil_pin_post(
+pub async fn ui_perfiles_admin_get(
     State(st): State<AppState>,
     Extension(sess): Extension<AuthSession>,
-    Form(f): Form<PerfilPinForm>,
+    headers: HeaderMap,
 ) -> Result<Html<String>, ApiError> {
-    let no_expire_mob: i8 = if f.pin_no_expire_mobile.is_some() { 1 } else { 0 };
-    let pin_raw = f.pin_code.unwrap_or_default().trim().to_string();
-
-    if !pin_raw.is_empty() {
-        if pin_raw.len() < 4 || pin_raw.len() > 6 || !pin_raw.chars().all(|c| c.is_ascii_digit()) {
-            return Ok(Html(
-                "<span class=\"text-rose-600 font-semibold\">El PIN debe tener entre 4 y 6 dígitos numéricos.</span>".to_string(),
-            ));
-        }
-        let salt = format!("kouxpin{:x}{:x}", sess.user_id, chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0));
-        let hashed = hash_django_password(&pin_raw, &salt, 10_000);
-        sqlx::query(
-            "INSERT INTO usuarios_pin_perfil (user_id, pin_hash, pin_no_expire_mobile) \
-             VALUES (?, ?, ?) \
-             ON DUPLICATE KEY UPDATE pin_hash = VALUES(pin_hash), pin_no_expire_mobile = VALUES(pin_no_expire_mobile)",
-        )
-        .bind(sess.user_id)
-        .bind(&hashed)
-        .bind(no_expire_mob)
-        .execute(&st.pool)
-        .await?;
-        return Ok(Html(
-            "<span class=\"text-emerald-600 font-semibold\"><i class=\"fas fa-check-circle mr-1\"></i>PIN actualizado y preferencias guardadas.</span>".to_string(),
-        ));
-    }
-
-    sqlx::query(
-        "INSERT INTO usuarios_pin_perfil (user_id, pin_hash, pin_no_expire_mobile) \
-         VALUES (?, '', ?) \
-         ON DUPLICATE KEY UPDATE pin_no_expire_mobile = VALUES(pin_no_expire_mobile)",
-    )
-    .bind(sess.user_id)
-    .bind(no_expire_mob)
-    .execute(&st.pool)
-    .await?;
-
-    Ok(Html(
-        "<span class=\"text-emerald-600 font-semibold\"><i class=\"fas fa-check-circle mr-1\"></i>Preferencia de móvil guardada.</span>".to_string(),
-    ))
+    let profiles = load_profiles_for_user(&st.pool, sess.user_id, false).await?;
+    let daily_expire = is_daily_expire_enabled(&headers);
+    let tmpl = st
+        .tpl
+        .get_template("usuarios/perfiles_admin.html")
+        .map_err(anyhow::Error::from)?;
+    let html = tmpl
+        .render(minijinja::context!(
+            app_name => "Koux Flexible",
+            username => sess.username,
+            operador_nombre => sess.operador_nombre,
+            operador_color => sess.operador_color,
+            operador_is_admin => sess.operador_is_admin,
+            profiles => profiles,
+            daily_expire => daily_expire,
+            colors => vec!["#4f46e5", "#059669", "#db2777", "#d97706", "#0284c7", "#7c3aed", "#dc2626", "#0f766e"],
+        ))
+        .map_err(anyhow::Error::from)?;
+    Ok(Html(html))
 }
 
 #[derive(Deserialize)]
-pub struct AdminUserPinForm {
-    pub pin_code: String,
-    pub pin_no_expire_mobile: Option<String>,
+pub struct CrearPerfilForm {
+    pub nombre: String,
+    pub pin: String,
+    pub color: Option<String>,
+    pub es_admin_perfiles: Option<String>,
 }
 
-/// Permite a un admin configurar el PIN rápido de otro usuario desde /usuarios.
-pub async fn ui_admin_usuario_pin_post(
+pub async fn ui_perfiles_crear_post(
     State(st): State<AppState>,
-    Path(target_user_id): Path<i32>,
-    Form(f): Form<AdminUserPinForm>,
-) -> Result<Redirect, ApiError> {
-    let pin_raw = f.pin_code.trim();
-    if pin_raw.len() >= 4 && pin_raw.len() <= 6 && pin_raw.chars().all(|c| c.is_ascii_digit()) {
-        let salt = format!("kouxpin{:x}{:x}", target_user_id, chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0));
-        let hashed = hash_django_password(pin_raw, &salt, 10_000);
-        let no_expire_mob: i8 = if f.pin_no_expire_mobile.is_some() { 1 } else { 0 };
+    Extension(sess): Extension<AuthSession>,
+    Form(f): Form<CrearPerfilForm>,
+) -> Result<Response, ApiError> {
+    if !sess.operador_is_admin {
+        return Ok((StatusCode::FORBIDDEN, Html("Solo un administrador de perfiles (ej. Franco) puede crear perfiles.")).into_response());
+    }
+    let nombre = f.nombre.trim();
+    let pin = f.pin.trim();
+    if nombre.is_empty() || pin.len() < 4 || pin.len() > 6 || !pin.chars().all(|c| c.is_ascii_digit()) {
+        return Ok(Redirect::to("/perfiles").into_response());
+    }
+    let color = f
+        .color
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| s.starts_with('#') && s.len() <= 20)
+        .unwrap_or("#6366f1");
+    let es_admin: i8 = if f.es_admin_perfiles.is_some() { 1 } else { 0 };
+    let next_orden: i32 = sqlx::query_scalar(
+        "SELECT COALESCE(MAX(orden), 0) + 1 FROM usuarios_operador_perfil WHERE user_id = ?",
+    )
+    .bind(sess.user_id)
+    .fetch_one(&st.pool)
+    .await
+    .unwrap_or(1);
+
+    let salt = format!(
+        "kouxop{:x}{:x}",
+        sess.user_id,
+        Utc::now().timestamp_nanos_opt().unwrap_or(0)
+    );
+    let pin_hash = hash_django_password(pin, &salt, 10_000);
+    let _ = sqlx::query(
+        "INSERT INTO usuarios_operador_perfil \
+         (user_id, nombre, pin_hash, pin_len, color, es_admin_perfiles, activo, orden) \
+         VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
+    )
+    .bind(sess.user_id)
+    .bind(nombre)
+    .bind(&pin_hash)
+    .bind(pin.len() as u8)
+    .bind(color)
+    .bind(es_admin)
+    .bind(next_orden)
+    .execute(&st.pool)
+    .await;
+
+    Ok(Redirect::to("/perfiles").into_response())
+}
+
+#[derive(Deserialize)]
+pub struct EditarPerfilForm {
+    pub nombre: String,
+    pub pin: Option<String>,
+    pub color: Option<String>,
+    pub es_admin_perfiles: Option<String>,
+    pub activo: Option<String>,
+}
+
+pub async fn ui_perfiles_editar_post(
+    State(st): State<AppState>,
+    Extension(sess): Extension<AuthSession>,
+    Path(id): Path<i32>,
+    Form(f): Form<EditarPerfilForm>,
+) -> Result<Response, ApiError> {
+    if !sess.operador_is_admin {
+        return Ok((StatusCode::FORBIDDEN, Html("Solo un administrador de perfiles puede editar perfiles.")).into_response());
+    }
+    let nombre = f.nombre.trim();
+    if nombre.is_empty() {
+        return Ok(Redirect::to("/perfiles").into_response());
+    }
+    let color = f
+        .color
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| s.starts_with('#') && s.len() <= 20)
+        .unwrap_or("#6366f1");
+    let mut es_admin: i8 = if f.es_admin_perfiles.is_some() { 1 } else { 0 };
+    let mut activo: i8 = if f.activo.is_some() { 1 } else { 0 };
+
+    // Garantizar que quede al menos 1 admin activo
+    let other_admins: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM usuarios_operador_perfil \
+         WHERE user_id = ? AND id <> ? AND es_admin_perfiles = 1 AND activo = 1",
+    )
+    .bind(sess.user_id)
+    .bind(id)
+    .fetch_one(&st.pool)
+    .await
+    .unwrap_or(0);
+    if other_admins == 0 {
+        es_admin = 1;
+        activo = 1;
+    }
+
+    let pin_raw = f.pin.unwrap_or_default().trim().to_string();
+    if !pin_raw.is_empty()
+        && pin_raw.len() >= 4
+        && pin_raw.len() <= 6
+        && pin_raw.chars().all(|c| c.is_ascii_digit())
+    {
+        let salt = format!(
+            "kouxop{:x}{:x}",
+            id,
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        );
+        let pin_hash = hash_django_password(&pin_raw, &salt, 10_000);
         sqlx::query(
-            "INSERT INTO usuarios_pin_perfil (user_id, pin_hash, pin_no_expire_mobile) \
-             VALUES (?, ?, ?) \
-             ON DUPLICATE KEY UPDATE pin_hash = VALUES(pin_hash), pin_no_expire_mobile = VALUES(pin_no_expire_mobile)",
+            "UPDATE usuarios_operador_perfil \
+             SET nombre = ?, color = ?, es_admin_perfiles = ?, activo = ?, pin_hash = ?, pin_len = ? \
+             WHERE id = ? AND user_id = ?",
         )
-        .bind(target_user_id)
-        .bind(&hashed)
-        .bind(no_expire_mob)
+        .bind(nombre)
+        .bind(color)
+        .bind(es_admin)
+        .bind(activo)
+        .bind(&pin_hash)
+        .bind(pin_raw.len() as u8)
+        .bind(id)
+        .bind(sess.user_id)
+        .execute(&st.pool)
+        .await?;
+    } else {
+        sqlx::query(
+            "UPDATE usuarios_operador_perfil \
+             SET nombre = ?, color = ?, es_admin_perfiles = ?, activo = ? \
+             WHERE id = ? AND user_id = ?",
+        )
+        .bind(nombre)
+        .bind(color)
+        .bind(es_admin)
+        .bind(activo)
+        .bind(id)
+        .bind(sess.user_id)
         .execute(&st.pool)
         .await?;
     }
-    Ok(Redirect::to("/usuarios"))
+
+    Ok(Redirect::to("/perfiles").into_response())
+}
+
+pub async fn ui_perfiles_toggle_post(
+    State(st): State<AppState>,
+    Extension(sess): Extension<AuthSession>,
+    Path(id): Path<i32>,
+) -> Result<Response, ApiError> {
+    if !sess.operador_is_admin {
+        return Ok((StatusCode::FORBIDDEN, Html("Sin permiso.")).into_response());
+    }
+    let other_admins: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM usuarios_operador_perfil \
+         WHERE user_id = ? AND id <> ? AND es_admin_perfiles = 1 AND activo = 1",
+    )
+    .bind(sess.user_id)
+    .bind(id)
+    .fetch_one(&st.pool)
+    .await
+    .unwrap_or(0);
+    if other_admins > 0 {
+        sqlx::query(
+            "UPDATE usuarios_operador_perfil SET activo = NOT activo WHERE id = ? AND user_id = ?",
+        )
+        .bind(id)
+        .bind(sess.user_id)
+        .execute(&st.pool)
+        .await?;
+    }
+    Ok(Redirect::to("/perfiles").into_response())
+}
+
+#[derive(Deserialize, Default)]
+pub struct DevicePolicyForm {
+    pub daily_expire: Option<String>,
+    pub next: Option<String>,
+}
+
+pub async fn ui_perfiles_device_policy_post(
+    State(st): State<AppState>,
+    Extension(sess): Extension<AuthSession>,
+    Form(f): Form<DevicePolicyForm>,
+) -> Response {
+    let daily = matches!(f.daily_expire.as_deref(), Some("1") | Some("on") | Some("true"));
+    let mut hdrs = HeaderMap::new();
+    let daily_val = if daily { "1" } else { "0" };
+    let daily_cookie = format!(
+        "{DAILY_COOKIE_NAME}={daily_val}; Path=/; SameSite=Lax; Max-Age={ONE_YEAR_SECS}"
+    );
+    if let Ok(v) = daily_cookie.parse() {
+        hdrs.append(header::SET_COOKIE, v);
+    }
+    if let Some(pid) = sess.operador_id {
+        let (op_c, _) = build_op_cookie_header(
+            sess.user_id,
+            pid,
+            &sess.operador_nombre,
+            &sess.operador_color,
+            sess.operador_is_admin,
+            daily,
+            &st.auth_secret,
+        );
+        if let Some(c) = op_c {
+            if let Ok(v) = c.parse() {
+                hdrs.append(header::SET_COOKIE, v);
+            }
+        }
+    }
+    let next = safe_next_url(f.next.as_deref(), "/admin/ajustes");
+    (hdrs, Redirect::to(&next)).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_next_midnight_ar_utc_ts() {
+        // 2026-12-26 14:00:00 UTC == 2026-12-26 11:00:00 AR
+        let now = chrono::DateTime::parse_from_rfc3339("2026-12-26T14:00:00Z")
+            .unwrap()
+            .timestamp();
+        // Next midnight AR is 2026-12-27 00:00:00 AR == 2026-12-27 03:00:00 UTC
+        let expected = chrono::DateTime::parse_from_rfc3339("2026-12-27T03:00:00Z")
+            .unwrap()
+            .timestamp();
+        assert_eq!(next_midnight_ar_utc_ts(now), expected);
+    }
+
+    #[test]
+    fn test_parse_operador_cookie_roundtrip() {
+        let secret = b"test-secret";
+        let (cookie_opt, exp_opt) =
+            build_op_cookie_header(7, 3, "Franco", "#4f46e5", true, false, secret);
+        assert!(exp_opt.is_none());
+        let cookie_val = cookie_opt.unwrap();
+        let kv = cookie_val.split(';').next().unwrap();
+        let mut hdrs = HeaderMap::new();
+        hdrs.insert(header::COOKIE, kv.parse().unwrap());
+
+        let parsed = parse_operador_cookie(&hdrs, secret, 7).unwrap();
+        assert_eq!(parsed.perfil_id, 3);
+        assert_eq!(parsed.nombre, "Franco");
+        assert_eq!(parsed.color, "#4f46e5");
+        assert!(parsed.is_admin);
+        assert!(!parsed.is_expired());
+        assert!(parse_operador_cookie(&hdrs, secret, 99).is_none());
+    }
 }

@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Seleccionar Perfil — {{ app_name }}</title>
+    <link rel="icon" type="image/png" href="/static/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
+    <script>
+    (function(){
+        var html = document.documentElement;
+        try {
+            var darkThemes = {dark:1,midnight:1,'warm-leather':1,dracula:1,synthwave:1,sunset:1,coffee:1,luxury:1,dim:1,business:1,night:1,forest:1,black:1,abyss:1};
+            var lightPref = localStorage.getItem('koux-light-theme') || 'flexiblebeta';
+            var darkPref = localStorage.getItem('koux-dark-theme') || 'dark';
+            var savedDaisy = localStorage.getItem('koux-daisytheme');
+            if (savedDaisy) {
+                if (darkThemes[savedDaisy]) darkPref = savedDaisy;
+                else lightPref = savedDaisy;
+            }
+            var storedMode = localStorage.getItem('koux-theme');
+            var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            var isDark = storedMode ? (storedMode === 'dark') : (savedDaisy ? !!darkThemes[savedDaisy] : prefersDark);
+            html.setAttribute('data-theme', isDark ? darkPref : lightPref);
+            if (isDark) html.classList.add('dark'); else html.classList.remove('dark');
+        } catch(e){}
+    })();
+    </script>
+    <script src="/static/js/theme-registry.js"></script>
+    <link rel="stylesheet" href="/static/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/output.css?v=6">
+    <link rel="stylesheet" href="/static/css/dark-mode.css?v=6">
+    <style>
+      @keyframes kouxPinShake {
+        0%, 100% { transform: translateX(0); }
+        20%, 60% { transform: translateX(-8px); }
+        40%, 80% { transform: translateX(8px); }
+      }
+      .koux-pin-shake { animation: kouxPinShake 0.35s ease; }
+      .koux-pin-dot {
+        width: 15px; height: 15px; border-radius: 9999px;
+        border: 2px solid #94a3b8; transition: all 0.12s ease;
+      }
+      .koux-pin-dot.filled {
+        background: #4f46e5; border-color: #4f46e5; transform: scale(1.15);
+      }
+      .koux-pin-dot.ok {
+        background: #10b981; border-color: #10b981; transform: scale(1.22);
+      }
+      .koux-pin-dot.err {
+        background: #e11d48; border-color: #e11d48;
+      }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 min-h-dvh flex items-center justify-center font-sans p-3 sm:p-6">
+    <div class="w-full max-w-md flex flex-col gap-4">
+        <!-- Marca -->
+        <div class="text-center">
+            <span class="text-3xl sm:text-4xl font-bold tracking-tighter italic text-slate-800 dark:text-slate-100">KOUX <span class="text-indigo-600">FLEXIBLE</span></span>
+            <p class="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                Cuenta <b class="text-slate-700 dark:text-slate-200">@{{ username }}</b> · Elegí tu perfil e ingresá tu PIN
+            </p>
+        </div>
+
+        <!-- Card principal de Login por Perfil + Numpad -->
+        <div class="bg-white dark:bg-slate-900 rounded-3xl shadow-xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-5">
+            {% if expired %}
+            <div class="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200 font-semibold flex items-center gap-2">
+                <i class="fas fa-clock text-amber-500"></i>
+                <span>Tu sesión de operador venció al finalizar el día. Ingresá tu PIN para continuar.</span>
+            </div>
+            {% endif %}
+
+            <!-- Perfiles -->
+            <div id="sel-profiles-grid" class="grid grid-cols-3 gap-2.5">
+                {% for p in profiles %}
+                <button type="button"
+                        data-perfil-id="{{ p.id }}"
+                        data-perfil-nombre="{{ p.nombre }}"
+                        data-perfil-color="{{ p.color }}"
+                        data-perfil-len="{{ p.pin_len }}"
+                        onclick="selectProfile({{ p.id }})"
+                        class="perfil-card relative p-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/70 hover:border-indigo-400 transition flex flex-col items-center gap-1.5 cursor-pointer">
+                    {% if p.es_admin_perfiles %}
+                    <span title="Administrador de perfiles" class="absolute top-1.5 right-1.5 text-[10px] text-amber-500">
+                        <i class="fas fa-shield-halved"></i>
+                    </span>
+                    {% endif %}
+                    <div class="w-12 h-12 rounded-full text-white font-black text-lg flex items-center justify-center shadow-sm"
+                         style="background-color: {{ p.color }};">
+                        {{ p.nombre|first|upper }}
+                    </div>
+                    <span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate max-w-full">{{ p.nombre }}</span>
+                </button>
+                {% endfor %}
+            </div>
+
+            <!-- Indicador de PIN -->
+            <div class="text-center space-y-2.5 pt-1">
+                <div id="pin-selected-label" class="text-xs font-bold text-slate-500 dark:text-slate-400">Seleccioná un perfil</div>
+                <div id="pin-dots" class="flex items-center justify-center gap-3.5 py-1"></div>
+                <div id="pin-feedback" class="text-xs font-bold min-h-[18px]"></div>
+            </div>
+
+            <!-- Numpad visible en Desktop y Móvil -->
+            <div class="grid grid-cols-3 gap-2.5 max-w-[290px] mx-auto select-none">
+                <button type="button" onclick="pressDigit('1')" class="h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 active:scale-95 active:bg-indigo-100 text-xl font-bold text-slate-800 dark:text-slate-100 transition cursor-pointer">1</button>
+                <button type="button" onclick="pressDigit('2')" class="h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 active:scale-95 active:bg-indigo-100 text-xl font-bold text-slate-800 dark:text-slate-100 transition cursor-pointer">2</button>
+                <button type="button" onclick="pressDigit('3')" class="h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 active:scale-95 active:bg-indigo-100 text-xl font-bold text-slate-800 dark:text-slate-100 transition cursor-pointer">3</button>
+                <button type="button" onclick="pressDigit('4')" class="h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 active:scale-95 active:bg-indigo-100 text-xl font-bold text-slate-800 dark:text-slate-100 transition cursor-pointer">4</button>
+                <button type="button" onclick="pressDigit('5')" class="h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 active:scale-95 active:bg-indigo-100 text-xl font-bold text-slate-800 dark:text-slate-100 transition cursor-pointer">5</button>
+                <button type="button" onclick="pressDigit('6')" class="h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 active:scale-95 active:bg-indigo-100 text-xl font-bold text-slate-800 dark:text-slate-100 transition cursor-pointer">6</button>
+                <button type="button" onclick="pressDigit('7')" class="h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 active:scale-95 active:bg-indigo-100 text-xl font-bold text-slate-800 dark:text-slate-100 transition cursor-pointer">7</button>
+                <button type="button" onclick="pressDigit('8')" class="h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 active:scale-95 active:bg-indigo-100 text-xl font-bold text-slate-800 dark:text-slate-100 transition cursor-pointer">8</button>
+                <button type="button" onclick="pressDigit('9')" class="h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 active:scale-95 active:bg-indigo-100 text-xl font-bold text-slate-800 dark:text-slate-100 transition cursor-pointer">9</button>
+                <button type="button" onclick="clearDigits()" class="h-14 rounded-2xl bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-500 dark:text-slate-400 transition cursor-pointer">Limpiar</button>
+                <button type="button" onclick="pressDigit('0')" class="h-14 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 active:scale-95 active:bg-indigo-100 text-xl font-bold text-slate-800 dark:text-slate-100 transition cursor-pointer">0</button>
+                <button type="button" onclick="backspaceDigit()" class="h-14 rounded-2xl bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-lg transition cursor-pointer" title="Borrar">
+                    <i class="fas fa-delete-left"></i>
+                </button>
+            </div>
+
+            <!-- Footer acciones -->
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                <span>
+                    {% if daily_expire %}
+                    <i class="fas fa-clock text-amber-500 mr-1"></i>Vence a las 00:00 hs en este equipo
+                    {% else %}
+                    <i class="fas fa-lock text-emerald-500 mr-1"></i>Persiste en este equipo
+                    {% endif %}
+                </span>
+                <div class="flex items-center gap-3">
+                    {% if operador_is_admin %}
+                    <a href="/perfiles" class="text-indigo-600 dark:text-indigo-400 font-bold hover:underline">
+                        <i class="fas fa-users-cog mr-1"></i>Administrar
+                    </a>
+                    {% endif %}
+                    {% if has_active %}
+                    <a href="{{ next_url }}" class="text-slate-600 dark:text-slate-300 font-bold hover:underline">
+                        Volver
+                    </a>
+                    {% else %}
+                    <a href="/logout" class="text-rose-500 font-semibold hover:underline">
+                        Cambiar cuenta
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (function() {
+        var NEXT_URL = {{ next_url|tojson }};
+        var ACTIVE_ID = {{ active_perfil_id|tojson }};
+        var cards = Array.prototype.slice.call(document.querySelectorAll('.perfil-card'));
+        var profiles = cards.map(function(el) {
+            return {
+                id: parseInt(el.dataset.perfilId, 10),
+                nombre: el.dataset.perfilNombre || '',
+                color: el.dataset.perfilColor || '#4f46e5',
+                pin_len: parseInt(el.dataset.perfilLen || '4', 10) || 4,
+                el: el
+            };
+        });
+
+        var selectedId = null;
+        var pin = '';
+        var submitting = false;
+
+        function getCsrf() {
+            var m = document.cookie.match(/(?:^|;\s*)koux_csrf=([^;]+)/);
+            return m && m[1] ? decodeURIComponent(m[1]) : '';
+        }
+
+        function currentProfile() {
+            return profiles.find(function(p) { return p.id === selectedId; }) || null;
+        }
+
+        function setFeedback(text, cls) {
+            var fb = document.getElementById('pin-feedback');
+            if (!fb) return;
+            fb.className = 'text-xs font-bold min-h-[18px] ' + (cls || '');
+            fb.textContent = text || '';
+        }
+
+        function renderDots(stateCls) {
+            var box = document.getElementById('pin-dots');
+            var lbl = document.getElementById('pin-selected-label');
+            var p = currentProfile();
+            var len = p ? p.pin_len : 4;
+            if (lbl) lbl.textContent = p ? ('Ingresá el PIN de ' + p.nombre) : 'Seleccioná un perfil';
+            if (!box) return;
+            var html = '';
+            for (var i = 0; i < len; i++) {
+                var cls = 'koux-pin-dot';
+                if (stateCls) cls += ' ' + stateCls;
+                else if (i < pin.length) cls += ' filled';
+                html += '<span class="' + cls + '"></span>';
+            }
+            box.innerHTML = html;
+        }
+
+        window.selectProfile = function(id) {
+            selectedId = id;
+            pin = '';
+            submitting = false;
+            setFeedback('', '');
+            profiles.forEach(function(p) {
+                var active = p.id === selectedId;
+                p.el.classList.toggle('ring-2', active);
+                p.el.classList.toggle('ring-indigo-500', active);
+                p.el.classList.toggle('border-indigo-500', active);
+                p.el.classList.toggle('bg-indigo-50/70', active);
+                p.el.classList.toggle('dark:bg-indigo-950/40', active);
+            });
+            renderDots('');
+        };
+
+        async function trySubmit() {
+            var p = currentProfile();
+            if (!p || submitting || pin.length < p.pin_len) return;
+            submitting = true;
+            setFeedback('Validando…', 'text-indigo-500');
+            try {
+                var r = await fetch('/api/auth/pin-switch', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCsrf()
+                    },
+                    body: JSON.stringify({ perfil_id: p.id, pin: pin })
+                });
+                var d = await r.json();
+                if (!r.ok || !d.ok) {
+                    renderDots('err');
+                    var dots = document.getElementById('pin-dots');
+                    if (dots) {
+                        dots.classList.remove('koux-pin-shake');
+                        void dots.offsetWidth;
+                        dots.classList.add('koux-pin-shake');
+                    }
+                    setFeedback((d && d.error) || 'PIN incorrecto', 'text-rose-600');
+                    setTimeout(function() {
+                        pin = '';
+                        submitting = false;
+                        renderDots('');
+                    }, 400);
+                    return;
+                }
+                renderDots('ok');
+                setFeedback('¡Bienvenido, ' + d.perfil.nombre + '!', 'text-emerald-600');
+                try {
+                    localStorage.setItem('koux_last_perfil_id', String(d.perfil.id));
+                    sessionStorage.setItem('koux_active_op_cache', JSON.stringify(d.perfil));
+                } catch (e) {}
+                setTimeout(function() {
+                    window.location.replace(NEXT_URL || '/');
+                }, 180);
+            } catch (e) {
+                setFeedback('Error de conexión', 'text-rose-600');
+                submitting = false;
+            }
+        }
+
+        window.pressDigit = function(d) {
+            var p = currentProfile();
+            if (!p || submitting || pin.length >= p.pin_len) return;
+            pin += String(d);
+            setFeedback('', '');
+            renderDots('');
+            if (pin.length === p.pin_len) trySubmit();
+        };
+
+        window.backspaceDigit = function() {
+            if (submitting || !pin.length) return;
+            pin = pin.slice(0, -1);
+            setFeedback('', '');
+            renderDots('');
+        };
+
+        window.clearDigits = function() {
+            if (submitting) return;
+            pin = '';
+            setFeedback('', '');
+            renderDots('');
+        };
+
+        // Teclado físico en PC sin necesidad de apretar Enter
+        document.addEventListener('keydown', function(ev) {
+            if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+            if (ev.key >= '0' && ev.key <= '9') {
+                ev.preventDefault();
+                window.pressDigit(ev.key);
+            } else if (ev.key === 'Backspace') {
+                ev.preventDefault();
+                window.backspaceDigit();
+            } else if (ev.key === 'Escape') {
+                window.clearDigits();
+            }
+        });
+
+        // Pre-seleccionar perfil inicial (activo > último guardado > primero)
+        var lastId = 0;
+        try { lastId = parseInt(localStorage.getItem('koux_last_perfil_id') || '0', 10) || 0; } catch (e) {}
+        if (ACTIVE_ID && profiles.some(function(p) { return p.id === ACTIVE_ID; })) {
+            window.selectProfile(ACTIVE_ID);
+        } else if (lastId && profiles.some(function(p) { return p.id === lastId; })) {
+            window.selectProfile(lastId);
+        } else if (profiles.length > 0) {
+            window.selectProfile(profiles[0].id);
+        }
+    })();
+    </script>
+</body>
+</html>
