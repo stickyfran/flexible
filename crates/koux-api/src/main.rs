@@ -3940,7 +3940,8 @@ async fn api_chat_mensajes(
     let since_id = q.since_id.unwrap_or(0);
     let msg_rows = sqlx::query(
         "SELECT id, direccion, tipo, COALESCE(texto, '') AS texto, COALESCE(media_url, '') AS media_url, \
-                COALESCE(media_caption, '') AS media_caption, COALESCE(remitente_nombre, '') AS remitente_nombre, \
+                COALESCE(media_caption, '') AS media_caption, COALESCE(raw_payload, '') AS raw_payload, \
+                COALESCE(remitente_nombre, '') AS remitente_nombre, \
                 COALESCE(estado_envio, 'enviado') AS estado_envio, COALESCE(error_detalle, '') AS error_detalle, \
                 COALESCE(origen_respuesta, 'human') AS origen_respuesta, fecha \
          FROM chat_center_mensajechat WHERE conversacion_id = ? AND id > ? ORDER BY id ASC LIMIT 200",
@@ -3953,18 +3954,33 @@ async fn api_chat_mensajes(
     let mensajes: Vec<serde_json::Value> = msg_rows
         .into_iter()
         .map(|r| {
+            let msg_id: i64 = r.get("id");
+            let tipo: String = r.try_get("tipo").unwrap_or_else(|_| "text".to_string());
+            let media_url: String = r.try_get("media_url").unwrap_or_default();
+            let raw_payload: String = r.try_get("raw_payload").unwrap_or_default();
+            let (media_kind, media_id, direct_url, _) =
+                chat2_routes::detect_chat_media(&tipo, &media_url, &raw_payload);
+            let has_media = media_id.is_some() || direct_url.is_some();
+            let proxy_media_url = if has_media {
+                format!("/chat/api/media/{msg_id}/")
+            } else {
+                String::new()
+            };
             let f: Option<chrono::NaiveDateTime> = r.try_get("fecha").ok().flatten();
             let f_str = f.map(|d| {
                 let loc = DateTime::<Utc>::from_naive_utc_and_offset(d, Utc).with_timezone(&tz);
                 if loc.date_naive() == today_local { loc.format("%H:%M").to_string() } else { loc.format("%d/%m/%Y %H:%M").to_string() }
             }).unwrap_or_default();
             serde_json::json!({
-                "id": r.get::<i64, _>("id"),
+                "id": msg_id,
                 "direccion": r.try_get::<String, _>("direccion").unwrap_or_default().to_ascii_lowercase(),
-                "tipo": r.try_get::<String, _>("tipo").unwrap_or_else(|_| "text".to_string()),
+                "tipo": tipo,
                 "texto": r.try_get::<String, _>("texto").unwrap_or_default(),
-                "media_url": r.try_get::<String, _>("media_url").unwrap_or_default(),
+                "media_url": media_url,
                 "media_caption": r.try_get::<String, _>("media_caption").unwrap_or_default(),
+                "media_tipo": media_kind.unwrap_or_default(),
+                "has_media": has_media,
+                "proxy_media_url": proxy_media_url,
                 "remitente_nombre": r.try_get::<String, _>("remitente_nombre").unwrap_or_default(),
                 "estado_envio": r.try_get::<String, _>("estado_envio").unwrap_or_else(|_| "enviado".to_string()),
                 "error_detalle": r.try_get::<String, _>("error_detalle").unwrap_or_default(),
@@ -19248,6 +19264,8 @@ async fn main() -> Result<()> {
         .route("/chat/api/conversaciones/{id}/vincular/", post(parity_routes::api_chat_vincular_post))
         .route("/chat/api/conversaciones/{id}/toggle-auto-reply/", post(chat2_routes::api_chat_toggle_auto_reply_post))
         .route("/chat/api/conversaciones/{id}/marcar-visto/", post(chat2_routes::api_chat_marcar_visto_post))
+        .route("/chat/api/media/{id}/", get(chat2_routes::api_chat_media_get))
+        .route("/chat/api/media/{id}", get(chat2_routes::api_chat_media_get))
         .route("/chat/api/prioritize-ml/", post(chat2_routes::api_chat_prioritize_ml_post))
         .route("/chat/api/backfill-ml/", post(chat2_routes::api_chat_backfill_ml_post))
         .route("/admin/ajustes/chat-prioritize-ml", post(chat2_routes::ui_admin_ajustes_chat_prioritize_ml_post))

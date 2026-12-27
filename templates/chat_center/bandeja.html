@@ -1443,11 +1443,47 @@
         const origBadge = m.origen_respuesta === 'auto_replied'
             ? '<span class="ml-1 px-1.5 py-0.2 rounded bg-emerald-500/30 text-[8px] font-bold">🤖 AUTO</span>'
             : (m.origen_respuesta === 'suggested' ? '<span class="ml-1 px-1.5 py-0.2 rounded bg-amber-400/30 text-[8px] font-bold">✨ MCP</span>' : '');
+        const mediaTipo = String(m.media_tipo || m.tipo || '').toLowerCase();
+        const mediaSrc = m.proxy_media_url || '';
+        const isImgPlaceholder = /^\[?(imagen|foto|image|sticker)\]?$/i.test(txt.trim());
+        const isAudioPlaceholder = /^\[?(audio|nota de voz|voice|audio \/ nota de voz)\]?$/i.test(txt.trim());
+        let mediaHtml = '';
+        let showText = txt.trim().length > 0;
+        if (m.has_media && mediaSrc) {
+            if (mediaTipo === 'image' || mediaTipo === 'sticker') {
+                mediaHtml = `<div class="mb-1.5">
+                    <img src="${escapeHtml(mediaSrc)}" loading="lazy" alt="Imagen"
+                         onclick="openChatMediaModal(this.src)"
+                         onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'px-2.5 py-1.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-[10px] text-slate-500 italic',textContent:'Imagen no disponible o expirada en Meta'}))"
+                         class="${mediaTipo === 'sticker' ? 'max-w-[140px]' : 'max-w-[260px]'} max-h-[300px] rounded-xl object-cover cursor-zoom-in border border-black/10 hover:opacity-95 transition">
+                </div>`;
+                if (isImgPlaceholder) showText = false;
+            } else if (mediaTipo === 'audio' || mediaTipo === 'voice') {
+                mediaHtml = `<div class="mb-1 flex flex-col gap-1 min-w-[210px]">
+                    <div class="flex items-center gap-1.5 text-[10px] font-semibold opacity-80"><i class="fas fa-microphone"></i><span>Nota de voz</span></div>
+                    <audio controls preload="metadata" src="${escapeHtml(mediaSrc)}"
+                           onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'px-2.5 py-1.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-[10px] text-slate-500 italic',textContent:'Audio no disponible o expirado en Meta'}))"
+                           class="w-full h-8 rounded-lg"></audio>
+                </div>`;
+                if (isAudioPlaceholder) showText = false;
+            } else if (mediaTipo === 'video') {
+                mediaHtml = `<div class="mb-1.5">
+                    <video controls preload="metadata" src="${escapeHtml(mediaSrc)}"
+                           class="max-w-[260px] max-h-[300px] rounded-xl border border-black/10"></video>
+                </div>`;
+            } else if (mediaTipo === 'document') {
+                mediaHtml = `<a href="${escapeHtml(mediaSrc)}" target="_blank" rel="noopener"
+                    class="inline-flex items-center gap-1.5 mb-1 px-2.5 py-1.5 rounded-lg bg-black/10 hover:bg-black/20 text-[11px] font-semibold transition">
+                    <i class="fas fa-file-alt"></i> Ver archivo adjunto
+                </a>`;
+            }
+        }
         return `
             <div class="flex flex-col ${esSaliente ? 'items-end' : 'items-start'}" data-msg-id="${m.id}">
                 <div class="max-w-[85%] md:max-w-[70%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${esSaliente ? 'bg-indigo-600 text-white rounded-br-xs' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-xs'}">
                     ${!esSaliente && m.remitente_nombre ? `<div class="font-bold text-[10px] text-indigo-500 mb-0.5">${escapeHtml(m.remitente_nombre)}</div>` : ''}
-                    <div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(m.texto)}</div>
+                    ${mediaHtml}
+                    ${showText ? `<div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(m.texto)}</div>` : ''}
                     <div class="flex items-center justify-end gap-1 mt-1 text-[9px] ${esSaliente ? 'text-indigo-200' : 'text-slate-400 dark:text-slate-500'}">
                         ${origBadge}
                         <span>${m.fecha}</span>
@@ -1830,6 +1866,24 @@
         if (!text) return '';
         const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
         return text.replace(/[&<>"']/g, m => map[m]);
+    }
+
+    function openChatMediaModal(src) {
+        let modal = document.getElementById('chat-media-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'chat-media-modal';
+            modal.className = 'fixed inset-0 z-[9999] bg-black/80 backdrop-blur-xs flex items-center justify-center p-4 cursor-zoom-out';
+            modal.innerHTML = `
+                <button type="button" aria-label="Cerrar" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center text-lg">&times;</button>
+                <img id="chat-media-modal-img" class="max-w-[92vw] max-h-[90vh] rounded-xl shadow-2xl object-contain cursor-default" onclick="event.stopPropagation()">
+            `;
+            modal.addEventListener('click', () => modal.classList.add('hidden'));
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') modal.classList.add('hidden'); });
+            document.body.appendChild(modal);
+        }
+        document.getElementById('chat-media-modal-img').src = src;
+        modal.classList.remove('hidden');
     }
 </script>
 {% endblock %}

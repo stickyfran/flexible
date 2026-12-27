@@ -85,6 +85,162 @@ async fn load_badges_payload(st: &AppState) -> (String, String) {
 }
 
 /// Stream SSE en tiempo real para la bandeja de chat, burbujas flotantes y badges globales.
+pub fn detect_chat_media(
+    tipo: &str,
+    media_url: &str,
+    raw_payload: &str,
+) -> (Option<String>, Option<String>, Option<String>, Option<String>) {
+    let mut kind: Option<String> = None;
+    let mut media_id: Option<String> = None;
+    let mut direct_url: Option<String> = None;
+    let mut mime: Option<String> = None;
+
+    let t_low = tipo.trim().to_ascii_lowercase();
+    let mu = media_url.trim();
+    if !mu.is_empty() {
+        if mu.starts_with("http://") || mu.starts_with("https://") {
+            direct_url = Some(mu.to_string());
+        } else if mu.chars().all(|c| c.is_ascii_digit()) {
+            media_id = Some(mu.to_string());
+        }
+    }
+
+    if !raw_payload.trim().is_empty() {
+        if let Ok(val) = serde_json::from_str::<serde_json::Value>(raw_payload) {
+            if let Some(rt) = val.get("type").and_then(|v| v.as_str()) {
+                let rt_low = rt.trim().to_ascii_lowercase();
+                if matches!(rt_low.as_str(), "image" | "audio" | "voice" | "video" | "sticker" | "document") {
+                    kind = Some(if rt_low == "voice" { "audio".to_string() } else { rt_low });
+                }
+            }
+            for key in ["image", "audio", "voice", "video", "sticker", "document"] {
+                if let Some(obj) = val.get(key).and_then(|v| v.as_object()) {
+                    if kind.is_none() {
+                        kind = Some(if key == "voice" { "audio".to_string() } else { key.to_string() });
+                    }
+                    if media_id.is_none() {
+                        if let Some(id_s) = obj.get("id").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()) {
+                            media_id = Some(id_s.to_string());
+                        }
+                    }
+                    if direct_url.is_none() {
+                        if let Some(u_s) = obj.get("url").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()) {
+                            direct_url = Some(u_s.to_string());
+                        }
+                    }
+                    if mime.is_none() {
+                        if let Some(m_s) = obj.get("mime_type").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()) {
+                            mime = Some(m_s.split(';').next().unwrap_or(m_s).trim().to_string());
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    if kind.is_none() {
+        kind = match t_low.as_str() {
+            "image" | "imagen" => Some("image".to_string()),
+            "audio" | "voice" | "ptt" => Some("audio".to_string()),
+            "video" => Some("video".to_string()),
+            "sticker" => Some("sticker".to_string()),
+            "document" | "documento" => Some("document".to_string()),
+            _ if media_id.is_some() || direct_url.is_some() => Some("image".to_string()),
+            _ => None,
+        };
+    }
+
+    (kind, media_id, direct_url, mime)
+}
+
+pub async fn api_chat_media_get(
+    State(st): State<AppState>,
+    Path(msg_id): Path<i64>,
+) -> axum::response::Response {
+    use axum::http::{header, StatusCode};
+    use axum::response::IntoResponse;
+
+    let cache_dir = std::path::PathBuf::from("media/chat_cache");
+    let data_path = cache_dir.join(format!("{msg_id}.bin"));
+    let mime_path = cache_dir.join(format!("{msg_id}.mime"));
+
+    if let (Ok(bytes), Ok(ct)) = (std::fs::read(&data_path), std::fs::read_to_string(&mime_path)) {
+        let ct = ct.trim();
+        let ct = if ct.is_empty() { "application/octet-stream" } else { ct };
+        return (
+            StatusCode::OK,
+            [
+                (header::CONTENT_TYPE, ct.to_string()),
+                (header::CACHE_CONTROL, "private, max-age=86400".to_string()),
+            ],
+            bytes,
+        )
+            .into_response();
+    }
+
+    let row = match sqlx::query(
+        "SELECT COALESCE(tipo, '') AS tipo, COALESCE(media_url, '') AS media_url, \
+                COALESCE(raw_payload, '') AS raw_payload \
+         FROM chat_center_mensajechat WHERE id = ? LIMIT 1",
+    )
+    .bind(msg_id)
+    .fetch_optional(&st.pool)
+    .await
+    {
+        Ok(Some(r)) => r,
+        _ => return (StatusCode::NOT_FOUND, "Mensaje no encontrado").into_response(),
+    };
+
+    let tipo: String = row.try_get("tipo").unwrap_or_default();
+    let media_url: String = row.try_get("media_url").unwrap_or_default();
+    let raw_payload: String = row.try_get("raw_payload").unwrap_or_default();
+    let (kind, media_id, direct_url, mime_hint) = detect_chat_media(&tipo, &media_url, &raw_payload);
+    if media_id.is_none() && direct_url.is_none() {
+        return (StatusCode::NOT_FOUND, "Sin adjunto multimedia").into_response();
+    }
+
+    let token: String = sqlx::query_scalar(
+        "SELECT COALESCE(access_token, '') FROM chat_center_configuracionmeta ORDER BY id ASC LIMIT 1",
+    )
+    .fetch_optional(&st.pool)
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or_default();
+
+    let fetched = koux_integrations::download_meta_media(
+        &token,
+        media_id.as_deref(),
+        direct_url.as_deref(),
+        mime_hint.as_deref(),
+        kind.as_deref(),
+    )
+    .await;
+
+    let Some((bytes, ct)) = fetched else {
+        return (StatusCode::NOT_FOUND, "Media no disponible o expirada en Meta").into_response();
+    };
+
+    if bytes.is_empty() {
+        return (StatusCode::NOT_FOUND, "Media vacía").into_response();
+    }
+
+    let _ = std::fs::create_dir_all(&cache_dir);
+    let _ = std::fs::write(&data_path, &bytes);
+    let _ = std::fs::write(&mime_path, &ct);
+
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, ct),
+            (header::CACHE_CONTROL, "private, max-age=86400".to_string()),
+        ],
+        bytes,
+    )
+        .into_response()
+}
+
 pub async fn api_chat_stream(
     State(st): State<AppState>,
 ) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {

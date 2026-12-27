@@ -238,6 +238,89 @@ impl WooClient {
     }
 }
 
+pub async fn download_meta_media(
+    token: &str,
+    media_id: Option<&str>,
+    direct_url: Option<&str>,
+    mime_hint: Option<&str>,
+    kind_hint: Option<&str>,
+) -> Option<(Vec<u8>, String)> {
+    let http = Client::builder().timeout(Duration::from_secs(20)).build().ok()?;
+    let tok = token.trim();
+    let fallback_mime = || -> String {
+        mime_hint
+            .map(str::to_string)
+            .unwrap_or_else(|| match kind_hint {
+                Some("audio") => "audio/ogg".to_string(),
+                Some("video") => "video/mp4".to_string(),
+                Some("image") | Some("sticker") => "image/jpeg".to_string(),
+                _ => "application/octet-stream".to_string(),
+            })
+    };
+
+    if let Some(mid) = media_id.map(str::trim).filter(|s| !s.is_empty()) {
+        if !tok.is_empty() {
+            let meta_url = format!("https://graph.facebook.com/v21.0/{mid}");
+            if let Ok(meta_resp) = http.get(&meta_url).bearer_auth(tok).send().await {
+                if meta_resp.status().is_success() {
+                    if let Ok(meta_json) = meta_resp.json::<serde_json::Value>().await {
+                        if let Some(dl_url) = meta_json.get("url").and_then(|v| v.as_str()) {
+                            let meta_mime = meta_json
+                                .get("mime_type")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.split(';').next().unwrap_or(s).trim().to_string());
+                            if let Ok(dl_resp) = http.get(dl_url).bearer_auth(tok).send().await {
+                                if dl_resp.status().is_success() {
+                                    let hdr_mime = dl_resp
+                                        .headers()
+                                        .get(reqwest::header::CONTENT_TYPE)
+                                        .and_then(|v| v.to_str().ok())
+                                        .map(|s| s.split(';').next().unwrap_or(s).trim().to_string());
+                                    if let Ok(b) = dl_resp.bytes().await {
+                                        if !b.is_empty() {
+                                            return Some((
+                                                b.to_vec(),
+                                                meta_mime.or(hdr_mime).unwrap_or_else(fallback_mime),
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if let Some(d_url) = direct_url.map(str::trim).filter(|s| !s.is_empty()) {
+        let mut req = http.get(d_url);
+        if !tok.is_empty()
+            && (d_url.contains("fbsbx.com")
+                || d_url.contains("facebook.com")
+                || d_url.contains("fbcdn.net"))
+        {
+            req = req.bearer_auth(tok);
+        }
+        if let Ok(dl_resp) = req.send().await {
+            if dl_resp.status().is_success() {
+                let hdr_mime = dl_resp
+                    .headers()
+                    .get(reqwest::header::CONTENT_TYPE)
+                    .and_then(|v| v.to_str().ok())
+                    .map(|s| s.split(';').next().unwrap_or(s).trim().to_string());
+                if let Ok(b) = dl_resp.bytes().await {
+                    if !b.is_empty() {
+                        return Some((b.to_vec(), hdr_mime.unwrap_or_else(fallback_mime)));
+                    }
+                }
+            }
+        }
+    }
+
+    None
+}
+
 pub fn sign_prontera_payload(api_secret: &str, ts: u64, raw_body: &str) -> Result<String> {
     let payload = format!("{ts}\n{raw_body}");
     let mut mac = Hmac::<Sha256>::new_from_slice(api_secret.as_bytes())
