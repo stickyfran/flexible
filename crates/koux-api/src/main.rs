@@ -2833,13 +2833,23 @@ async fn webhook_meta_event(
                         for m in wa_msgs {
                             let from = m["from"].as_str().unwrap_or("").to_string();
                             let id = m["id"].as_str().unwrap_or("").to_string();
+                            let tipo = m["type"].as_str().unwrap_or("texto").to_ascii_lowercase();
                             let texto = m["text"]["body"]
                                 .as_str()
-                                .unwrap_or("[media]")
+                                .or_else(|| m["image"]["caption"].as_str())
+                                .or_else(|| m["video"]["caption"].as_str())
+                                .or_else(|| m["document"]["caption"].as_str())
+                                .unwrap_or(match tipo.as_str() {
+                                    "image" => "[Imagen]",
+                                    "audio" | "voice" => "[Audio / Nota de voz]",
+                                    "video" => "[Video]",
+                                    "sticker" => "[Sticker]",
+                                    "document" => "[Documento]",
+                                    _ => "[media]",
+                                })
                                 .to_string();
-                            let tipo = m["type"].as_str().unwrap_or("TEXTO").to_uppercase();
                             msgs.push(koux_db::ChatWebhookMessageInput {
-                                canal: "WHATSAPP".to_string(),
+                                canal: "whatsapp".to_string(),
                                 identificador_externo: from,
                                 nombre_contacto: contact_name.clone(),
                                 id_mensaje_externo: id,
@@ -2853,7 +2863,7 @@ async fn webhook_meta_event(
             }
             // Instagram / Messenger format
             if let Some(m_arr) = entry.get("messaging").and_then(|v| v.as_array()) {
-                let canal = if obj == "instagram" { "INSTAGRAM" } else { "MESSENGER" };
+                let canal = if obj == "instagram" { "instagram" } else { "messenger" };
                 for ev in m_arr {
                     if let Some(msg) = ev.get("message") {
                         let sender = ev["sender"]["id"].as_str().unwrap_or("").to_string();
@@ -2864,7 +2874,7 @@ async fn webhook_meta_event(
                             identificador_externo: sender,
                             nombre_contacto: String::new(),
                             id_mensaje_externo: mid,
-                            tipo: "TEXTO".to_string(),
+                            tipo: "texto".to_string(),
                             texto,
                             raw_payload: ev.to_string(),
                         });
@@ -10322,8 +10332,7 @@ async fn ui_chat_unread_badge(State(st): State<AppState>) -> Result<Html<String>
         .cache
         .get_or_load_string("ui:chat:unread_badge:v2", &[cache::CacheTag::ChatUnread], || async {
             let cnt_msgs: i64 = sqlx::query_scalar::<_, i64>(
-                "SELECT COALESCE(CAST(SUM(CASE WHEN cantidad_no_leidos > 0 THEN cantidad_no_leidos ELSE 1 END) AS SIGNED), 0) \
-                 FROM chat_center_conversacionchat WHERE no_leido = 1 AND canal != 'ml_reclamo'",
+                "SELECT COUNT(*) FROM chat_center_conversacionchat WHERE no_leido = 1 AND canal != 'ml_reclamo'",
             )
             .fetch_one(&st.pool)
             .await

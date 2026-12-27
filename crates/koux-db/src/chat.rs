@@ -195,6 +195,38 @@ pub struct ChatWebhookIngestReport {
     pub duplicados: usize,
 }
 
+fn extract_payload_timestamp_utc(raw_payload: &str) -> Option<NaiveDateTime> {
+    let val = serde_json::from_str::<serde_json::Value>(raw_payload).ok()?;
+    if let Some(ts_val) = val.get("timestamp") {
+        let parsed = ts_val
+            .as_i64()
+            .or_else(|| ts_val.as_str().and_then(|s| s.trim().parse::<i64>().ok()));
+        if let Some(mut secs) = parsed {
+            if secs > 1_000_000_000_000 {
+                secs /= 1000;
+            }
+            if secs > 0 {
+                if let Some(dt) = chrono::DateTime::from_timestamp(secs, 0) {
+                    return Some(dt.naive_utc());
+                }
+            }
+        }
+        if let Some(s) = ts_val.as_str() {
+            if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(s.trim()) {
+                return Some(dt.with_timezone(&chrono::Utc).naive_utc());
+            }
+        }
+    }
+    for key in ["date_created", "created_time"] {
+        if let Some(s) = val.get(key).and_then(|v| v.as_str()) {
+            if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(s.trim()) {
+                return Some(dt.with_timezone(&chrono::Utc).naive_utc());
+            }
+        }
+    }
+    None
+}
+
 pub async fn chat_ingestar_mensajes_entrantes(
     pool: &MySqlPool,
     msgs: &[ChatWebhookMessageInput],
@@ -223,28 +255,35 @@ pub async fn chat_ingestar_mensajes_entrantes(
             continue;
         }
 
+        let msg_dt = extract_payload_timestamp_utc(&m.raw_payload).unwrap_or(now);
+
         let mut tx = pool.begin().await?;
-        let existing_conv: Option<i64> = sqlx::query_scalar(
-            "SELECT id FROM chat_center_conversacionchat WHERE canal = ? AND identificador_externo = ? LIMIT 1",
+        let existing_conv: Option<(i64, Option<NaiveDateTime>)> = sqlx::query(
+            "SELECT id, fecha_ultimo_mensaje FROM chat_center_conversacionchat WHERE canal = ? AND identificador_externo = ? LIMIT 1",
         )
         .bind(&m.canal)
         .bind(&m.identificador_externo)
         .fetch_optional(&mut *tx)
-        .await?;
+        .await?
+        .map(|r| (r.get("id"), r.try_get("fecha_ultimo_mensaje").ok().flatten()));
 
-        let conv_id = if let Some(cid) = existing_conv {
-            sqlx::query(
-                "UPDATE chat_center_conversacionchat \
-                 SET no_leido = 1, cantidad_no_leidos = cantidad_no_leidos + 1, \
-                     ultimo_mensaje_texto = ?, fecha_ultimo_mensaje = ?, actualizado_en = ? \
-                 WHERE id = ?",
-            )
-            .bind(&m.texto)
-            .bind(now)
-            .bind(now)
-            .bind(cid)
-            .execute(&mut *tx)
-            .await?;
+        let conv_id = if let Some((cid, prev_dt)) = existing_conv {
+            // Only bump unread & last message if this message is newer than or equal to the latest known message
+            let is_newer = prev_dt.map(|p| msg_dt >= p).unwrap_or(true);
+            if is_newer {
+                sqlx::query(
+                    "UPDATE chat_center_conversacionchat \
+                     SET no_leido = 1, cantidad_no_leidos = cantidad_no_leidos + 1, \
+                         ultimo_mensaje_texto = ?, fecha_ultimo_mensaje = ?, actualizado_en = ? \
+                     WHERE id = ?",
+                )
+                .bind(&m.texto)
+                .bind(msg_dt)
+                .bind(now)
+                .bind(cid)
+                .execute(&mut *tx)
+                .await?;
+            }
             cid
         } else {
             let nombre: String = if m.nombre_contacto.is_empty() {
@@ -258,14 +297,14 @@ pub async fn chat_ingestar_mensajes_entrantes(
                   marcado_en_curso, no_leido, cantidad_no_leidos, ultimo_mensaje_texto, \
                   fecha_ultimo_mensaje, notas_internas, metadata, creado_en, actualizado_en, \
                   asignado_a_id, cliente_id, ml_question_id, pedido_id) \
-                 VALUES (?, ?, ?, ?, 'ABIERTO', 0, 1, 1, ?, ?, '', '{}', ?, ?, NULL, NULL, NULL, NULL)",
+                 VALUES (?, ?, ?, ?, 'abierto', 0, 1, 1, ?, ?, '', '{}', ?, ?, NULL, NULL, NULL, NULL)",
             )
             .bind(&m.canal)
             .bind(&m.identificador_externo)
             .bind(&nombre)
             .bind(&m.identificador_externo)
             .bind(&m.texto)
-            .bind(now)
+            .bind(msg_dt)
             .bind(now)
             .bind(now)
             .execute(&mut *tx)
@@ -277,13 +316,13 @@ pub async fn chat_ingestar_mensajes_entrantes(
             "INSERT INTO chat_center_mensajechat \
              (direccion, tipo, texto, media_url, media_caption, id_mensaje_externo, \
               estado_envio, error_detalle, remitente_nombre, fecha, raw_payload, conversacion_id, operador_id) \
-             VALUES ('ENTRANTE', ?, ?, '', '', ?, 'RECIBIDO', '', ?, ?, ?, ?, NULL)",
+             VALUES ('entrante', ?, ?, '', '', ?, 'recibido', '', ?, ?, ?, ?, NULL)",
         )
         .bind(&m.tipo)
         .bind(&m.texto)
         .bind(&m.id_mensaje_externo)
         .bind(&m.nombre_contacto)
-        .bind(now)
+        .bind(msg_dt)
         .bind(&m.raw_payload)
         .bind(conv_id)
         .execute(&mut *tx)
