@@ -780,7 +780,11 @@ pub async fn api_header_integrations_pending(
                      JOIN ventas_canalventa c ON c.id = p.canal_id \
                      WHERE p.is_deleted = 0 \
                        AND (LOWER(c.nombre) LIKE '%web%' OR LOWER(c.nombre) LIKE '%woo%') \
-                       AND p.estado_envio = 'ENVIAR'",
+                       AND p.estado_envio = 'ENVIAR' \
+                       AND NOT EXISTS ( \
+                         SELECT 1 FROM ventas_pedidoexternovinculo v \
+                         WHERE v.pedido_id = p.id AND v.source = 'woocommerce' \
+                       )",
                 )
                 .fetch_one(&st.pool)
                 .await
