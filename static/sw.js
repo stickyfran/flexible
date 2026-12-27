@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'koux-flexible-v10';
+const CACHE_VERSION = 'koux-flexible-v11';
 const CACHE_SHELL = CACHE_VERSION + '-shell';
 const CACHE_MEDIA = CACHE_VERSION + '-media';
 const CACHE_PAGES = CACHE_VERSION + '-pages';

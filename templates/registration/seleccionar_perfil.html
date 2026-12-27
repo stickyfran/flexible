@@ -149,10 +149,14 @@
         </div>
     </div>
 
+    <div id="sp-config" class="hidden" data-next="{{ next_url|default('/') }}" data-active-id="{{ active_perfil_id|default('') }}"></div>
     <script>
     (function() {
-        var NEXT_URL = {{ next_url|tojson }};
-        var ACTIVE_ID = {{ active_perfil_id|tojson }};
+        var spCfg = document.getElementById('sp-config');
+        var NEXT_URL = (spCfg && spCfg.dataset.next) || '/';
+        var ACTIVE_ID_RAW = spCfg ? spCfg.dataset.activeId : '';
+        var ACTIVE_ID = (ACTIVE_ID_RAW && ACTIVE_ID_RAW !== 'none' && ACTIVE_ID_RAW !== 'null') ? parseInt(ACTIVE_ID_RAW, 10) : null;
+        if (isNaN(ACTIVE_ID)) ACTIVE_ID = null;
         var cards = Array.prototype.slice.call(document.querySelectorAll('.perfil-card'));
         var profiles = cards.map(function(el) {
             return {

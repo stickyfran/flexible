@@ -358,6 +358,10 @@
         pointer-events: none;
         animation: kouxHeaderCollapse 0.22s cubic-bezier(0.4, 0, 0.2, 1) forwards;
       }
+      #app-header.koux-hide-integ #header-left-cluster,
+      #app-header.koux-hide-integ #koux-mobile-integ-bar {
+        display: none !important;
+      }
       /* ── Critical collapsed rules (avoid FOUC before bottom <style> tags parse) ── */
       .procesando-tbody.collapsed,
       .procesando-mobile-container.collapsed,
@@ -539,7 +543,20 @@
                 </a>
                 <h1 id="app-header-title" class="text-sm md:text-base font-bold text-slate-700 dark:text-slate-100 truncate">{% block page_title %}{% block breadcrumb %}{% block header_title %}{% endblock %}{% endblock %}{% endblock %}</h1>
                 <div id="app-header-left" class="flex items-center gap-2 min-w-0">{% block header_left %}{% endblock %}</div>
-                <div id="header-left-cluster" class="hidden"></div>
+                <div id="header-left-cluster" class="hidden md:flex items-center gap-1.5 shrink-0">
+                    <a href="/ventas/importaciones/mercadolibre" id="ml-header-btn"
+                       class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-yellow px-3 py-2 text-xs font-bold rounded-lg whitespace-nowrap no-underline hover:scale-[1.03]"
+                       style="min-height: 32px; min-width: 36px; color: #ffffff;"
+                       title="Mercado Libre">
+                        <span id="ml-header-text"><i class="fas fa-handshake text-[10px]"></i> Mercado Libre</span>
+                    </a>
+                    <a href="/ventas/importaciones/woocommerce" id="woo-header-btn"
+                       class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-purple px-3 py-2 text-xs font-bold rounded-lg whitespace-nowrap no-underline hover:scale-[1.03]"
+                       style="min-height: 32px; min-width: 36px; color: #ffffff;"
+                       title="WooCommerce">
+                        <span id="woo-header-text"><i class="fab fa-wordpress text-[10px]"></i> WooCommerce</span>
+                    </a>
+                </div>
             </div>
             <div id="app-header-filters" class="hidden sm:flex items-center gap-1.5 flex-1 min-w-0 overflow-x-auto no-scrollbar mx-2">
                 {% block header_filters %}{% endblock %}
@@ -590,7 +607,18 @@
                 </div>
             </form>
           </div>
-          <div id="koux-mobile-integ-bar" class="hidden"></div>
+          <div id="koux-mobile-integ-bar" class="flex md:hidden items-center gap-1.5 px-3 pb-2 overflow-x-auto no-scrollbar border-t border-slate-100 dark:border-slate-800/80 pt-1.5">
+              <a href="/ventas/importaciones/mercadolibre" id="ml-header-btn-mobile"
+                 class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-yellow px-2.5 py-1.5 text-[11px] font-bold rounded-lg whitespace-nowrap no-underline"
+                 style="color: #ffffff;" title="Mercado Libre">
+                  <span id="ml-header-text-mobile"><i class="fas fa-handshake text-[10px]"></i> Mercado Libre</span>
+              </a>
+              <a href="/ventas/importaciones/woocommerce" id="woo-header-btn-mobile"
+                 class="flex items-center justify-center transition shadow-sm shrink-0 btn-action-purple px-2.5 py-1.5 text-[11px] font-bold rounded-lg whitespace-nowrap no-underline"
+                 style="color: #ffffff;" title="WooCommerce">
+                  <span id="woo-header-text-mobile"><i class="fab fa-wordpress text-[10px]"></i> WooCommerce</span>
+              </a>
+          </div>
         </header>
         <div id="app-page-slot" class="flex-1 flex flex-col min-w-0 max-w-full" data-header-class="{% block header_class_meta %}{% endblock %}">
             <main id="main-content" class="flex-1 min-w-0 max-w-full overflow-x-hidden {% block content_padding %}p-4 sm:p-6 lg:p-8{% endblock %}">
@@ -846,7 +874,10 @@
         var metaCls = (slot && slot.getAttribute('data-header-class')) || '';
         var shouldHide = metaCls.indexOf('koux-hide-header') !== -1 || p.indexOf('/ventas/nuevo-pedido') === 0;
         hdr.classList.toggle('koux-hide-header', shouldHide);
+        var isChat = (p === '/chat' || p.indexOf('/chat/') === 0);
+        hdr.classList.toggle('koux-hide-integ', isChat);
     }
+    kouxSyncHeaderState();
     var _kouxScrollMap = {};
     try { _kouxScrollMap = JSON.parse(sessionStorage.getItem('koux_scroll_map') || '{}') || {}; } catch (e) {}
     function kouxSaveScroll() {
