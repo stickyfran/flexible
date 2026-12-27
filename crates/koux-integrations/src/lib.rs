@@ -663,7 +663,11 @@ impl MlProxyClient {
         let http = Client::builder().timeout(Duration::from_secs(25)).build()?;
         Ok(Self {
             http,
-            pull_url: pull_url.into().trim().trim_end_matches('/').to_string(),
+            pull_url: pull_url
+                .into()
+                .trim()
+                .trim_end_matches('/')
+                .replace("://www.koux.com.ar", "://koux.com.ar"),
             api_key: api_key.into().trim().to_string(),
             api_secret: api_secret.into().trim().to_string(),
         })

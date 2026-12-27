@@ -1309,6 +1309,40 @@ pub async fn ml_descartar_pending_item(pool: &MySqlPool, pending_id: i64) -> Res
     Ok(())
 }
 
+pub async fn ml_list_open_claims(pool: &MySqlPool) -> Result<Vec<(i64, String, String)>> {
+    let rows = sqlx::query(
+        "SELECT id, ml_claim_id, ml_order_id FROM ventas_mlorderclaim \
+         WHERE LOWER(status) IN ('open', 'opened', 'under_review')",
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|r| (r.get("id"), r.get("ml_claim_id"), r.get("ml_order_id")))
+        .collect())
+}
+
+pub async fn ml_close_claim_and_chat(
+    pool: &MySqlPool,
+    claim_pk: i64,
+    ml_claim_id: &str,
+) -> Result<()> {
+    sqlx::query("UPDATE ventas_mlorderclaim SET status = 'closed' WHERE id = ?")
+        .bind(claim_pk)
+        .execute(pool)
+        .await?;
+    sqlx::query(
+        "UPDATE chat_center_conversacionchat \
+         SET estado = 'cerrado', marcado_en_curso = 0, no_leido = 0, \
+             cantidad_no_leidos = 0, actualizado_en = NOW(6) \
+         WHERE canal = 'ml_reclamo' AND identificador_externo = ?",
+    )
+    .bind(ml_claim_id)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
 pub async fn ml_responder_pregunta_local(
     pool: &MySqlPool,
     question_id: i64,

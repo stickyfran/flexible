@@ -95,7 +95,7 @@ pub use meta::{
 pub use ml::{
     ml_aplicar_status_updates, ml_auto_archivar, ml_descartar_pending_item,
     ml_items_pendientes_vinculo, ml_last_sync_at_max, ml_publicaciones_y_precios,
-    ml_reclamos_y_preguntas, ml_responder_pregunta_local, ml_resumen_operacion,
+    ml_close_claim_and_chat, ml_list_open_claims, ml_reclamos_y_preguntas, ml_responder_pregunta_local, ml_resumen_operacion,
     ml_simular_push_precios, ml_sync_claims, ml_vincular_pending_item, MlAutoArchivarReport,
     MlClaimInput, MlClaimRow, MlOperacionResumen, MlOrderArchiveInput, MlPendingItemRow,
     MlPendientesReport, MlPublicacionPrecioRow, MlPublicacionesPreciosReport, MlPushItemPreview,

@@ -1249,12 +1249,17 @@ async fn main() -> Result<()> {
                 apply,
                 mock_file,
             } => {
-                let payload: serde_json::Value = if let Some(path) = mock_file {
-                    serde_json::from_str(&std::fs::read_to_string(&path)?)?
+                let is_mock = mock_file.is_some();
+                let (payload, ml_client) = if let Some(path) = mock_file {
+                    (
+                        serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(&path)?)?,
+                        None,
+                    )
                 } else {
                     let (url, key, sec) = koux_db::get_ml_pull_credentials(&pool).await?;
                     let client = koux_integrations::MlProxyClient::new(url, key, sec)?;
-                    client.pull_claims(limit.clamp(1, 100)).await?
+                    let p = client.pull_claims(limit.clamp(1, 100)).await?;
+                    (p, Some(client))
                 };
                 let claims: Vec<koux_db::MlClaimInput> = payload
                     .get("claims")
@@ -1263,12 +1268,53 @@ async fn main() -> Result<()> {
                     .transpose()?
                     .unwrap_or_default();
                 let rep = koux_db::ml_sync_claims(&pool, &claims, !apply).await?;
+
+                let mut cerrados_por_orden = 0usize;
+                if apply && !is_mock {
+                    if let Some(client) = ml_client {
+                        let open_rows = koux_db::ml_list_open_claims(&pool)
+                            .await
+                            .unwrap_or_default();
+                        for (claim_pk, claim_id, order_id) in open_rows {
+                            if order_id.trim().is_empty() {
+                                continue;
+                            }
+                            if let Ok(ord_payload) = client.get_order(&order_id).await {
+                                let ord_status = ord_payload
+                                    .get("order")
+                                    .and_then(|o| o.get("status"))
+                                    .and_then(|s| s.as_str())
+                                    .unwrap_or("")
+                                    .to_ascii_lowercase();
+                                if ord_status == "cancelled"
+                                    && koux_db::ml_close_claim_and_chat(&pool, claim_pk, &claim_id)
+                                        .await
+                                        .is_ok()
+                                {
+                                    cerrados_por_orden += 1;
+                                }
+                            }
+                        }
+                    }
+                    let _ = koux_db::chat_sync_ml_local(&pool).await;
+                }
+
                 if cli.json {
-                    println!("{}", serde_json::to_string_pretty(&rep)?);
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&serde_json::json!({
+                            "dry_run": rep.dry_run,
+                            "total_claims": rep.total_claims,
+                            "sincronizados": rep.sincronizados,
+                            "creados": rep.creados,
+                            "actualizados": rep.actualizados,
+                            "cerrados_por_orden_cancelada": cerrados_por_orden,
+                        }))?
+                    );
                 } else {
                     println!(
-                        "ML sync-claims (dry_run={}) | total={} sync={} creados={} act={}",
-                        rep.dry_run, rep.total_claims, rep.sincronizados, rep.creados, rep.actualizados
+                        "ML sync-claims (dry_run={}) | total={} sync={} creados={} act={} cerrados_auto={}",
+                        rep.dry_run, rep.total_claims, rep.sincronizados, rep.creados, rep.actualizados, cerrados_por_orden
                     );
                 }
             }

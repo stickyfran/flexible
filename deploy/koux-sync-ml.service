@@ -1,5 +1,5 @@
 [Unit]
-Description=Koux Flexible ML Status Sync (Rust koux-cli)
+Description=Koux Flexible ML Sync (Statuses + Claims + Chat) (Rust koux-cli)
 After=network.target mariadb.service
 
 [Service]
@@ -8,3 +8,4 @@ User=ubuntu
 WorkingDirectory=/home/ubuntu/kouxinator
 EnvironmentFile=/home/ubuntu/kouxinator/rust/.env.prod
 ExecStart=/home/ubuntu/kouxinator/rust/target/release/koux-cli ml sync-statuses --apply
+ExecStart=/home/ubuntu/kouxinator/rust/target/release/koux-cli ml sync-claims --apply
