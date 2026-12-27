@@ -1343,6 +1343,266 @@ pub async fn ml_close_claim_and_chat(
     Ok(())
 }
 
+fn parse_ml_datetime_utc(raw: Option<&str>) -> chrono::NaiveDateTime {
+    if let Some(s) = raw.map(str::trim).filter(|s| !s.is_empty()) {
+        if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(s) {
+            return dt.with_timezone(&chrono::Utc).naive_utc();
+        }
+        if let Ok(ndt) = chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S") {
+            return ndt;
+        }
+        if let Ok(ndt) = chrono::NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S%.f") {
+            return ndt;
+        }
+    }
+    chrono::Utc::now().naive_utc()
+}
+
+pub async fn ml_sync_questions(
+    pool: &MySqlPool,
+    questions: &[serde_json::Value],
+    reconcile_missing: bool,
+) -> Result<(usize, usize)> {
+    let mut upserted = 0usize;
+    let mut seen_ids: BTreeSet<String> = BTreeSet::new();
+
+    for q in questions {
+        let ml_question_id = q
+            .get("ml_question_id")
+            .and_then(|v| {
+                v.as_str()
+                    .map(|s| s.trim().to_string())
+                    .or_else(|| v.as_i64().map(|n| n.to_string()))
+            })
+            .unwrap_or_default();
+        if ml_question_id.is_empty() {
+            continue;
+        }
+        seen_ids.insert(ml_question_id.clone());
+
+        let ml_item_id = q
+            .get("ml_item_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        let ml_item_title = q
+            .get("ml_item_title")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .chars()
+            .take(255)
+            .collect::<String>();
+        let question_text = q
+            .get("question_text")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let status = q
+            .get("status")
+            .and_then(|v| v.as_str())
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "unanswered".to_string());
+        let answer_text = q
+            .get("answer_text")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let date_created = parse_ml_datetime_utc(q.get("date_created").and_then(|v| v.as_str()));
+
+        let existing: Option<(i64, String)> = sqlx::query(
+            "SELECT id, COALESCE(status, '') AS status FROM ventas_mlquestion WHERE ml_question_id = ? LIMIT 1",
+        )
+        .bind(&ml_question_id)
+        .fetch_optional(pool)
+        .await?
+        .map(|r| (r.get("id"), r.get("status")));
+
+        if let Some((qid, cur_status)) = existing {
+            let cur_low = cur_status.trim().to_ascii_lowercase();
+            // Never resurrect already answered or archived questions back to unanswered
+            if matches!(cur_low.as_str(), "answered" | "closed_unanswered") {
+                continue;
+            }
+            sqlx::query(
+                "UPDATE ventas_mlquestion \
+                 SET ml_item_id = ?, ml_item_title = CASE WHEN ? != '' THEN ? ELSE ml_item_title END, \
+                     question_text = ?, status = ?, answer_text = ?, date_created = ? \
+                 WHERE id = ?",
+            )
+            .bind(&ml_item_id)
+            .bind(&ml_item_title)
+            .bind(&ml_item_title)
+            .bind(&question_text)
+            .bind(&status)
+            .bind(&answer_text)
+            .bind(date_created)
+            .bind(qid)
+            .execute(pool)
+            .await?;
+            upserted += 1;
+        } else {
+            sqlx::query(
+                "INSERT INTO ventas_mlquestion \
+                 (ml_question_id, ml_item_id, ml_item_title, question_text, status, answer_text, date_created, answered_at, created_at) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, NULL, NOW(6))",
+            )
+            .bind(&ml_question_id)
+            .bind(&ml_item_id)
+            .bind(&ml_item_title)
+            .bind(&question_text)
+            .bind(&status)
+            .bind(&answer_text)
+            .bind(date_created)
+            .execute(pool)
+            .await?;
+            upserted += 1;
+        }
+    }
+
+    let mut auto_closed = 0usize;
+    if reconcile_missing {
+        let local_unanswered = sqlx::query(
+            "SELECT id, ml_question_id FROM ventas_mlquestion WHERE LOWER(status) = 'unanswered'",
+        )
+        .fetch_all(pool)
+        .await?;
+        for r in local_unanswered {
+            let pk: i64 = r.get("id");
+            let qid: String = r.get("ml_question_id");
+            if !seen_ids.contains(&qid) {
+                sqlx::query(
+                    "UPDATE ventas_mlquestion \
+                     SET status = 'answered', answered_at = COALESCE(answered_at, NOW(6)) \
+                     WHERE id = ?",
+                )
+                .bind(pk)
+                .execute(pool)
+                .await?;
+                let _ = sqlx::query(
+                    "UPDATE chat_center_conversacionchat \
+                     SET no_leido = 0, cantidad_no_leidos = 0, estado = 'cerrado', actualizado_en = NOW(6) \
+                     WHERE canal = 'ml_pregunta' AND (ml_question_id = ? OR identificador_externo = ?)",
+                )
+                .bind(pk)
+                .bind(&qid)
+                .execute(pool)
+                .await;
+                auto_closed += 1;
+            }
+        }
+    }
+
+    Ok((upserted, auto_closed))
+}
+
+pub async fn ml_sync_messages(
+    pool: &MySqlPool,
+    messages: &[serde_json::Value],
+) -> Result<usize> {
+    let mut upserted = 0usize;
+
+    for m in messages {
+        let ml_message_id = m
+            .get("ml_message_id")
+            .and_then(|v| {
+                v.as_str()
+                    .map(|s| s.trim().to_string())
+                    .or_else(|| v.as_i64().map(|n| n.to_string()))
+            })
+            .unwrap_or_default();
+        let ml_order_id = m
+            .get("ml_order_id")
+            .and_then(|v| {
+                v.as_str()
+                    .map(|s| s.trim().to_string())
+                    .or_else(|| v.as_i64().map(|n| n.to_string()))
+            })
+            .unwrap_or_default();
+        if ml_message_id.is_empty() || ml_order_id.is_empty() {
+            continue;
+        }
+
+        let sender_role = m
+            .get("sender_role")
+            .and_then(|v| v.as_str())
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| "buyer".to_string());
+        let is_seller = matches!(sender_role.as_str(), "seller" | "vendedor");
+        let is_unread: i8 = if is_seller {
+            0
+        } else if m.get("is_unread").and_then(|v| v.as_bool()).unwrap_or(true) {
+            1
+        } else {
+            0
+        };
+        let sender_name = m
+            .get("sender_name")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .chars()
+            .take(100)
+            .collect::<String>();
+        let message_text = m
+            .get("message_text")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .to_string();
+        let date_created = parse_ml_datetime_utc(m.get("date_created").and_then(|v| v.as_str()));
+
+        let pedido_id: Option<i64> = sqlx::query_scalar(
+            "SELECT pedido_id FROM ventas_pedidoexternovinculo \
+             WHERE source = 'mercadolibre' AND external_id = ? LIMIT 1",
+        )
+        .bind(&ml_order_id)
+        .fetch_optional(pool)
+        .await?;
+
+        let existing_id: Option<i64> = sqlx::query_scalar(
+            "SELECT id FROM ventas_mlordermessage \
+             WHERE ml_message_id = ? AND ml_order_id = ? LIMIT 1",
+        )
+        .bind(&ml_message_id)
+        .bind(&ml_order_id)
+        .fetch_optional(pool)
+        .await?;
+
+        if let Some(mid) = existing_id {
+            // Do not re-mark locally read messages as unread
+            sqlx::query(
+                "UPDATE ventas_mlordermessage SET pedido_id = COALESCE(pedido_id, ?) WHERE id = ?",
+            )
+            .bind(pedido_id)
+            .bind(mid)
+            .execute(pool)
+            .await?;
+        } else {
+            sqlx::query(
+                "INSERT INTO ventas_mlordermessage \
+                 (ml_message_id, ml_order_id, sender_role, sender_name, message_text, is_unread, date_created, created_at, pedido_id) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, NOW(6), ?)",
+            )
+            .bind(&ml_message_id)
+            .bind(&ml_order_id)
+            .bind(&sender_role)
+            .bind(&sender_name)
+            .bind(&message_text)
+            .bind(is_unread)
+            .bind(date_created)
+            .bind(pedido_id)
+            .execute(pool)
+            .await?;
+            upserted += 1;
+        }
+    }
+
+    Ok(upserted)
+}
+
 pub async fn ml_responder_pregunta_local(
     pool: &MySqlPool,
     question_id: i64,

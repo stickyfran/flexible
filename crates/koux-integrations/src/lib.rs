@@ -89,8 +89,14 @@ impl WooClient {
             .get(&url)
             .basic_auth(&self.consumer_key, Some(&self.consumer_secret))
             .send()
-            .await?
-            .error_for_status()?;
+            .await
+            .with_context(|| format!("Error conectando con WooCommerce en {url}"))?;
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let body = resp.text().await.unwrap_or_default();
+            let preview: String = body.trim().chars().take(300).collect();
+            anyhow::bail!("WooCommerce devolvió HTTP {status} en {url}: {preview}");
+        }
         Ok(resp.json().await?)
     }
 
@@ -160,8 +166,14 @@ impl WooClient {
             .get(&url)
             .basic_auth(&self.consumer_key, Some(&self.consumer_secret))
             .send()
-            .await?
-            .error_for_status()?;
+            .await
+            .with_context(|| format!("Error conectando con WooCommerce en {url}"))?;
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let body = resp.text().await.unwrap_or_default();
+            let preview: String = body.trim().chars().take(300).collect();
+            anyhow::bail!("WooCommerce devolvió HTTP {status} en {url}: {preview}");
+        }
         Ok(resp.json().await?)
     }
 
@@ -176,8 +188,14 @@ impl WooClient {
             .basic_auth(&self.consumer_key, Some(&self.consumer_secret))
             .json(&serde_json::json!({ "status": status.trim() }))
             .send()
-            .await?
-            .error_for_status()?;
+            .await
+            .with_context(|| format!("Error conectando con WooCommerce en {url}"))?;
+        if !resp.status().is_success() {
+            let status_code = resp.status();
+            let body = resp.text().await.unwrap_or_default();
+            let preview: String = body.trim().chars().take(300).collect();
+            anyhow::bail!("WooCommerce devolvió HTTP {status_code} en {url}: {preview}");
+        }
         Ok(resp.json().await?)
     }
 
@@ -190,6 +208,7 @@ impl WooClient {
         if push_url.trim().is_empty() || api_key.trim().is_empty() || api_secret.trim().is_empty() {
             anyhow::bail!("Credenciales WooCommerce Price Push no configuradas.");
         }
+        let push_url = push_url.trim().replace("://www.koux.com.ar", "://koux.com.ar");
         let http = Client::builder().timeout(Duration::from_secs(25)).build()?;
         let payload = serde_json::json!({ "items": items });
         let raw_body = serde_json::to_string(&payload)?;
@@ -199,7 +218,7 @@ impl WooClient {
             .as_secs();
         let sig = sign_prontera_payload(api_secret.trim(), ts, &raw_body)?;
         let resp = http
-            .post(push_url.trim())
+            .post(&push_url)
             .header("Content-Type", "application/json")
             .header("X-Koux-ApiKey", api_key.trim())
             .header("X-Koux-Timestamp", ts.to_string())

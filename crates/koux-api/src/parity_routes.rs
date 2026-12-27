@@ -380,16 +380,64 @@ pub async fn api_chat_vincular_post(
 pub async fn api_chat_sincronizar_ml_post(
     State(st): State<AppState>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let local_sync = koux_db::chat_sync_ml_local(&st.pool).await?;
     let mut remote_info = serde_json::Value::Null;
+    let mut claims_sync = serde_json::Value::Null;
+    let mut questions_sync = serde_json::Value::Null;
+    let mut messages_sync: usize = 0;
+
     let (ml_url, ml_key, ml_sec) = koux_db::get_ml_pull_credentials(&st.pool).await.unwrap_or_default();
     if !ml_url.trim().is_empty() && !ml_key.trim().is_empty() && !ml_sec.trim().is_empty() {
         if let Ok(client) = koux_integrations::MlProxyClient::new(ml_url, ml_key, ml_sec) {
-            let msgs_res = client.pull_messages(30).await.ok();
-            let q_res = client.pull_unanswered_questions(30).await.ok();
-            remote_info = serde_json::json!({ "messages": msgs_res, "questions": q_res });
+            let claims_res = client.pull_claims(50).await.ok();
+            let q_res = client.pull_unanswered_questions(50).await.ok();
+            let msgs_res = client.pull_messages(50).await.ok();
+
+            if let Some(ref c_val) = claims_res {
+                if let Some(arr) = c_val.get("claims").cloned() {
+                    if let Ok(inputs) = serde_json::from_value::<Vec<koux_db::MlClaimInput>>(arr) {
+                        if let Ok(rep) = koux_db::ml_sync_claims(&st.pool, &inputs, false).await {
+                            claims_sync = serde_json::to_value(rep).unwrap_or(serde_json::Value::Null);
+                        }
+                    }
+                }
+            }
+
+            if let Some(ref q_val) = q_res {
+                let is_ok = q_val.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+                if is_ok {
+                    if let Some(arr) = q_val.get("questions").and_then(|v| v.as_array()) {
+                        let reconcile = arr.len() < 50;
+                        if let Ok((up, closed)) = koux_db::ml_sync_questions(&st.pool, arr, reconcile).await {
+                            questions_sync = serde_json::json!({ "upserted": up, "auto_closed": closed });
+                        }
+                    }
+                }
+            }
+
+            if let Some(ref m_val) = msgs_res {
+                let is_ok = m_val.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+                if is_ok {
+                    if let Some(arr) = m_val.get("messages").and_then(|v| v.as_array()) {
+                        if let Ok(up) = koux_db::ml_sync_messages(&st.pool, arr).await {
+                            messages_sync = up;
+                        }
+                    }
+                }
+            }
+
+            remote_info = serde_json::json!({
+                "claims": claims_sync,
+                "questions": questions_sync,
+                "messages_upserted": messages_sync,
+            });
         }
     }
+
+    let local_sync = koux_db::chat_sync_ml_local(&st.pool).await?;
+    st.cache.invalidate(&[
+        crate::cache::CacheTag::ChatUnread,
+        crate::cache::CacheTag::MercadoLibre,
+    ]);
     emit_chat_event(&st, "ml_synced", None, None);
     Ok(Json(serde_json::json!({
         "ok": true,

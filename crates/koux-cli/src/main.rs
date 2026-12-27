@@ -1270,6 +1270,9 @@ async fn main() -> Result<()> {
                 let rep = koux_db::ml_sync_claims(&pool, &claims, !apply).await?;
 
                 let mut cerrados_por_orden = 0usize;
+                let mut preguntas_sync = 0usize;
+                let mut preguntas_cerradas = 0usize;
+                let mut mensajes_sync = 0usize;
                 if apply && !is_mock {
                     if let Some(client) = ml_client {
                         let open_rows = koux_db::ml_list_open_claims(&pool)
@@ -1295,6 +1298,42 @@ async fn main() -> Result<()> {
                                 }
                             }
                         }
+
+                        if let Ok(q_payload) = client.pull_unanswered_questions(50).await {
+                            let is_ok = q_payload
+                                .get("ok")
+                                .and_then(|v| v.as_bool())
+                                .unwrap_or(false);
+                            if is_ok {
+                                if let Some(arr) =
+                                    q_payload.get("questions").and_then(|v| v.as_array())
+                                {
+                                    let reconcile = arr.len() < 50;
+                                    if let Ok((up, closed)) =
+                                        koux_db::ml_sync_questions(&pool, arr, reconcile).await
+                                    {
+                                        preguntas_sync = up;
+                                        preguntas_cerradas = closed;
+                                    }
+                                }
+                            }
+                        }
+
+                        if let Ok(m_payload) = client.pull_messages(50).await {
+                            let is_ok = m_payload
+                                .get("ok")
+                                .and_then(|v| v.as_bool())
+                                .unwrap_or(false);
+                            if is_ok {
+                                if let Some(arr) =
+                                    m_payload.get("messages").and_then(|v| v.as_array())
+                                {
+                                    if let Ok(up) = koux_db::ml_sync_messages(&pool, arr).await {
+                                        mensajes_sync = up;
+                                    }
+                                }
+                            }
+                        }
                     }
                     let _ = koux_db::chat_sync_ml_local(&pool).await;
                 }
@@ -1309,12 +1348,15 @@ async fn main() -> Result<()> {
                             "creados": rep.creados,
                             "actualizados": rep.actualizados,
                             "cerrados_por_orden_cancelada": cerrados_por_orden,
+                            "preguntas_sync": preguntas_sync,
+                            "preguntas_cerradas": preguntas_cerradas,
+                            "mensajes_sync": mensajes_sync,
                         }))?
                     );
                 } else {
                     println!(
-                        "ML sync-claims (dry_run={}) | total={} sync={} creados={} act={} cerrados_auto={}",
-                        rep.dry_run, rep.total_claims, rep.sincronizados, rep.creados, rep.actualizados, cerrados_por_orden
+                        "ML sync-claims (dry_run={}) | claims={} sync={} creados={} act={} cerrados_auto={} | preguntas_sync={} preguntas_cerradas={} | mensajes_sync={}",
+                        rep.dry_run, rep.total_claims, rep.sincronizados, rep.creados, rep.actualizados, cerrados_por_orden, preguntas_sync, preguntas_cerradas, mensajes_sync
                     );
                 }
             }
