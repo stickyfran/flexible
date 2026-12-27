@@ -2892,7 +2892,7 @@ async fn webhook_meta_event(
 }
 
 async fn ml_reclamos_preguntas(State(st): State<AppState>) -> Result<impl IntoResponse, ApiError> {
-    Ok(Json(koux_db::ml_reclamos_y_preguntas(&st.pool, 20).await?))
+    Ok(Json(koux_db::ml_reclamos_y_preguntas(&st.pool, 20, true).await?))
 }
 
 async fn ml_publicaciones_precios(
@@ -5090,7 +5090,7 @@ async fn ui_ventas_mayoristas(State(st): State<AppState>) -> Result<Html<String>
 
 
 async fn ui_ml_reclamos(State(st): State<AppState>) -> Result<Html<String>, ApiError> {
-    let rep = koux_db::ml_reclamos_y_preguntas(&st.pool, 20).await?;
+    let rep = koux_db::ml_reclamos_y_preguntas(&st.pool, 20, true).await?;
     let reclamos: Vec<serde_json::Value> = rep
         .reclamos
         .iter()
@@ -16396,6 +16396,7 @@ async fn ui_importaciones_ml(State(st): State<AppState>) -> Result<Html<String>,
          LEFT JOIN ventas_pedido p ON p.id = c.pedido_id \
          LEFT JOIN ventas_cliente cl ON cl.id = p.cliente_id \
          LEFT JOIN chat_center_conversacionchat conv ON conv.canal = 'ml_reclamo' AND conv.identificador_externo = c.ml_claim_id \
+         WHERE LOWER(c.status) IN ('open', 'opened', 'under_review') \
          ORDER BY c.id DESC LIMIT 80",
     )
     .fetch_all(&st.pool)
@@ -16427,7 +16428,9 @@ async fn ui_importaciones_ml(State(st): State<AppState>) -> Result<Html<String>,
          COALESCE(sender_name, 'Comprador') AS sender_name, COALESCE(sender_role, '') AS sender_role, \
          is_unread, COALESCE(message_text, '') AS message_text, \
          DATE_FORMAT(date_created, '%d/%m/%Y %H:%i') AS fecha \
-         FROM ventas_mlordermessage ORDER BY id DESC LIMIT 80",
+         FROM ventas_mlordermessage \
+         WHERE is_unread = 1 AND LOWER(COALESCE(sender_role, '')) NOT IN ('seller', 'vendedor') \
+         ORDER BY id DESC LIMIT 80",
     )
     .fetch_all(&st.pool)
     .await
@@ -16452,7 +16455,9 @@ async fn ui_importaciones_ml(State(st): State<AppState>) -> Result<Html<String>,
          COALESCE(ml_item_title, '') AS ml_item_title, COALESCE(question_text, '') AS question_text, \
          COALESCE(answer_text, '') AS answer_text, COALESCE(status, 'UNANSWERED') AS status, \
          DATE_FORMAT(DATE_SUB(date_created, INTERVAL 3 HOUR), '%d/%m/%Y %H:%i') AS fecha \
-         FROM ventas_mlquestion ORDER BY (CASE WHEN LOWER(status) = 'unanswered' THEN 0 ELSE 1 END) ASC, id DESC LIMIT 80",
+         FROM ventas_mlquestion \
+         WHERE LOWER(status) = 'unanswered' \
+         ORDER BY id DESC LIMIT 80",
     )
     .fetch_all(&st.pool)
     .await

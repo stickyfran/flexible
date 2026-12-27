@@ -69,9 +69,14 @@ impl WooClient {
         let http = Client::builder()
             .timeout(Duration::from_secs(15))
             .build()?;
+        let normalized_url = base_url
+            .into()
+            .trim()
+            .trim_end_matches('/')
+            .replace("://www.koux.com.ar", "://koux.com.ar");
         Ok(Self {
             http,
-            base_url: base_url.into().trim_end_matches('/').to_string(),
+            base_url: normalized_url,
             consumer_key: consumer_key.into(),
             consumer_secret: consumer_secret.into(),
         })
@@ -125,9 +130,15 @@ impl WooClient {
             .query(&params)
             .send()
             .await
-            .with_context(|| format!("Error conectando con WooCommerce en {url}"))?
-            .error_for_status()
-            .context("WooCommerce devolvió error HTTP al listar pedidos")?;
+            .with_context(|| format!("Error conectando con WooCommerce en {url}"))?;
+        if !resp.status().is_success() {
+            let status = resp.status();
+            let body = resp.text().await.unwrap_or_default();
+            let preview: String = body.trim().chars().take(300).collect();
+            anyhow::bail!(
+                "WooCommerce devolvió error HTTP {status} al listar pedidos en {url}: {preview}"
+            );
+        }
         let total_pages = resp
             .headers()
             .get("x-wp-totalpages")
@@ -237,8 +248,9 @@ impl PronteraClient {
         } else if !raw.trim().is_empty() {
             raw.trim().trim_end_matches('/').to_string()
         } else {
-            "https://www.koux.com.ar".to_string()
-        };
+            "https://koux.com.ar".to_string()
+        }
+        .replace("://www.koux.com.ar", "://koux.com.ar");
         let mut builder = Client::builder().timeout(Duration::from_secs(20));
         if host.contains("127.0.0.1") || host.contains("localhost") {
             builder = builder.no_proxy();

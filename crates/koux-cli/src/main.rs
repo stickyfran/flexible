@@ -1170,7 +1170,7 @@ async fn main() -> Result<()> {
                 }
             }
             MlCommands::ReclamosPreguntas { limite } => {
-                let rep = koux_db::ml_reclamos_y_preguntas(&pool, limite).await?;
+                let rep = koux_db::ml_reclamos_y_preguntas(&pool, limite, true).await?;
                 if cli.json {
                     println!("{}", serde_json::to_string_pretty(&rep)?);
                 } else {

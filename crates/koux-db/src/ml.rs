@@ -9,6 +9,7 @@ pub struct MlOperacionResumen {
     pub publicaciones_vinculadas: i64,
     pub preguntas_sin_responder: i64,
     pub reclamos_abiertos: i64,
+    pub mensajes_sin_leer: i64,
     pub items_pendientes_vinculo: i64,
 }
 
@@ -18,14 +19,21 @@ pub async fn ml_resumen_operacion(pool: &MySqlPool) -> Result<MlOperacionResumen
             .fetch_one(pool)
             .await?;
     let preguntas_sin_responder: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM ventas_mlquestion WHERE status = 'unanswered'",
+        "SELECT COUNT(*) FROM ventas_mlquestion WHERE LOWER(status) = 'unanswered'",
     )
     .fetch_one(pool)
     .await?;
-    let reclamos_abiertos: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM ventas_mlorderclaim WHERE status IN ('open', 'opened', 'under_review')")
-            .fetch_one(pool)
-            .await?;
+    let reclamos_abiertos: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM ventas_mlorderclaim WHERE LOWER(status) IN ('open', 'opened', 'under_review')",
+    )
+    .fetch_one(pool)
+    .await?;
+    let mensajes_sin_leer: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM ventas_mlordermessage \
+         WHERE is_unread = 1 AND LOWER(COALESCE(sender_role, '')) NOT IN ('seller', 'vendedor')",
+    )
+    .fetch_one(pool)
+    .await?;
     let items_pendientes_vinculo: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM ventas_mlpendingitem WHERE resolved = 0")
             .fetch_one(pool)
@@ -35,6 +43,7 @@ pub async fn ml_resumen_operacion(pool: &MySqlPool) -> Result<MlOperacionResumen
         publicaciones_vinculadas,
         preguntas_sin_responder,
         reclamos_abiertos,
+        mensajes_sin_leer,
         items_pendientes_vinculo,
     })
 }
@@ -127,15 +136,29 @@ pub struct MlReclamosPreguntasReport {
 pub async fn ml_reclamos_y_preguntas(
     pool: &MySqlPool,
     limite: usize,
+    solo_abiertos: bool,
 ) -> Result<MlReclamosPreguntasReport> {
-    let total_reclamos: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ventas_mlorderclaim")
+    let claims_where = if solo_abiertos {
+        "WHERE LOWER(c.status) IN ('open', 'opened', 'under_review')"
+    } else {
+        ""
+    };
+    let questions_where = if solo_abiertos {
+        "WHERE LOWER(status) = 'unanswered'"
+    } else {
+        ""
+    };
+
+    let total_claims_sql = format!("SELECT COUNT(*) FROM ventas_mlorderclaim c {claims_where}");
+    let total_reclamos: i64 = sqlx::query_scalar(&total_claims_sql)
         .fetch_one(pool)
         .await?;
-    let total_preguntas: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM ventas_mlquestion")
+    let total_q_sql = format!("SELECT COUNT(*) FROM ventas_mlquestion {questions_where}");
+    let total_preguntas: i64 = sqlx::query_scalar(&total_q_sql)
         .fetch_one(pool)
         .await?;
 
-    let c_rows = sqlx::query(
+    let c_sql = format!(
         "SELECT c.id, c.ml_claim_id, c.ml_order_id, c.pedido_id, c.claim_type, c.status, \
                 COALESCE(cl.nombre, '') AS cliente_nombre, \
                 COALESCE( \
@@ -166,19 +189,22 @@ pub async fn ml_reclamos_y_preguntas(
          LEFT JOIN ventas_pedido p ON p.id = c.pedido_id \
          LEFT JOIN ventas_cliente cl ON cl.id = p.cliente_id \
          LEFT JOIN chat_center_conversacionchat conv ON conv.canal = 'ml_reclamo' AND conv.identificador_externo = c.ml_claim_id \
-         ORDER BY c.date_created DESC, c.id DESC LIMIT ?",
-    )
-    .bind(limite as i64)
-    .fetch_all(pool)
-    .await?;
+         {claims_where} \
+         ORDER BY c.date_created DESC, c.id DESC LIMIT ?"
+    );
+    let c_rows = sqlx::query(&c_sql)
+        .bind(limite as i64)
+        .fetch_all(pool)
+        .await?;
 
-    let q_rows = sqlx::query(
+    let q_sql = format!(
         "SELECT id, ml_question_id, ml_item_id, ml_item_title, status \
-         FROM ventas_mlquestion ORDER BY date_created DESC, id DESC LIMIT ?",
-    )
-    .bind(limite as i64)
-    .fetch_all(pool)
-    .await?;
+         FROM ventas_mlquestion {questions_where} ORDER BY date_created DESC, id DESC LIMIT ?"
+    );
+    let q_rows = sqlx::query(&q_sql)
+        .bind(limite as i64)
+        .fetch_all(pool)
+        .await?;
 
     Ok(MlReclamosPreguntasReport {
         total_reclamos,
@@ -1290,12 +1316,20 @@ pub async fn ml_responder_pregunta_local(
 ) -> Result<()> {
     sqlx::query(
         "UPDATE ventas_mlquestion \
-         SET answer_text = ?, status = 'ANSWERED', answered_at = NOW(6) \
+         SET answer_text = ?, status = 'answered', answered_at = NOW(6) \
          WHERE id = ?",
     )
     .bind(answer_text.trim())
     .bind(question_id)
     .execute(pool)
     .await?;
+    let _ = sqlx::query(
+        "UPDATE chat_center_conversacionchat \
+         SET no_leido = 0, cantidad_no_leidos = 0, estado = 'cerrado', actualizado_en = NOW(6) \
+         WHERE canal = 'ml_pregunta' AND ml_question_id = ?",
+    )
+    .bind(question_id)
+    .execute(pool)
+    .await;
     Ok(())
 }

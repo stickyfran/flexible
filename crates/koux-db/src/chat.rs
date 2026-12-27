@@ -9,6 +9,10 @@ pub struct ChatBandejaResumen {
     pub total_conversaciones: i64,
     pub total_mensajes: i64,
     pub configuraciones_meta: i64,
+    pub conversaciones_no_leidas: i64,
+    pub conversaciones_en_curso: i64,
+    pub reclamos_no_leidos: i64,
+    pub ml_wp_no_leidas: i64,
 }
 
 pub async fn chat_resumen_bandeja(pool: &MySqlPool) -> Result<ChatBandejaResumen> {
@@ -24,11 +28,36 @@ pub async fn chat_resumen_bandeja(pool: &MySqlPool) -> Result<ChatBandejaResumen
         sqlx::query_scalar("SELECT COUNT(*) FROM chat_center_configuracionmeta")
             .fetch_one(pool)
             .await?;
+    let conversaciones_no_leidas: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM chat_center_conversacionchat WHERE no_leido = 1",
+    )
+    .fetch_one(pool)
+    .await?;
+    let conversaciones_en_curso: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM chat_center_conversacionchat WHERE marcado_en_curso = 1",
+    )
+    .fetch_one(pool)
+    .await?;
+    let reclamos_no_leidos: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM chat_center_conversacionchat WHERE canal = 'ml_reclamo' AND no_leido = 1",
+    )
+    .fetch_one(pool)
+    .await?;
+    let ml_wp_no_leidas: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM chat_center_conversacionchat \
+         WHERE no_leido = 1 AND canal IN ('ml_pregunta', 'ml_orden', 'ml_reclamo', 'wordpress', 'woocommerce', 'wp')",
+    )
+    .fetch_one(pool)
+    .await?;
 
     Ok(ChatBandejaResumen {
         total_conversaciones,
         total_mensajes,
         configuraciones_meta,
+        conversaciones_no_leidas,
+        conversaciones_en_curso,
+        reclamos_no_leidos,
+        ml_wp_no_leidas,
     })
 }
 
@@ -383,14 +412,27 @@ pub async fn chat_sync_ml_local(pool: &MySqlPool) -> Result<ChatMlUnifiedSyncRep
         .await?
         {
             Some(id) => {
-                let _ = sqlx::query(
-                    "UPDATE chat_center_conversacionchat SET ml_item_id = ?, ml_question_id = ? WHERE id = ?",
-                )
-                .bind(&ml_item_id)
-                .bind(q_pk)
-                .bind(id)
-                .execute(pool)
-                .await;
+                if is_unanswered {
+                    let _ = sqlx::query(
+                        "UPDATE chat_center_conversacionchat SET ml_item_id = ?, ml_question_id = ? WHERE id = ?",
+                    )
+                    .bind(&ml_item_id)
+                    .bind(q_pk)
+                    .bind(id)
+                    .execute(pool)
+                    .await;
+                } else {
+                    let _ = sqlx::query(
+                        "UPDATE chat_center_conversacionchat \
+                         SET ml_item_id = ?, ml_question_id = ?, no_leido = 0, cantidad_no_leidos = 0, estado = 'cerrado' \
+                         WHERE id = ?",
+                    )
+                    .bind(&ml_item_id)
+                    .bind(q_pk)
+                    .bind(id)
+                    .execute(pool)
+                    .await;
+                }
                 id
             }
             None => {
@@ -491,6 +533,7 @@ pub async fn chat_sync_ml_local(pool: &MySqlPool) -> Result<ChatMlUnifiedSyncRep
         let dt: NaiveDateTime = r.get("dt");
         let pedido_id: Option<i64> = r.get("pedido_id");
         let is_out = role.eq_ignore_ascii_case("seller") || role.eq_ignore_ascii_case("vendedor");
+        let eff_unread: i8 = if is_out { 0 } else { unread };
 
         let conv_id = match sqlx::query_scalar::<_, i64>(
             "SELECT id FROM chat_center_conversacionchat WHERE canal = 'ml_orden' AND identificador_externo = ? LIMIT 1",
@@ -527,8 +570,8 @@ pub async fn chat_sync_ml_local(pool: &MySqlPool) -> Result<ChatMlUnifiedSyncRep
                 .bind(&ml_oid)
                 .bind(&nombre)
                 .bind(&ml_oid)
-                .bind(unread)
-                .bind(if unread != 0 { 1u32 } else { 0u32 })
+                .bind(eff_unread)
+                .bind(if eff_unread != 0 { 1u32 } else { 0u32 })
                 .bind(&text)
                 .bind(dt)
                 .bind(now)
@@ -624,20 +667,40 @@ pub async fn chat_sync_ml_local(pool: &MySqlPool) -> Result<ChatMlUnifiedSyncRep
         .await?
         {
             Some(id) => {
-                // Actualizar nombre de contacto y metadata si antes tenía el nombre genérico o sin pedido_id
-                let _ = sqlx::query(
-                    "UPDATE chat_center_conversacionchat \
-                     SET nombre_contacto = CASE WHEN nombre_contacto LIKE 'Reclamo ML #%' THEN ? ELSE nombre_contacto END, \
-                         pedido_id = COALESCE(pedido_id, ?), \
-                         metadata = ? \
-                     WHERE id = ?",
-                )
-                .bind(&display_name)
-                .bind(pedido_id)
-                .bind(&meta_json)
-                .bind(id)
-                .execute(pool)
-                .await;
+                // Actualizar nombre de contacto y metadata; si el reclamo se cerró, limpiar no_leido/en_curso
+                if is_open {
+                    let _ = sqlx::query(
+                        "UPDATE chat_center_conversacionchat \
+                         SET nombre_contacto = CASE WHEN nombre_contacto LIKE 'Reclamo ML #%' THEN ? ELSE nombre_contacto END, \
+                             pedido_id = COALESCE(pedido_id, ?), \
+                             metadata = ? \
+                         WHERE id = ?",
+                    )
+                    .bind(&display_name)
+                    .bind(pedido_id)
+                    .bind(&meta_json)
+                    .bind(id)
+                    .execute(pool)
+                    .await;
+                } else {
+                    let _ = sqlx::query(
+                        "UPDATE chat_center_conversacionchat \
+                         SET nombre_contacto = CASE WHEN nombre_contacto LIKE 'Reclamo ML #%' THEN ? ELSE nombre_contacto END, \
+                             pedido_id = COALESCE(pedido_id, ?), \
+                             metadata = ?, \
+                             estado = 'cerrado', \
+                             marcado_en_curso = 0, \
+                             no_leido = 0, \
+                             cantidad_no_leidos = 0 \
+                         WHERE id = ?",
+                    )
+                    .bind(&display_name)
+                    .bind(pedido_id)
+                    .bind(&meta_json)
+                    .bind(id)
+                    .execute(pool)
+                    .await;
+                }
                 id
             }
             None => {

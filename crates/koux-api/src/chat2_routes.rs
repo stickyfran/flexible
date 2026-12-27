@@ -35,8 +35,7 @@ async fn load_badges_payload(st: &AppState) -> (String, String) {
         .cache
         .get_or_load_string("ui:chat:unread_badge:v2", &[CacheTag::ChatUnread], || async {
             let cnt_msgs: i64 = sqlx::query_scalar::<_, i64>(
-                "SELECT COALESCE(CAST(SUM(CASE WHEN cantidad_no_leidos > 0 THEN cantidad_no_leidos ELSE 1 END) AS SIGNED), 0) \
-                 FROM chat_center_conversacionchat WHERE no_leido = 1 AND canal != 'ml_reclamo'",
+                "SELECT COUNT(*) FROM chat_center_conversacionchat WHERE no_leido = 1 AND canal != 'ml_reclamo'",
             )
             .fetch_one(&st.pool)
             .await
@@ -221,8 +220,7 @@ pub async fn api_chat_widget_state(
                     .unwrap_or_default();
                 let enabled = prefs.chat_bubbles_desktop || prefs.chat_bubbles_mobile;
                 let unread_total: i64 = sqlx::query_scalar(
-                    "SELECT COALESCE(CAST(SUM(CASE WHEN cantidad_no_leidos > 0 THEN cantidad_no_leidos ELSE 1 END) AS SIGNED), 0) \
-                     FROM chat_center_conversacionchat WHERE no_leido = 1",
+                    "SELECT COUNT(*) FROM chat_center_conversacionchat WHERE no_leido = 1",
                 )
                 .fetch_one(&st.pool)
                 .await
@@ -749,21 +747,22 @@ pub async fn api_header_integrations_pending(
                 .unwrap_or(0);
 
                 let ml_questions: i64 = sqlx::query_scalar(
-                    "SELECT COUNT(*) FROM ventas_mlquestion WHERE status = 'unanswered'",
+                    "SELECT COUNT(*) FROM ventas_mlquestion WHERE LOWER(status) = 'unanswered'",
                 )
                 .fetch_one(&st.pool)
                 .await
                 .unwrap_or(0);
 
                 let ml_claims: i64 = sqlx::query_scalar(
-                    "SELECT COUNT(*) FROM ventas_mlorderclaim WHERE status IN ('open', 'opened', 'under_review')",
+                    "SELECT COUNT(*) FROM ventas_mlorderclaim WHERE LOWER(status) IN ('open', 'opened', 'under_review')",
                 )
                 .fetch_one(&st.pool)
                 .await
                 .unwrap_or(0);
 
                 let ml_messages: i64 = sqlx::query_scalar(
-                    "SELECT COUNT(*) FROM ventas_mlordermessage WHERE is_unread = 1",
+                    "SELECT COUNT(*) FROM ventas_mlordermessage \
+                     WHERE is_unread = 1 AND LOWER(COALESCE(sender_role, '')) NOT IN ('seller', 'vendedor')",
                 )
                 .fetch_one(&st.pool)
                 .await

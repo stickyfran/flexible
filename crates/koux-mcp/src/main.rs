@@ -322,10 +322,13 @@ fn tools_list() -> Value {
             },
             {
                 "name": "ml_reclamos_y_preguntas",
-                "description": "Listado de reclamos y preguntas de Mercado Libre.",
+                "description": "Listado de reclamos y preguntas de Mercado Libre (por defecto solo abiertos/sin responder).",
                 "inputSchema": {
                     "type": "object",
-                    "properties": { "limite": { "type": "integer", "default": 20 } }
+                    "properties": {
+                        "limite": { "type": "integer", "default": 20 },
+                        "solo_abiertos": { "type": "boolean", "default": true }
+                    }
                 }
             },
             {
@@ -755,7 +758,8 @@ async fn call_tool(pool: &MySqlPool, name: &str, args: &Value) -> Result<Value> 
         }
         "ml_reclamos_y_preguntas" => {
             let limite = args.get("limite").and_then(|v| v.as_u64()).unwrap_or(20) as usize;
-            serde_json::to_value(koux_db::ml_reclamos_y_preguntas(pool, limite).await?)?
+            let solo_abiertos = args.get("solo_abiertos").and_then(|v| v.as_bool()).unwrap_or(true);
+            serde_json::to_value(koux_db::ml_reclamos_y_preguntas(pool, limite, solo_abiertos).await?)?
         }
         "auditoria_historial_cambios_precios" => {
             let limite = args.get("limite").and_then(|v| v.as_u64()).unwrap_or(20) as usize;
