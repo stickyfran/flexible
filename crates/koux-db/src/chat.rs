@@ -622,7 +622,7 @@ pub async fn chat_sync_ml_local(pool: &MySqlPool) -> Result<ChatMlUnifiedSyncRep
                    JOIN produccion_unidadfisica uf ON uf.id = dp.unidad_fisica_id \
                    JOIN produccion_modelo m ON m.id = uf.modelo_id \
                    WHERE dp.pedido_id = c.pedido_id AND dp.is_deleted = 0 LIMIT 1), \
-                  (SELECT COALESCE(vml.ml_title, m2.nombre, '') \
+                  (SELECT COALESCE(NULLIF(m2.nombre, ''), NULLIF(vml.notas, ''), '') \
                    FROM ventas_modelomercadolibre vml \
                    LEFT JOIN produccion_modelo m2 ON m2.id = vml.modelo_id \
                    WHERE vml.ml_item_id = (SELECT pi.ml_item_id FROM ventas_mlpendingitem pi WHERE pi.ml_order_id = c.ml_order_id LIMIT 1) LIMIT 1), \

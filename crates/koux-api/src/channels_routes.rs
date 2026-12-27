@@ -651,7 +651,7 @@ pub async fn api_channels_ml_pub_update(
     }
 
     if let Some(t) = body.title.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        let _ = sqlx::query("UPDATE ventas_modelomercadolibre SET ml_title = ? WHERE ml_item_id = ?")
+        let _ = sqlx::query("UPDATE ventas_modelomercadolibre SET notas = ? WHERE ml_item_id = ? AND (notas IS NULL OR notas = '')")
             .bind(t)
             .bind(&item_id)
             .execute(&st.pool)
