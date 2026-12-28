@@ -968,6 +968,16 @@
         }
     }
     document.body.addEventListener('htmx:beforeSwap', function(evt) {
+        if (evt.detail && evt.detail.xhr && evt.detail.xhr.responseURL) {
+            try {
+                var resUrl = new URL(evt.detail.xhr.responseURL, window.location.origin);
+                if (resUrl.pathname === '/login' || resUrl.pathname === '/seleccionar-perfil') {
+                    evt.detail.shouldSwap = false;
+                    window.location.replace(resUrl.pathname + resUrl.search);
+                    return;
+                }
+            } catch (e) {}
+        }
         if (!evt.detail || !evt.detail.boosted) return;
         document.querySelectorAll('body > #vrBottomBar, body > #pdBottomBar').forEach(function(el) {
             el.remove();
@@ -1284,6 +1294,11 @@
         async function checkOperadorStatus() {
             try {
                 var r = await fetch('/api/auth/pin-status', { credentials: 'same-origin', cache: 'no-store' });
+                if (r.status === 401) {
+                    try { sessionStorage.removeItem('koux_active_op_cache'); } catch (e) {}
+                    window.location.replace('/login');
+                    return;
+                }
                 if (!r.ok) return;
                 var d = await r.json();
                 if (!d.ok) return;

@@ -160,11 +160,22 @@ async fn ventas_remitos_mayoristas(State(st): State<AppState>) -> Result<impl In
     Ok(Json(koux_db::ventas_remitos_mayoristas(&st.pool, 20).await?))
 }
 
+fn auth_redirect_response(req: &Request, dest: &str) -> Response {
+    if req.headers().contains_key("hx-request") {
+        let mut resp = StatusCode::OK.into_response();
+        if let Ok(v) = axum::http::HeaderValue::from_str(dest) {
+            resp.headers_mut().insert(
+                axum::http::HeaderName::from_static("hx-redirect"),
+                v,
+            );
+        }
+        return resp;
+    }
+    axum::response::Redirect::to(dest).into_response()
+}
+
 fn should_enforce_operador_redirect(req: &Request) -> bool {
     if req.method() != axum::http::Method::GET {
-        return false;
-    }
-    if req.headers().contains_key("hx-request") {
         return false;
     }
     if req
@@ -185,7 +196,6 @@ fn should_enforce_operador_redirect(req: &Request) -> bool {
         || p == "/sw.js"
         || p.starts_with("/api/")
         || p.starts_with("/chat/api/")
-        || p.starts_with("/partials/")
         || p.starts_with("/webhooks/")
         || p.starts_with("/static/")
         || p.starts_with("/media/"))
@@ -242,9 +252,14 @@ async fn require_auth(State(st): State<AppState>, mut req: Request, next: Next) 
                         && should_enforce_operador_redirect(&req)
                         && pin_routes::ensure_user_has_profiles(&st.pool, sess.user_id, &sess.username, sess.is_staff).await
                     {
-                        let orig = req.uri().path_and_query().map(|pq| pq.as_str()).unwrap_or("/");
-                        let dest = format!("/seleccionar-perfil?next={}", urlencode_query_val(orig));
-                        return axum::response::Redirect::to(&dest).into_response();
+                        let p = req.uri().path();
+                        let dest = if p.starts_with("/partials/") {
+                            "/seleccionar-perfil".to_string()
+                        } else {
+                            let orig = req.uri().path_and_query().map(|pq| pq.as_str()).unwrap_or("/");
+                            format!("/seleccionar-perfil?next={}", urlencode_query_val(orig))
+                        };
+                        return auth_redirect_response(&req, &dest);
                     }
                     req.extensions_mut().insert(sess);
                     return next.run(req).await;
@@ -278,9 +293,14 @@ async fn require_auth(State(st): State<AppState>, mut req: Request, next: Next) 
                 && should_enforce_operador_redirect(&req)
                 && pin_routes::ensure_user_has_profiles(&st.pool, sess.user_id, &sess.username, sess.is_staff).await
             {
-                let orig = req.uri().path_and_query().map(|pq| pq.as_str()).unwrap_or("/");
-                let dest = format!("/seleccionar-perfil?next={}", urlencode_query_val(orig));
-                return axum::response::Redirect::to(&dest).into_response();
+                let p = req.uri().path();
+                let dest = if p.starts_with("/partials/") {
+                    "/seleccionar-perfil".to_string()
+                } else {
+                    let orig = req.uri().path_and_query().map(|pq| pq.as_str()).unwrap_or("/");
+                    format!("/seleccionar-perfil?next={}", urlencode_query_val(orig))
+                };
+                return auth_redirect_response(&req, &dest);
             }
             req.extensions_mut().insert(sess);
             return next.run(req).await;
@@ -288,7 +308,7 @@ async fn require_auth(State(st): State<AppState>, mut req: Request, next: Next) 
     }
     let p = req.uri().path();
     if !p.starts_with("/api/") && !p.starts_with("/chat/api/") && !p.starts_with("/webhooks/") {
-        return axum::response::Redirect::to("/login").into_response();
+        return auth_redirect_response(&req, "/login");
     }
     (
         StatusCode::UNAUTHORIZED,
