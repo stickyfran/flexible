@@ -108,6 +108,22 @@
   #chat-media-modal .top-4 {
     top: 1rem !important;
   }
+  #chat-ctx-menu {
+    z-index: 9998 !important;
+  }
+  #chat-media-modal {
+    z-index: 9999 !important;
+    background-color: rgba(0, 0, 0, 0.8) !important;
+  }
+  .dark #chat-ctx-menu .bg-slate-50 {
+    background-color: rgba(30, 41, 59, 0.85) !important;
+  }
+  .dark #chat-ctx-menu #chat-ctx-current {
+    background-color: rgba(30, 27, 75, 0.55) !important;
+  }
+  .dark #chat-ctx-menu .hover\:bg-indigo-50:hover {
+    background-color: rgba(30, 41, 59, 0.9) !important;
+  }
   #chat-settings-dropdown.w-60 {
     width: 15rem !important;
   }
@@ -1321,6 +1337,17 @@
                 cerrarFabSearch(false);
             }
         });
+        // Delegado global para click derecho en filas de chat (evita errores de escaping en oncontextmenu)
+        document.addEventListener('contextmenu', function(e) {
+            var row = e.target && e.target.closest ? e.target.closest('#lista-conversaciones .conv-row') : null;
+            if (!row) return;
+            var convId = parseInt(row.getAttribute('data-conv-id') || '0', 10);
+            if (!convId) return;
+            var nombre = row.getAttribute('data-display-name') || (row.querySelector('.conv-title') ? row.querySelector('.conv-title').textContent.trim() : '');
+            var pidRaw = row.getAttribute('data-pedido-id') || '';
+            var pedidoId = pidRaw ? parseInt(pidRaw, 10) : null;
+            abrirMenuVincularPedido(e, convId, nombre, pedidoId || null);
+        });
     }
 
     function cerrarChatSSE() {
@@ -1701,9 +1728,9 @@
                  data-last-text="${escapeHtml(meta.line2Text)}"
                  data-avatar-key="${escapeHtml(meta.avatarKey)}"
                  data-pedido-id="${c.pedido_id ? c.pedido_id : ''}"
+                 data-display-name="${escapeHtml(meta.displayNombre)}"
                  data-active="${meta.esActiva ? 1 : 0}"
                  onclick="seleccionarConversacion(${c.id})"
-                 oncontextmenu="abrirMenuVincularPedido(event, ${c.id}, ${JSON.stringify(meta.displayNombre).replace(/"/g, '&quot;')}, ${c.pedido_id ? c.pedido_id : 'null'})"
                  style="${meta.rowStyle}"
                  class="conv-row px-3 py-2 flex items-center gap-2.5 cursor-pointer relative hover:brightness-[0.97] dark:hover:brightness-110 ${rowCls}">
                 <div class="conv-avatar-slot shrink-0">${buildAvatarHtml(c, meta)}</div>
@@ -1764,8 +1791,8 @@
         rowEl.setAttribute('data-last-text', meta.line2Text);
         rowEl.setAttribute('data-avatar-key', meta.avatarKey);
         rowEl.setAttribute('data-pedido-id', c.pedido_id ? String(c.pedido_id) : '');
+        rowEl.setAttribute('data-display-name', meta.displayNombre);
         rowEl.setAttribute('data-active', meta.esActiva ? '1' : '0');
-        rowEl.setAttribute('oncontextmenu', `abrirMenuVincularPedido(event, ${c.id}, ${JSON.stringify(meta.displayNombre).replace(/"/g, '&quot;')}, ${c.pedido_id ? c.pedido_id : 'null'})`);
 
         if (prevActive !== meta.esActiva || rowEl.style.borderLeftColor === '') {
             rowEl.setAttribute('style', meta.rowStyle);
