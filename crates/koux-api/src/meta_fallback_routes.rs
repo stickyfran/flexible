@@ -386,7 +386,7 @@ pub async fn api_fallback_ingest(
                       marcado_en_curso, no_leido, cantidad_no_leidos, ultimo_mensaje_texto, \
                       fecha_ultimo_mensaje, notas_internas, metadata, creado_en, actualizado_en, \
                       auto_reply_enabled, ml_item_id, ml_order_id, ml_claim_id) \
-                     VALUES (?, ?, ?, ?, 'abierta', 0, ?, ?, ?, ?, '', ?, NOW(6), NOW(6), 0, '', '', '')",
+                     VALUES (?, ?, ?, ?, 'abierto', 0, ?, ?, ?, ?, '', ?, NOW(6), NOW(6), 0, '', '', '')",
                 )
                 .bind(canal)
                 .bind(&ext_id)
@@ -495,7 +495,7 @@ pub async fn api_fallback_ingest(
                         "UPDATE chat_center_conversacionchat \
                          SET ultimo_mensaje_texto = ?, fecha_ultimo_mensaje = ?, \
                              no_leido = 1, cantidad_no_leidos = cantidad_no_leidos + 1, \
-                             estado = IF(estado = 'resuelta', 'abierta', estado), \
+                             estado = IF(estado IN ('resuelta', 'cerrada', 'cerrado'), 'abierto', estado), \
                              actualizado_en = NOW(6) \
                          WHERE id = ?",
                     )
@@ -577,7 +577,13 @@ pub async fn api_fallback_outbox(
     }
     let rows = sqlx::query(
         "SELECT m.id, m.conversacion_id, m.texto, \
-                c.canal, c.identificador_externo, c.nombre_contacto, c.contacto_identificador \
+                c.canal, c.identificador_externo, c.nombre_contacto, c.contacto_identificador, \
+                COALESCE((SELECT JSON_UNQUOTE(JSON_EXTRACT(IF(JSON_VALID(m2.raw_payload), m2.raw_payload, '{}'), '$.thread_key')) \
+                          FROM chat_center_mensajechat m2 \
+                          WHERE m2.conversacion_id = c.id \
+                            AND JSON_VALID(m2.raw_payload) \
+                            AND JSON_EXTRACT(m2.raw_payload, '$.thread_key') IS NOT NULL \
+                          ORDER BY m2.id DESC LIMIT 1), '') AS thread_key \
          FROM chat_center_mensajechat m \
          INNER JOIN chat_center_conversacionchat c ON c.id = m.conversacion_id \
          WHERE m.direccion = 'saliente' AND m.estado_envio = 'pendiente' \
@@ -598,6 +604,7 @@ pub async fn api_fallback_outbox(
                 "identificador_externo": ext_id,
                 "nombre_contacto": r.get::<String, _>("nombre_contacto"),
                 "contacto_identificador": r.get::<String, _>("contacto_identificador"),
+                "thread_key": r.try_get::<String, _>("thread_key").unwrap_or_default(),
                 "texto": r.get::<String, _>("texto"),
                 "es_comentario": ext_id.starts_with("comment:"),
             })

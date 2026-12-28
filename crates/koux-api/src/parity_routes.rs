@@ -196,7 +196,9 @@ pub async fn api_chat_enviar_post(
             }
         }
         "instagram" | "messenger" | "facebook" => {
-            if !token.is_empty() {
+            let is_bs_thread = ext_id.starts_with("bs_") || ext_id.starts_with("ls_");
+            let target_is_numeric = !target.is_empty() && target.chars().all(|c| c.is_ascii_digit());
+            if !token.is_empty() && !is_bs_thread && target_is_numeric {
                 let page_or_ig = if canal.eq_ignore_ascii_case("instagram") && !meta_cfg.instagram_account_id.is_empty() {
                     &meta_cfg.instagram_account_id
                 } else {
@@ -215,13 +217,23 @@ pub async fn api_chat_enviar_post(
                             if let Some(mid) = res.get("message_id").and_then(|v| v.as_str()) {
                                 id_msg_ext = mid.to_string();
                             } else if let Some(err) = res.get("error") {
-                                estado_envio = "error".to_string();
-                                error_detalle = err.to_string();
+                                if fallback_ready {
+                                    estado_envio = "pendiente".to_string();
+                                    error_detalle.clear();
+                                } else {
+                                    estado_envio = "error".to_string();
+                                    error_detalle = err.to_string();
+                                }
                             }
                         }
                         Err(e) => {
-                            estado_envio = "error".to_string();
-                            error_detalle = e.to_string();
+                            if fallback_ready {
+                                estado_envio = "pendiente".to_string();
+                                error_detalle.clear();
+                            } else {
+                                estado_envio = "error".to_string();
+                                error_detalle = e.to_string();
+                            }
                         }
                     }
                 }
