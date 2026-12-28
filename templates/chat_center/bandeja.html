@@ -1888,7 +1888,8 @@
     }
 
     // ── MENÚ CLICK DERECHO: VINCULAR RÁPIDO A PEDIDO RECIENTE ──
-    let ctxMenuState = { convId: null, nombre: '', pedidoId: null, searchTimer: null };
+    var ctxMenuState = window.__kouxChatCtxMenuState || { convId: null, nombre: '', pedidoId: null, searchTimer: null };
+    window.__kouxChatCtxMenuState = ctxMenuState;
 
     function ensureChatCtxMenu() {
         let menu = document.getElementById('chat-ctx-menu');
