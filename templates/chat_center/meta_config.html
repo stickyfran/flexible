@@ -5,30 +5,96 @@
 <a href="/chat" class="btn btn-xs btn-ghost">Volver al Chat</a>
 {% endblock %}
 {% block content %}
-<div class="max-w-2xl bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
-    <div id="res-meta-cfg" class="text-xs"></div>
-    <form hx-post="/chat/meta" hx-target="#res-meta-cfg" hx-swap="innerHTML" class="space-y-4 text-xs">
-        <div>
-            <label class="block text-slate-500 mb-1">App ID de Meta</label>
-            <input type="text" name="app_id" value="{{ cfg.app_id }}" class="input input-bordered input-sm w-full font-mono" />
-        </div>
-        <div>
-            <label class="block text-slate-500 mb-1">Webhook Verify Token</label>
-            <input type="text" name="webhook_verify_token" value="{{ cfg.webhook_verify_token }}" class="input input-bordered input-sm w-full font-mono" />
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+<div class="max-w-2xl space-y-6">
+    <!-- Estado del Worker Meta Business Suite -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-                <label class="block text-slate-500 mb-1">WhatsApp Phone Number ID</label>
-                <input type="text" name="whatsapp_phone_number_id" value="{{ cfg.whatsapp_phone_number_id }}" class="input input-bordered input-sm w-full font-mono" />
+                <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">
+                    Worker Meta Business Suite (Instagram / Facebook / WhatsApp)
+                </h2>
+                <p class="text-[11px] text-slate-500">
+                    Auto-relogin con TOTP y renovación proactiva vía proxy residencial.
+                </p>
+            </div>
+            {% if cfg.fallback_status_level == "ok" %}
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <span class="h-2 w-2 rounded-full bg-emerald-500"></span> Activo
+            </span>
+            {% elif cfg.fallback_status_level == "warn" %}
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-100 dark:bg-amber-950/60 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                <span class="h-2 w-2 rounded-full bg-amber-500"></span> Atención
+            </span>
+            {% else %}
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-100 dark:bg-rose-950/60 px-2.5 py-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+                <span class="h-2 w-2 rounded-full bg-rose-500"></span> Requiere acción
+            </span>
+            {% endif %}
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 p-3">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400">Último latido</div>
+                <div class="font-semibold text-slate-700 dark:text-slate-200 mt-0.5">{{ cfg.fallback_age_label }}</div>
+                <div class="font-mono text-[10px] text-slate-400 mt-0.5">{{ cfg.fallback_ultimo_heartbeat }}</div>
+            </div>
+            <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 p-3">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400">Estado reportado</div>
+                <div class="font-mono text-[11px] text-slate-700 dark:text-slate-200 mt-0.5 break-all">{{ cfg.fallback_estado or "sin datos" }}</div>
+            </div>
+        </div>
+
+        <div class="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-2">
+            <div id="res-meta-cookies" class="text-xs"></div>
+            <form hx-post="/chat/meta/cookies" hx-target="#res-meta-cookies" hx-swap="innerHTML" class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                        Cookies de respaldo (JSON o header <code>Cookie</code>)
+                    </label>
+                    <textarea
+                        name="cookies_raw"
+                        rows="4"
+                        placeholder='[{"name":"c_user","value":"...","domain":".facebook.com"},{"name":"xs","value":"...","domain":".facebook.com"}]  o  c_user=...; xs=...; datr=...'
+                        class="textarea textarea-bordered w-full font-mono text-[11px] leading-snug"
+                    ></textarea>
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        El archivo se guarda de forma atómica con permisos <code>0600</code>. El worker recarga las cookies nuevas en ~15 segundos sin reiniciar el servicio.
+                    </p>
+                </div>
+                <div class="flex justify-end">
+                    <button type="submit" class="btn btn-sm btn-secondary">Guardar Cookies de Respaldo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Configuración API Oficial de Meta -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-4">
+        <h2 class="text-sm font-bold text-slate-800 dark:text-slate-100">API Oficial / Webhook Meta</h2>
+        <div id="res-meta-cfg" class="text-xs"></div>
+        <form hx-post="/chat/meta" hx-target="#res-meta-cfg" hx-swap="innerHTML" class="space-y-4 text-xs">
+            <div>
+                <label class="block text-slate-500 mb-1">App ID de Meta</label>
+                <input type="text" name="app_id" value="{{ cfg.app_id }}" class="input input-bordered input-sm w-full font-mono" />
             </div>
             <div>
-                <label class="block text-slate-500 mb-1">WhatsApp WABA ID</label>
-                <input type="text" name="whatsapp_waba_id" value="{{ cfg.whatsapp_waba_id }}" class="input input-bordered input-sm w-full font-mono" />
+                <label class="block text-slate-500 mb-1">Webhook Verify Token</label>
+                <input type="text" name="webhook_verify_token" value="{{ cfg.webhook_verify_token }}" class="input input-bordered input-sm w-full font-mono" />
             </div>
-        </div>
-        <div class="flex justify-end">
-            <button type="submit" class="btn btn-sm btn-primary">Guardar Configuración Meta</button>
-        </div>
-    </form>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-slate-500 mb-1">WhatsApp Phone Number ID</label>
+                    <input type="text" name="whatsapp_phone_number_id" value="{{ cfg.whatsapp_phone_number_id }}" class="input input-bordered input-sm w-full font-mono" />
+                </div>
+                <div>
+                    <label class="block text-slate-500 mb-1">WhatsApp WABA ID</label>
+                    <input type="text" name="whatsapp_waba_id" value="{{ cfg.whatsapp_waba_id }}" class="input input-bordered input-sm w-full font-mono" />
+                </div>
+            </div>
+            <div class="flex justify-end">
+                <button type="submit" class="btn btn-sm btn-primary">Guardar Configuración Meta</button>
+            </div>
+        </form>
+    </div>
 </div>
 {% endblock %}

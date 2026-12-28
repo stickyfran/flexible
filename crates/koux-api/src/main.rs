@@ -3,6 +3,7 @@ mod channels_routes;
 mod chat2_routes;
 mod correo_routes;
 mod email_routes;
+mod meta_fallback_routes;
 mod meta_routes;
 mod parity_routes;
 mod pin_routes;
@@ -16994,22 +16995,41 @@ async fn ui_fiscal_manual(State(st): State<AppState>) -> Result<Html<String>, Ap
 async fn ui_chat_meta_get(State(st): State<AppState>) -> Result<Html<String>, ApiError> {
     use sqlx::Row;
     let r = sqlx::query(
-        "SELECT app_id, webhook_verify_token, whatsapp_phone_number_id, whatsapp_waba_id FROM chat_center_configuracionmeta LIMIT 1",
+        "SELECT app_id, webhook_verify_token, whatsapp_phone_number_id, whatsapp_waba_id, \
+                COALESCE(fallback_estado, '') AS fallback_estado, \
+                fallback_ultimo_heartbeat \
+         FROM chat_center_configuracionmeta LIMIT 1",
     )
     .fetch_optional(&st.pool)
     .await?;
     let cfg = match r {
-        Some(row) => serde_json::json!({
-            "app_id": row.get::<String, _>("app_id"),
-            "webhook_verify_token": row.get::<String, _>("webhook_verify_token"),
-            "whatsapp_phone_number_id": row.get::<String, _>("whatsapp_phone_number_id"),
-            "whatsapp_waba_id": row.get::<String, _>("whatsapp_waba_id"),
-        }),
+        Some(row) => {
+            let fb_estado: String = row.get("fallback_estado");
+            let fb_hb: Option<chrono::NaiveDateTime> = row.try_get("fallback_ultimo_heartbeat").ok().flatten();
+            let (fb_level, fb_age) = meta_fallback_routes::compute_fallback_status(&fb_estado, fb_hb);
+            let fb_hb_str = fb_hb
+                .map(|dt| dt.format("%Y-%m-%d %H:%M:%S UTC").to_string())
+                .unwrap_or_else(|| "—".to_string());
+            serde_json::json!({
+                "app_id": row.get::<String, _>("app_id"),
+                "webhook_verify_token": row.get::<String, _>("webhook_verify_token"),
+                "whatsapp_phone_number_id": row.get::<String, _>("whatsapp_phone_number_id"),
+                "whatsapp_waba_id": row.get::<String, _>("whatsapp_waba_id"),
+                "fallback_estado": fb_estado,
+                "fallback_ultimo_heartbeat": fb_hb_str,
+                "fallback_age_label": fb_age,
+                "fallback_status_level": fb_level,
+            })
+        }
         None => serde_json::json!({
             "app_id": "",
             "webhook_verify_token": "",
             "whatsapp_phone_number_id": "",
             "whatsapp_waba_id": "",
+            "fallback_estado": "sin configurar",
+            "fallback_ultimo_heartbeat": "—",
+            "fallback_age_label": "sin latidos registrados",
+            "fallback_status_level": "error",
         }),
     };
     let tmpl = st.tpl.get_template("chat_center/meta_config.html").map_err(anyhow::Error::from)?;
@@ -19371,6 +19391,7 @@ async fn main() -> Result<()> {
         .route("/ml/publicaciones/push-precios", post(parity_routes::ui_ml_push_precios_post))
         .route("/woo/push-precios", post(parity_routes::ui_woo_push_precios_post))
         .route("/chat/meta", get(ui_chat_meta_get).post(ui_chat_meta_post).route_layer(middleware::from_fn_with_state((state.clone(), "chat_center.change_conversacionchat"), require_perm_mw)))
+        .route("/chat/meta/cookies", post(meta_fallback_routes::ui_chat_meta_cookies_post).route_layer(middleware::from_fn_with_state((state.clone(), "chat_center.change_conversacionchat"), require_perm_mw)))
         .route("/chat/ajustes/meta/", get(ui_chat_meta_get).post(ui_chat_meta_post).route_layer(middleware::from_fn_with_state((state.clone(), "chat_center.change_conversacionchat"), require_perm_mw)))
         .route("/chat/hilo", get(ui_chat_hilo))
         .route("/chat/responder", post(ui_chat_responder_post).route_layer(middleware::from_fn_with_state((state.clone(), "chat_center.change_conversacionchat"), require_perm_mw)))
@@ -19610,6 +19631,14 @@ async fn main() -> Result<()> {
         .route("/sw.js", get(pwa_sw))
         .route("/api/webhooks/invoice-stats/", post(webhook_invoice_stats).get(webhook_invoice_stats))
         .route("/webhooks/meta", get(webhook_meta_verify).post(webhook_meta_event))
+        .route("/chat/api/fallback/heartbeat", post(meta_fallback_routes::api_fallback_heartbeat))
+        .route("/chat/api/fallback/heartbeat/", post(meta_fallback_routes::api_fallback_heartbeat))
+        .route("/chat/api/fallback/ingest", post(meta_fallback_routes::api_fallback_ingest))
+        .route("/chat/api/fallback/ingest/", post(meta_fallback_routes::api_fallback_ingest))
+        .route("/chat/api/fallback/outbox", get(meta_fallback_routes::api_fallback_outbox))
+        .route("/chat/api/fallback/outbox/", get(meta_fallback_routes::api_fallback_outbox))
+        .route("/chat/api/fallback/ack", post(meta_fallback_routes::api_fallback_ack))
+        .route("/chat/api/fallback/ack/", post(meta_fallback_routes::api_fallback_ack))
         .merge(protected_routes)
         .layer(compression_layer)
         .with_state(state);
