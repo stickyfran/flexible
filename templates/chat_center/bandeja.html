@@ -222,7 +222,7 @@
     transition: opacity 0.26s ease, transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), max-height 0.32s cubic-bezier(0.4, 0, 0.2, 1), padding 0.28s ease !important;
   }
 
-  /* ── Animaciones fluidas de búsqueda ── */
+  /* ── Animaciones fluidas de búsqueda + FAB bottom-left ── */
   @keyframes kouxSearchShimmer {
     0%   { transform: translateX(-100%); }
     100% { transform: translateX(250%); }
@@ -231,11 +231,339 @@
     from { opacity: 0; transform: translateY(6px); }
     to   { opacity: 1; transform: translateY(0); }
   }
+  @keyframes kouxConvNewEnter {
+    0%   { opacity: 0; transform: translateY(-10px) scale(0.985); background-color: rgba(99, 102, 241, 0.16); }
+    45%  { opacity: 1; transform: translateY(0) scale(1); background-color: rgba(99, 102, 241, 0.14); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes kouxIncomingFlash {
+    0%   { box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.35), inset 0 0 0 999px rgba(99, 102, 241, 0.14); }
+    45%  { box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.2), inset 0 0 0 999px rgba(99, 102, 241, 0.08); }
+    100% { box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0), inset 0 0 0 999px rgba(99, 102, 241, 0); }
+  }
+  @keyframes kouxBadgeBump {
+    0%   { transform: scale(1); }
+    35%  { transform: scale(1.32); }
+    65%  { transform: scale(0.94); }
+    100% { transform: scale(1); }
+  }
+  @keyframes kouxCountPop {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.22); }
+    100% { transform: scale(1); }
+  }
+  @keyframes kouxStarPop {
+    0%   { transform: scale(1) rotate(0deg); }
+    40%  { transform: scale(1.38) rotate(-18deg); }
+    72%  { transform: scale(0.95) rotate(8deg); }
+    100% { transform: scale(1) rotate(0deg); }
+  }
+  @keyframes kouxMsgInLeft {
+    from { opacity: 0; transform: translate(-10px, 6px) scale(0.97); }
+    to   { opacity: 1; transform: translate(0, 0) scale(1); }
+  }
+  @keyframes kouxMsgInRight {
+    from { opacity: 0; transform: translate(10px, 6px) scale(0.97); }
+    to   { opacity: 1; transform: translate(0, 0) scale(1); }
+  }
+  @keyframes kouxStatusPop {
+    0%   { transform: scale(0.5); opacity: 0.4; }
+    55%  { transform: scale(1.35); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes kouxSkeletonPulse {
+    0%, 100% { opacity: 0.48; }
+    50%      { opacity: 0.9; }
+  }
+  @keyframes kouxThreadFadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes kouxPopoverIn {
+    from { opacity: 0; transform: translateY(-5px) scale(0.96); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes kouxModalBackdropIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+  @keyframes kouxModalImgIn {
+    from { opacity: 0; transform: scale(0.92); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+  @keyframes kouxPaneSlideInRight {
+    from { opacity: 0.65; transform: translateX(26px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes kouxPaneSlideInLeft {
+    from { opacity: 0.65; transform: translateX(-20px); }
+    to   { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes kouxPillBounceIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.92); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .conv-row-new-enter {
+    animation: kouxConvNewEnter 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .conv-row-incoming-flash {
+    animation: kouxIncomingFlash 0.95s ease-out forwards;
+  }
+  .koux-badge-bump {
+    animation: kouxBadgeBump 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .koux-count-pop {
+    display: inline-block;
+    animation: kouxCountPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .koux-star-pop {
+    animation: kouxStarPop 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .msg-enter-in {
+    animation: kouxMsgInLeft 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .msg-enter-out {
+    animation: kouxMsgInRight 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .koux-status-pop {
+    display: inline-block;
+    animation: kouxStatusPop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .chat-thread-fade-in {
+    animation: kouxThreadFadeIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .koux-skel-bubble {
+    border-radius: 16px;
+    background: linear-gradient(90deg, rgba(148,163,184,0.18), rgba(148,163,184,0.32), rgba(148,163,184,0.18));
+    animation: kouxSkeletonPulse 1.15s ease-in-out infinite;
+  }
+  .dark .koux-skel-bubble {
+    background: linear-gradient(90deg, rgba(51,65,85,0.45), rgba(71,85,105,0.65), rgba(51,65,85,0.45));
+  }
+  .koux-popover-open {
+    transform-origin: top right;
+    animation: kouxPopoverIn 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  #chat-ctx-menu.koux-popover-open {
+    transform-origin: top left;
+  }
+  #chat-media-modal.koux-modal-open {
+    animation: kouxModalBackdropIn 0.16s ease both;
+  }
+  #chat-media-modal.koux-modal-open #chat-media-modal-img {
+    animation: kouxModalImgIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .pane-chat-mobile-enter {
+    animation: kouxPaneSlideInRight 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .pane-list-mobile-enter {
+    animation: kouxPaneSlideInLeft 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  #pane-contexto.koux-ctx-enter {
+    animation: kouxPaneSlideInRight 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  #chat-timeline-events {
+    transition: max-height 0.24s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease, margin 0.2s ease;
+    max-height: 60px;
+    opacity: 1;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  #chat-timeline-events.is-collapsed {
+    max-height: 0 !important;
+    opacity: 0 !important;
+    margin-top: 0 !important;
+    padding-bottom: 0 !important;
+    pointer-events: none;
+  }
+
+  /* Píldora flotante "↓ Nuevo mensaje" */
+  #chat-scroll-bottom-pill {
+    position: absolute;
+    right: 16px;
+    bottom: 14px;
+    z-index: 25;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 9999px;
+    background: #4f46e5;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    box-shadow: 0 8px 22px rgba(79, 70, 229, 0.38);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    cursor: pointer;
+    transition: transform 0.16s ease, background-color 0.16s ease;
+  }
+  #chat-scroll-bottom-pill:hover {
+    background: #4338ca;
+    transform: translateY(-1px);
+  }
+  #chat-scroll-bottom-pill:active {
+    transform: scale(0.95);
+  }
+  #chat-scroll-bottom-pill.is-hidden {
+    display: none !important;
+  }
+  #chat-scroll-bottom-pill.is-visible {
+    animation: kouxPillBounceIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  /* Feedback táctil en filtros y chips */
+  #btn-filtro-default, #btn-filtro-todos, #btn-filtro-no_leidos, #btn-filtro-en_curso, #btn-filtro-cerrados,
+  #chip-tipo-mensajes, #chip-tipo-comentarios,
+  [id^="chip-canal-"] {
+    transition: transform 0.12s ease, background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+  }
+  #btn-filtro-default:active, #btn-filtro-todos:active, #btn-filtro-no_leidos:active, #btn-filtro-en_curso:active, #btn-filtro-cerrados:active,
+  #chip-tipo-mensajes:active, #chip-tipo-comentarios:active,
+  [id^="chip-canal-"]:active {
+    transform: scale(0.95);
+  }
+
+  /* Espacio inferior para que el FAB de búsqueda no tape el último chat */
+  #lista-conversaciones {
+    padding-bottom: 68px;
+    transition: opacity 0.18s ease;
+  }
+
+  /* Botón flotante expandible de búsqueda (abajo a la izquierda del listado, desktop y móvil) */
+  #koux-fab-search-wrap {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    max-width: calc(100% - 24px);
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(203, 213, 225, 0.9);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14), 0 2px 6px rgba(15, 23, 42, 0.06);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    width: 44px;
+    height: 44px;
+    overflow: hidden;
+  }
+  .dark #koux-fab-search-wrap {
+    background: rgba(15, 23, 42, 0.95);
+    border-color: rgba(71, 85, 105, 0.85);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.28);
+  }
+  #koux-fab-search-wrap:hover {
+    border-color: rgba(99, 102, 241, 0.55);
+    box-shadow: 0 10px 28px rgba(79, 70, 229, 0.2), 0 2px 8px rgba(15, 23, 42, 0.08);
+  }
+  #koux-fab-search-wrap.is-expanded {
+    width: 340px;
+    border-color: #6366f1;
+    box-shadow: 0 12px 30px rgba(79, 70, 229, 0.22), 0 0 0 3px rgba(99, 102, 241, 0.14);
+  }
+  #btn-fab-search {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #4f46e5;
+    font-size: 14px;
+    cursor: pointer;
+    border-radius: 9999px;
+    transition: transform 0.14s ease, color 0.16s ease, background-color 0.16s ease;
+  }
+  .dark #btn-fab-search {
+    color: #818cf8;
+  }
+  #btn-fab-search:active {
+    transform: scale(0.9);
+  }
+  #fab-search-active-dot {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: #4f46e5;
+    box-shadow: 0 0 0 2px #ffffff;
+    display: none;
+  }
+  .dark #fab-search-active-dot {
+    box-shadow: 0 0 0 2px #0f172a;
+  }
+  #koux-fab-search-wrap.has-query:not(.is-expanded) #fab-search-active-dot {
+    display: block;
+  }
+  #fab-search-inner {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-right: 8px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-6px);
+    transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #koux-fab-search-wrap.is-expanded #fab-search-inner {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateX(0);
+    transition-delay: 0.06s;
+  }
+  #input-buscar {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    outline: none;
+    font-size: 12px;
+    font-weight: 500;
+    color: #0f172a;
+    padding: 6px 2px;
+  }
+  .dark #input-buscar {
+    color: #f1f5f9;
+  }
+  #input-buscar::placeholder {
+    color: #94a3b8;
+  }
+  .koux-fab-icon-btn {
+    width: 26px;
+    height: 26px;
+    flex: 0 0 26px;
+    border-radius: 9999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    color: #64748b;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+  }
+  .koux-fab-icon-btn:hover {
+    background: rgba(148, 163, 184, 0.2);
+    color: #0f172a;
+  }
+  .dark .koux-fab-icon-btn:hover {
+    color: #f8fafc;
+  }
+  .koux-fab-icon-btn:active {
+    transform: scale(0.9);
+  }
   .koux-search-progress {
     position: absolute;
-    left: 6px;
-    right: 6px;
-    bottom: -1px;
+    left: 14px;
+    right: 14px;
+    bottom: 0;
     height: 2px;
     border-radius: 9999px;
     overflow: hidden;
@@ -258,19 +586,37 @@
   .lista-search-anim .conv-row {
     animation: kouxListFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
-  #input-buscar, #input-buscar-mobile {
-    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
-  }
   @media (prefers-reduced-motion: reduce) {
     .conv-visto-badge.is-visto-confirmed,
     .conv-visto-badge.is-unread-pop,
+    .conv-row-new-enter,
+    .conv-row-incoming-flash,
+    .koux-badge-bump,
+    .koux-count-pop,
+    .koux-star-pop,
+    .msg-enter-in,
+    .msg-enter-out,
+    .koux-status-pop,
+    .chat-thread-fade-in,
+    .koux-skel-bubble,
+    .koux-popover-open,
+    #chat-media-modal.koux-modal-open,
+    #chat-media-modal.koux-modal-open #chat-media-modal-img,
+    .pane-chat-mobile-enter,
+    .pane-list-mobile-enter,
+    #pane-contexto.koux-ctx-enter,
+    #chat-scroll-bottom-pill.is-visible,
     .lista-search-anim .conv-row,
     .koux-search-progress::after {
       animation: none !important;
+      transition: none !important;
     }
     .conv-row.conv-row-exit {
       transition: opacity 0.12s ease !important;
       transform: none !important;
+    }
+    #koux-fab-search-wrap {
+      transition: none !important;
     }
   }
 </style>
@@ -278,22 +624,6 @@
 
     <!-- BARRA SUPERIOR DE FILTROS -->
     <div class="px-2.5 md:px-3 py-1.5 md:py-2 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-800 flex items-center gap-1.5 shrink-0 relative">
-        <!-- Lupita de búsqueda compacta (solo móvil, arriba a la izquierda) -->
-        <div class="md:hidden flex items-center gap-1 shrink-0 min-w-0" id="mobile-search-wrap">
-            <button type="button" onclick="toggleMobileSearch()" id="btn-mobile-search" title="Buscar conversaciones"
-                    class="w-8 h-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 flex items-center justify-center text-xs shrink-0 shadow-xs cursor-pointer">
-                <i class="fas fa-search"></i>
-            </button>
-            <div id="mobile-search-box" class="hidden flex items-center gap-1 min-w-0">
-                <input type="text" id="input-buscar-mobile" oninput="syncAndDebounceBuscar(this.value)" placeholder="Buscar..."
-                       class="w-36 sm:w-48 px-2.5 py-1 text-xs rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500">
-                <button type="button" onclick="closeMobileSearch()" title="Cerrar búsqueda"
-                        class="w-6 h-6 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center text-[11px] shrink-0 cursor-pointer">
-                    <i class="fas fa-times"></i>
-                </button>
-            </div>
-        </div>
-
         <div class="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
         <!-- Botón Default Activable/Desactivable -->
         <button type="button" onclick="toggleFiltroDefault()" id="btn-filtro-default"
@@ -376,21 +706,11 @@
     <div class="flex-1 flex overflow-hidden min-h-0">
 
         <!-- ═════════ COLUMNA 1: LISTA DE CONVERSACIONES ═════════ -->
-        <div class="w-full md:w-80 lg:w-96 flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 min-h-0 overflow-hidden" id="pane-conversaciones">
+        <div class="relative w-full md:w-80 lg:w-96 flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 min-h-0 overflow-hidden" id="pane-conversaciones">
             
-            <!-- Barra de búsqueda y filtro Mensajes / Comentarios (solo desktop; en móvil el buscador es la lupita superior y no se filtra por tipo) -->
+            <!-- Filtros Mensajes / Comentarios (solo desktop) + chips de canales -->
             <div class="px-2 py-1.5 md:p-3 border-b border-slate-100 dark:border-slate-800 space-y-0 md:space-y-2 bg-slate-50/40 shrink-0">
-                <div class="hidden md:grid md:grid-cols-2 gap-1.5 items-center">
-                    <div class="relative min-w-0">
-                        <i id="icon-buscar-desktop" class="fas fa-search absolute left-2.5 top-2 text-xs text-slate-400 dark:text-slate-500 transition-colors"></i>
-                        <input type="text" id="input-buscar" oninput="syncAndDebounceBuscar(this.value)" placeholder="Buscar..."
-                               class="w-full pl-7 pr-6 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
-                        <button type="button" id="btn-clear-buscar" onclick="limpiarBusqueda()" title="Limpiar búsqueda"
-                                class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 items-center justify-center text-[10px] cursor-pointer">
-                            <i class="fas fa-times"></i>
-                        </button>
-                        <div id="search-progress-desktop" class="koux-search-progress"></div>
-                    </div>
+                <div class="hidden md:block">
                     <div class="grid grid-cols-2 gap-1 bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-xl min-w-0">
                         <button type="button" id="chip-tipo-mensajes" onclick="setTipo('mensajes')"
                                 class="px-1.5 py-1 rounded-lg text-[11px] font-semibold transition truncate text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700 cursor-pointer">
@@ -445,6 +765,24 @@
                     <i class="fas fa-spinner fa-spin text-xl text-indigo-500 mb-2"></i>
                     <p>Cargando conversaciones...</p>
                 </div>
+            </div>
+
+            <!-- Botón flotante expandible de búsqueda (abajo a la izquierda, desktop y móvil) -->
+            <div id="koux-fab-search-wrap" onclick="event.stopPropagation()">
+                <button type="button" id="btn-fab-search" onclick="toggleFabSearch()" title="Buscar conversaciones (Ctrl+K o /)" aria-label="Buscar conversaciones">
+                    <i id="icon-buscar-fab" class="fas fa-search"></i>
+                    <span id="fab-search-active-dot"></span>
+                </button>
+                <div id="fab-search-inner">
+                    <input type="text" id="input-buscar" oninput="syncAndDebounceBuscar(this.value)" onkeydown="manejarTeclaBuscar(event)" placeholder="Buscar nombre, teléfono, mensaje..." autocomplete="off" spellcheck="false">
+                    <button type="button" id="btn-clear-buscar" onclick="limpiarBusqueda()" title="Limpiar búsqueda" class="koux-fab-icon-btn hidden">
+                        <i class="fas fa-times-circle"></i>
+                    </button>
+                    <button type="button" onclick="cerrarFabSearch(false)" title="Cerrar buscador" class="koux-fab-icon-btn">
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
+                </div>
+                <div id="search-progress-fab" class="koux-search-progress"></div>
             </div>
         </div>
 
@@ -588,9 +926,15 @@
                     <div id="chat-timeline-events" class="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5"></div>
                 </div>
 
-                <!-- Lista de Mensajes (Scrollable independiente) -->
-                <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3" id="chat-messages-container">
-                    <!-- Mensajes dinámicos -->
+                <!-- Lista de Mensajes (Scrollable independiente + píldora de nuevos mensajes) -->
+                <div class="relative flex-1 min-h-0 flex flex-col">
+                    <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3" id="chat-messages-container">
+                        <!-- Mensajes dinámicos -->
+                    </div>
+                    <button type="button" id="chat-scroll-bottom-pill" class="is-hidden" onclick="scrollChatToBottomSmooth()">
+                        <i class="fas fa-arrow-down text-[10px]"></i>
+                        <span id="chat-scroll-bottom-label">Nuevo mensaje</span>
+                    </button>
                 </div>
 
                 <!-- Caja de Redacción / Envío -->
@@ -862,7 +1206,48 @@
             cargarConversaciones(false, !isMobileView);
         }
         iniciarChatSSE();
+        initChatScrollPill();
+        bindGlobalChatShortcuts();
     });
+
+    function initChatScrollPill() {
+        var mc = document.getElementById('chat-messages-container');
+        if (!mc || mc.dataset.pillBound === '1') return;
+        mc.dataset.pillBound = '1';
+        mc.addEventListener('scroll', function() {
+            var nearBottom = mc.scrollHeight - mc.scrollTop <= mc.clientHeight + 130;
+            if (nearBottom && window.__kouxNewMsgsBelow > 0) {
+                ocultarPillNuevoMensaje();
+            }
+        }, { passive: true });
+    }
+
+    function bindGlobalChatShortcuts() {
+        if (window.__kouxChatGlobalKeysBound) return;
+        window.__kouxChatGlobalKeysBound = true;
+        document.addEventListener('keydown', function(e) {
+            var fabWrap = document.getElementById('koux-fab-search-wrap');
+            if (!fabWrap) return;
+            var tag = (e.target && e.target.tagName || '').toLowerCase();
+            var isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
+            if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
+                e.preventDefault();
+                abrirFabSearch();
+                return;
+            }
+            if (e.key === '/' && !isTyping && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                e.preventDefault();
+                abrirFabSearch();
+            }
+        });
+        document.addEventListener('click', function() {
+            var wrap = document.getElementById('koux-fab-search-wrap');
+            var inp = document.getElementById('input-buscar');
+            if (wrap && wrap.classList.contains('is-expanded') && (!inp || !inp.value.trim())) {
+                cerrarFabSearch(false);
+            }
+        });
+    }
 
     function iniciarChatSSE() {
         if (chatEventSource) {
@@ -875,9 +1260,12 @@
                 const payload = JSON.parse(ev.data || '{}');
                 cargarConversaciones(true, false);
                 if (conversacionActivaId && (!payload.conversacion_id || payload.conversacion_id === conversacionActivaId)) {
-                    // Si cambió el estado de envío (pendiente -> enviado/fallido), recargar completo para actualizar íconos
-                    const esStatusUpdate = payload.kind === 'msg_status';
-                    cargarMensajes(conversacionActivaId, false, !esStatusUpdate);
+                    if (payload.kind === 'msg_status') {
+                        // Patch in-place solo de los íconos de estado (sin re-renderizar todo el hilo)
+                        refrescarEstadoMensajes(conversacionActivaId);
+                    } else {
+                        cargarMensajes(conversacionActivaId, false, true);
+                    }
                 }
             } catch (e) {}
         });
@@ -887,6 +1275,7 @@
     function setFiltro(nuevoFiltro) {
         filtroActual = nuevoFiltro;
         actualizarBotonesFiltro();
+        window.__kouxSearchJustChanged = true;
         cargarConversaciones();
     }
 
@@ -894,62 +1283,69 @@
         setFiltro(filtroActual === 'default' ? 'todos' : 'default');
     }
 
-    function toggleMobileSearch() {
-        const box = document.getElementById('mobile-search-box');
-        const btn = document.getElementById('btn-mobile-search');
-        const inp = document.getElementById('input-buscar-mobile');
-        if (!box) return;
-        const abriendo = box.classList.contains('hidden');
-        if (abriendo) {
-            box.classList.remove('hidden');
-            if (btn) btn.classList.add('text-indigo-600', 'border-indigo-300');
-            setTimeout(() => { if (inp) inp.focus(); }, 20);
+    function abrirFabSearch() {
+        var wrap = document.getElementById('koux-fab-search-wrap');
+        var inp = document.getElementById('input-buscar');
+        if (!wrap) return;
+        wrap.classList.add('is-expanded');
+        setTimeout(function() { if (inp) inp.focus(); }, 60);
+    }
+
+    function cerrarFabSearch(limpiarSiTieneTexto) {
+        var wrap = document.getElementById('koux-fab-search-wrap');
+        var inp = document.getElementById('input-buscar');
+        if (!wrap) return;
+        if (limpiarSiTieneTexto && inp && inp.value) {
+            limpiarBusqueda();
+        }
+        wrap.classList.remove('is-expanded');
+        if (inp) inp.blur();
+    }
+
+    function toggleFabSearch() {
+        var wrap = document.getElementById('koux-fab-search-wrap');
+        if (!wrap) return;
+        if (wrap.classList.contains('is-expanded')) {
+            cerrarFabSearch(false);
         } else {
-            closeMobileSearch();
+            abrirFabSearch();
         }
     }
 
-    function closeMobileSearch() {
-        const box = document.getElementById('mobile-search-box');
-        const btn = document.getElementById('btn-mobile-search');
-        const inp = document.getElementById('input-buscar-mobile');
-        const desk = document.getElementById('input-buscar');
-        if (box) box.classList.add('hidden');
-        if (btn) btn.classList.remove('text-indigo-600', 'border-indigo-300');
-        if ((inp && inp.value) || (desk && desk.value)) {
-            if (inp) inp.value = '';
-            if (desk) desk.value = '';
-            busquedaActual = '';
-            cargarConversaciones();
+    function manejarTeclaBuscar(e) {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            var inp = document.getElementById('input-buscar');
+            if (inp && inp.value.trim()) {
+                limpiarBusqueda();
+            } else {
+                cerrarFabSearch(false);
+            }
         }
     }
 
     function setSearchVisualState(active) {
-        var iconD = document.getElementById('icon-buscar-desktop');
-        var progD = document.getElementById('search-progress-desktop');
+        var iconF = document.getElementById('icon-buscar-fab');
+        var progF = document.getElementById('search-progress-fab');
         var listEl = document.getElementById('lista-conversaciones');
-        if (iconD) {
-            iconD.className = active
-                ? 'fas fa-circle-notch fa-spin absolute left-2.5 top-2 text-xs text-indigo-500 transition-colors'
-                : 'fas fa-search absolute left-2.5 top-2 text-xs text-slate-400 dark:text-slate-500 transition-colors';
+        if (iconF) {
+            iconF.className = active ? 'fas fa-circle-notch fa-spin' : 'fas fa-search';
         }
-        if (progD) progD.classList.toggle('is-active', !!active);
-        if (listEl) listEl.style.opacity = active ? '0.68' : '';
+        if (progF) progF.classList.toggle('is-active', !!active);
+        if (listEl) listEl.style.opacity = active ? '0.7' : '';
     }
 
     function updateClearSearchButton(val) {
         var btn = document.getElementById('btn-clear-buscar');
-        if (!btn) return;
+        var wrap = document.getElementById('koux-fab-search-wrap');
         var hasVal = String(val || '').trim().length > 0;
-        btn.classList.toggle('hidden', !hasVal);
-        btn.classList.toggle('flex', hasVal);
+        if (btn) btn.classList.toggle('hidden', !hasVal);
+        if (wrap) wrap.classList.toggle('has-query', hasVal);
     }
 
     function limpiarBusqueda() {
-        const desk = document.getElementById('input-buscar');
-        const mob = document.getElementById('input-buscar-mobile');
-        if (desk) desk.value = '';
-        if (mob) mob.value = '';
+        var inp = document.getElementById('input-buscar');
+        if (inp) { inp.value = ''; inp.focus(); }
         updateClearSearchButton('');
         clearTimeout(debounceTimer);
         busquedaActual = '';
@@ -958,10 +1354,6 @@
     }
 
     function syncAndDebounceBuscar(val) {
-        const desk = document.getElementById('input-buscar');
-        const mob = document.getElementById('input-buscar-mobile');
-        if (desk && desk.value !== val) desk.value = val;
-        if (mob && mob.value !== val) mob.value = val;
         updateClearSearchButton(val);
         setSearchVisualState(true);
         clearTimeout(debounceTimer);
@@ -969,7 +1361,7 @@
             busquedaActual = String(val || '').trim();
             window.__kouxSearchJustChanged = true;
             cargarConversaciones(true, false);
-        }, 260);
+        }, 240);
     }
 
     function setCanal(nuevoCanal) {
@@ -1030,10 +1422,18 @@
     }
 
     function debounceBuscar() {
-        const desk = document.getElementById('input-buscar');
-        const mob = document.getElementById('input-buscar-mobile');
-        const val = (desk && desk.value) || (mob && mob.value) || '';
-        syncAndDebounceBuscar(val);
+        const inp = document.getElementById('input-buscar');
+        syncAndDebounceBuscar((inp && inp.value) || '');
+    }
+
+    function setBadgeCountWithPop(el, newText) {
+        if (!el) return;
+        var txt = String(newText);
+        if (el.textContent === txt) return;
+        el.textContent = txt;
+        el.classList.remove('koux-count-pop');
+        void el.offsetWidth;
+        el.classList.add('koux-count-pop');
     }
 
     // ── CARGAR CONVERSACIONES (API incremental + apertura automática) ──
@@ -1074,10 +1474,10 @@
             }
 
             if (data.counts) {
-                document.getElementById('badge-count-default').textContent = data.counts.default || 0;
-                document.getElementById('badge-count-todos').textContent = `(${data.counts.todos || 0})`;
-                document.getElementById('badge-count-no_leidos').textContent = `(${data.counts.no_leidos || 0})`;
-                document.getElementById('badge-count-en_curso').textContent = `(${data.counts.en_curso || 0})`;
+                setBadgeCountWithPop(document.getElementById('badge-count-default'), data.counts.default || 0);
+                setBadgeCountWithPop(document.getElementById('badge-count-todos'), `(${data.counts.todos || 0})`);
+                setBadgeCountWithPop(document.getElementById('badge-count-no_leidos'), `(${data.counts.no_leidos || 0})`);
+                setBadgeCountWithPop(document.getElementById('badge-count-en_curso'), `(${data.counts.en_curso || 0})`);
             }
 
             // Si entramos en 'default' y está vacío pero existen conversaciones en 'todos', cambiar automáticamente
@@ -1122,8 +1522,220 @@
         }
     }
 
+    function computeConvMeta(c) {
+        const esActiva = (c.id === conversacionActivaId);
+        const canalColor = getCanalColor(c.canal);
+        const esReclamo = (c.canal === 'ml_reclamo');
+        const esMl = (c.canal === 'ml_pregunta' || c.canal === 'ml_orden' || c.canal === 'ml_reclamo');
+        const canalRgb = canalColor.rgb || '100,116,139';
+        const canalHex = canalColor.hex || '#64748b';
+        const rowStyle = esReclamo
+            ? (esActiva
+                ? `border-left: 4px solid #eab308; box-shadow: inset 2px 0 0 #e11d48; background: linear-gradient(90deg, rgba(225,29,72, 0.22) 0%, rgba(234,179,8, 0.10) 55%, rgba(225,29,72, 0.03) 100%);`
+                : `border-left: 4px solid #eab308; box-shadow: inset 2px 0 0 #e11d48; background: linear-gradient(90deg, rgba(225,29,72, 0.09) 0%, rgba(234,179,8, 0.03) 45%, transparent 100%);`)
+            : (esActiva
+                ? `border-left: 4px solid ${canalHex}; background: linear-gradient(90deg, rgba(${canalRgb}, 0.24) 0%, rgba(${canalRgb}, 0.10) 55%, rgba(${canalRgb}, 0.03) 100%);`
+                : `border-left: 4px solid ${canalHex}; background: linear-gradient(90deg, rgba(${canalRgb}, 0.10) 0%, rgba(${canalRgb}, 0.025) 45%, transparent 100%);`);
+        const displayNombre = esMl
+            ? (c.ml_buyer_name || c.cliente_nombre || c.nombre_contacto || 'Comprador ML')
+            : (c.nombre_contacto || 'Contacto');
+        const mlNick = (esMl && c.ml_buyer_nickname) ? `@${c.ml_buyer_nickname}` : '';
+        const pubTitle = esMl ? (c.ml_item_title || '') : '';
+        const line2Text = (pubTitle && !c.ultimo_mensaje_texto)
+            ? pubTitle
+            : (pubTitle ? `${pubTitle} — ${c.ultimo_mensaje_texto}` : (c.ultimo_mensaje_texto || 'Sin mensajes'));
+        const avatarKey = esReclamo ? (c.ml_item_image || 'R') : (c.avatar_url || '');
+        const unreadCount = c.no_leido ? (c.cantidad_no_leidos || 1) : 0;
+        return { esActiva, canalColor, esReclamo, esMl, rowStyle, displayNombre, mlNick, line2Text, avatarKey, unreadCount };
+    }
+
+    function buildAvatarHtml(c, meta) {
+        if (meta.esReclamo) {
+            if (c.ml_item_image) {
+                return `
+                    <div class="relative shrink-0">
+                        <img src="${escapeHtml(c.ml_item_image)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+                             onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
+                             class="w-9 h-9 rounded-xl object-cover border border-rose-300 bg-slate-200 dark:bg-slate-700 shadow-xs">
+                        <div style="display:none" class="w-9 h-9 rounded-xl bg-rose-600 text-white items-center justify-center font-black text-sm shadow-xs shrink-0">
+                            R
+                        </div>
+                    </div>`;
+            }
+            return `
+                <div class="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center font-black text-sm shadow-xs shrink-0">
+                    R
+                </div>`;
+        }
+        return `
+            <div class="relative shrink-0">
+                ${c.avatar_url
+                    ? `<img src="${escapeHtml(c.avatar_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+                            onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
+                            class="w-9 h-9 rounded-xl object-cover bg-slate-200 dark:bg-slate-700">
+                       <div style="display:none" class="w-9 h-9 rounded-xl items-center justify-center font-bold text-white text-xs ${meta.canalColor.bg}">
+                            ${(meta.displayNombre || 'U')[0].toUpperCase()}
+                       </div>`
+                    : `<div class="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-white text-xs ${meta.canalColor.bg}">
+                            ${(meta.displayNombre || 'U')[0].toUpperCase()}
+                       </div>`
+                }
+            </div>`;
+    }
+
+    function buildConvRowHtml(c) {
+        const meta = computeConvMeta(c);
+        const rowCls = meta.esActiva ? 'shadow-inner' : '';
+        return `
+            <div data-conv-id="${c.id}"
+                 data-no-leido="${c.no_leido ? 1 : 0}"
+                 data-unread-count="${meta.unreadCount}"
+                 data-en-curso="${c.marcado_en_curso ? 1 : 0}"
+                 data-estado="${escapeHtml(c.estado || '')}"
+                 data-last-ts="${escapeHtml(c.fecha_ultimo_mensaje || '')}"
+                 data-last-text="${escapeHtml(meta.line2Text)}"
+                 data-avatar-key="${escapeHtml(meta.avatarKey)}"
+                 data-pedido-id="${c.pedido_id ? c.pedido_id : ''}"
+                 data-active="${meta.esActiva ? 1 : 0}"
+                 onclick="seleccionarConversacion(${c.id})"
+                 oncontextmenu="abrirMenuVincularPedido(event, ${c.id}, ${JSON.stringify(meta.displayNombre).replace(/"/g, '&quot;')}, ${c.pedido_id ? c.pedido_id : 'null'})"
+                 style="${meta.rowStyle}"
+                 class="conv-row px-3 py-2 flex items-center gap-2.5 cursor-pointer relative hover:brightness-[0.97] dark:hover:brightness-110 ${rowCls}">
+                <div class="conv-avatar-slot shrink-0">${buildAvatarHtml(c, meta)}</div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between gap-1.5 leading-tight">
+                        <div class="min-w-0 flex items-baseline gap-1">
+                            <h4 class="conv-title text-xs font-bold truncate ${c.no_leido ? 'text-slate-900 dark:text-slate-100 font-black' : 'text-slate-700 dark:text-slate-200'}">
+                                ${escapeHtml(meta.displayNombre)}
+                            </h4>
+                            ${meta.mlNick ? `<span class="conv-ml-nick text-[10px] text-slate-400 dark:text-slate-500 truncate shrink-0 max-w-[85px]">${escapeHtml(meta.mlNick)}</span>` : ''}
+                        </div>
+                        <span class="conv-pedido-slot shrink-0">${c.pedido_id ? `<span class="px-1 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[9px] font-bold">#${c.pedido_id}</span>` : ''}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-1.5 mt-0.5 leading-tight">
+                        <p class="conv-preview flex-1 min-w-0 text-[11px] truncate ${c.no_leido ? 'text-slate-800 dark:text-slate-100 font-semibold' : 'text-slate-500 dark:text-slate-400'}">
+                            ${escapeHtml(meta.line2Text)}
+                        </p>
+                        <button type="button" onclick="event.stopPropagation(); toggleEnCursoItem(${c.id})"
+                                data-star-btn="${c.id}"
+                                title="${c.marcado_en_curso ? 'Quitar marca En Curso' : 'Marcar En Curso'}"
+                                class="conv-star-btn shrink-0 text-[11px] px-1 py-0.5 transition cursor-pointer ${c.marcado_en_curso ? 'text-amber-500 hover:text-amber-600' : 'text-slate-300 dark:text-slate-600 hover:text-amber-400'}">
+                            <i class="${c.marcado_en_curso ? 'fas fa-star' : 'far fa-star'}"></i>
+                        </button>
+                    </div>
+                </div>
+                <button type="button"
+                        onclick="event.stopPropagation(); marcarConversacionVista(${c.id}, true)"
+                        data-visto-btn="${c.id}"
+                        data-no-leido="${c.no_leido ? 1 : 0}"
+                        title="${c.no_leido ? 'Marcar como visto' : 'Visto (click para marcar no leído)'}"
+                        aria-label="${c.no_leido ? 'Marcar conversación como vista' : 'Marcar conversación como no leída'}"
+                        class="conv-visto-zone shrink-0 flex flex-col items-end justify-center gap-1 cursor-pointer">
+                    <span class="conv-visto-time text-[10px] leading-none whitespace-nowrap ${c.no_leido ? 'text-blue-600 dark:text-blue-400 font-bold' : 'text-slate-400 dark:text-slate-500'}">${escapeHtml(c.fecha_ultimo_mensaje || '')}</span>
+                    <span class="conv-visto-badge inline-flex items-center justify-center leading-none ${c.no_leido ? 'min-w-[19px] h-[19px] px-1.5 rounded-full text-[9px] font-black bg-blue-600 text-white shadow-xs' : 'w-[19px] h-[19px] rounded-full text-[10px] text-sky-500/80'}">
+                        ${c.no_leido ? meta.unreadCount : '<i class="fas fa-check-double"></i>'}
+                    </span>
+                </button>
+            </div>`;
+    }
+
+    function updateConvRowInPlace(rowEl, c) {
+        const meta = computeConvMeta(c);
+        const prevUnread = parseInt(rowEl.getAttribute('data-unread-count') || '0', 10) || 0;
+        const prevText = rowEl.getAttribute('data-last-text') || '';
+        const prevTs = rowEl.getAttribute('data-last-ts') || '';
+        const prevAvatar = rowEl.getAttribute('data-avatar-key') || '';
+        const prevPedido = rowEl.getAttribute('data-pedido-id') || '';
+        const prevActive = rowEl.getAttribute('data-active') === '1';
+
+        const isNewIncoming = (meta.unreadCount > prevUnread)
+            || (c.no_leido && (meta.line2Text !== prevText || (c.fecha_ultimo_mensaje || '') !== prevTs));
+
+        rowEl.setAttribute('data-no-leido', c.no_leido ? '1' : '0');
+        rowEl.setAttribute('data-unread-count', String(meta.unreadCount));
+        rowEl.setAttribute('data-en-curso', c.marcado_en_curso ? '1' : '0');
+        rowEl.setAttribute('data-estado', c.estado || '');
+        rowEl.setAttribute('data-last-ts', c.fecha_ultimo_mensaje || '');
+        rowEl.setAttribute('data-last-text', meta.line2Text);
+        rowEl.setAttribute('data-avatar-key', meta.avatarKey);
+        rowEl.setAttribute('data-pedido-id', c.pedido_id ? String(c.pedido_id) : '');
+        rowEl.setAttribute('data-active', meta.esActiva ? '1' : '0');
+        rowEl.setAttribute('oncontextmenu', `abrirMenuVincularPedido(event, ${c.id}, ${JSON.stringify(meta.displayNombre).replace(/"/g, '&quot;')}, ${c.pedido_id ? c.pedido_id : 'null'})`);
+
+        if (prevActive !== meta.esActiva || rowEl.style.borderLeftColor === '') {
+            rowEl.setAttribute('style', meta.rowStyle);
+            rowEl.classList.toggle('shadow-inner', meta.esActiva);
+        }
+
+        if (prevAvatar !== meta.avatarKey) {
+            const avSlot = rowEl.querySelector('.conv-avatar-slot');
+            if (avSlot) avSlot.innerHTML = buildAvatarHtml(c, meta);
+        }
+
+        const titleEl = rowEl.querySelector('.conv-title');
+        if (titleEl) {
+            if (titleEl.textContent.trim() !== meta.displayNombre) titleEl.textContent = meta.displayNombre;
+            titleEl.className = `conv-title text-xs font-bold truncate ${c.no_leido ? 'text-slate-900 dark:text-slate-100 font-black' : 'text-slate-700 dark:text-slate-200'}`;
+        }
+
+        if (prevPedido !== (c.pedido_id ? String(c.pedido_id) : '')) {
+            const pedSlot = rowEl.querySelector('.conv-pedido-slot');
+            if (pedSlot) {
+                pedSlot.innerHTML = c.pedido_id ? `<span class="px-1 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[9px] font-bold">#${c.pedido_id}</span>` : '';
+            }
+        }
+
+        const prevEl = rowEl.querySelector('.conv-preview');
+        if (prevEl) {
+            if (prevEl.textContent.trim() !== meta.line2Text) prevEl.textContent = meta.line2Text;
+            prevEl.className = `conv-preview flex-1 min-w-0 text-[11px] truncate ${c.no_leido ? 'text-slate-800 dark:text-slate-100 font-semibold' : 'text-slate-500 dark:text-slate-400'}`;
+        }
+
+        const starBtn = rowEl.querySelector('.conv-star-btn');
+        if (starBtn) {
+            starBtn.title = c.marcado_en_curso ? 'Quitar marca En Curso' : 'Marcar En Curso';
+            starBtn.className = `conv-star-btn shrink-0 text-[11px] px-1 py-0.5 transition cursor-pointer ${c.marcado_en_curso ? 'text-amber-500 hover:text-amber-600' : 'text-slate-300 dark:text-slate-600 hover:text-amber-400'}`;
+            const starIcon = starBtn.querySelector('i');
+            if (starIcon) starIcon.className = c.marcado_en_curso ? 'fas fa-star' : 'far fa-star';
+        }
+
+        const btnEl = rowEl.querySelector('.conv-visto-zone');
+        if (btnEl) {
+            btnEl.setAttribute('data-no-leido', c.no_leido ? '1' : '0');
+            btnEl.title = c.no_leido ? 'Marcar como visto' : 'Visto (click para marcar no leído)';
+            btnEl.setAttribute('aria-label', c.no_leido ? 'Marcar conversación como vista' : 'Marcar conversación como no leída');
+            const timeEl = btnEl.querySelector('.conv-visto-time');
+            if (timeEl) {
+                timeEl.textContent = c.fecha_ultimo_mensaje || '';
+                timeEl.className = `conv-visto-time text-[10px] leading-none whitespace-nowrap ${c.no_leido ? 'text-blue-600 dark:text-blue-400 font-bold' : 'text-slate-400 dark:text-slate-500'}`;
+            }
+            const badgeEl = btnEl.querySelector('.conv-visto-badge');
+            if (badgeEl) {
+                badgeEl.className = `conv-visto-badge inline-flex items-center justify-center leading-none ${c.no_leido ? 'min-w-[19px] h-[19px] px-1.5 rounded-full text-[9px] font-black bg-blue-600 text-white shadow-xs' : 'w-[19px] h-[19px] rounded-full text-[10px] text-sky-500/80'}`;
+                if (c.no_leido) {
+                    badgeEl.textContent = String(meta.unreadCount);
+                } else {
+                    badgeEl.innerHTML = '<i class="fas fa-check-double"></i>';
+                }
+                if (isNewIncoming) {
+                    badgeEl.classList.remove('koux-badge-bump');
+                    void badgeEl.offsetWidth;
+                    badgeEl.classList.add('koux-badge-bump');
+                }
+            }
+        }
+
+        if (isNewIncoming) {
+            rowEl.classList.remove('conv-row-incoming-flash');
+            void rowEl.offsetWidth;
+            rowEl.classList.add('conv-row-incoming-flash');
+            setTimeout(function() { rowEl.classList.remove('conv-row-incoming-flash'); }, 1000);
+        }
+    }
+
     function renderConversaciones(conversaciones) {
         const container = document.getElementById('lista-conversaciones');
+        if (!container) return;
         let lista = Array.isArray(conversaciones) ? conversaciones : [];
         if (window.innerWidth >= 768) {
             if (tipoActual === 'comentarios') {
@@ -1139,132 +1751,104 @@
                 mensajeVacio = "¡Todo al día! No tienes mensajes sin leer ni marcados como en curso.";
             }
             container.innerHTML = `
-                <div class="p-8 text-center text-slate-400 dark:text-slate-500 text-xs flex flex-col items-center">
+                <div class="p-8 text-center text-slate-400 dark:text-slate-500 text-xs flex flex-col items-center chat-thread-fade-in">
                     <i class="fas fa-check-circle text-3xl text-emerald-400 mb-2"></i>
                     <p class="font-medium text-slate-600 dark:text-slate-300">${mensajeVacio}</p>
-                    ${filtroActual === 'default' ? '<button onclick="setFiltro(\'todos\')" class="mt-3 px-3 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-bold rounded-lg">Ver todas las conversaciones</button>' : ''}
+                    ${filtroActual === 'default' ? '<button onclick="setFiltro(\'todos\')" class="mt-3 px-3 py-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 font-bold rounded-lg cursor-pointer">Ver todas las conversaciones</button>' : ''}
                 </div>`;
             return;
         }
 
-        container.innerHTML = conversaciones.map(c => {
-            const esActiva = (c.id === conversacionActivaId);
-            const canalColor = getCanalColor(c.canal);
-            const canalIcon = getCanalIcon(c.canal);
-            const esReclamo = (c.canal === 'ml_reclamo');
-            const esMl = (c.canal === 'ml_pregunta' || c.canal === 'ml_orden' || c.canal === 'ml_reclamo');
-            const canalRgb = canalColor.rgb || '100,116,139';
-            const canalHex = canalColor.hex || '#64748b';
-            const rowStyle = esReclamo
-                ? (esActiva
-                    ? `border-left: 4px solid #eab308; box-shadow: inset 2px 0 0 #e11d48; background: linear-gradient(90deg, rgba(225,29,72, 0.22) 0%, rgba(234,179,8, 0.10) 55%, rgba(225,29,72, 0.03) 100%);`
-                    : `border-left: 4px solid #eab308; box-shadow: inset 2px 0 0 #e11d48; background: linear-gradient(90deg, rgba(225,29,72, 0.09) 0%, rgba(234,179,8, 0.03) 45%, transparent 100%);`)
-                : (esActiva
-                    ? `border-left: 4px solid ${canalHex}; background: linear-gradient(90deg, rgba(${canalRgb}, 0.24) 0%, rgba(${canalRgb}, 0.10) 55%, rgba(${canalRgb}, 0.03) 100%);`
-                    : `border-left: 4px solid ${canalHex}; background: linear-gradient(90deg, rgba(${canalRgb}, 0.10) 0%, rgba(${canalRgb}, 0.025) 45%, transparent 100%);`);
-            const rowCls = esActiva ? 'shadow-inner' : '';
+        const existingRows = container.querySelectorAll(':scope > .conv-row');
+        const canDiff = existingRows.length > 0 && !container.classList.contains('lista-search-anim');
 
-            const displayNombre = esMl
-                ? (c.ml_buyer_name || c.cliente_nombre || c.nombre_contacto || 'Comprador ML')
-                : (c.nombre_contacto || 'Contacto');
-            const mlNick = (esMl && c.ml_buyer_nickname) ? `@${c.ml_buyer_nickname}` : '';
-            const pubTitle = esMl ? (c.ml_item_title || '') : '';
+        if (!canDiff) {
+            container.innerHTML = conversaciones.map(buildConvRowHtml).join('');
+            return;
+        }
 
-            // Avatar: para ml_reclamo mostrar foto de la campera/publicación si existe, si no Squircle rojo limpio con "R"
-            let avatarHtml = '';
-            const mlImg = c.ml_item_image || '';
-            if (esReclamo) {
-                if (mlImg) {
-                    avatarHtml = `
-                        <div class="relative shrink-0">
-                            <img src="${escapeHtml(mlImg)}" alt="" loading="lazy" referrerpolicy="no-referrer"
-                                 onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
-                                 class="w-9 h-9 rounded-xl object-cover border border-rose-300 bg-slate-200 dark:bg-slate-700 shadow-xs">
-                            <div style="display:none" class="w-9 h-9 rounded-xl bg-rose-600 text-white items-center justify-center font-black text-sm shadow-xs shrink-0">
-                                R
-                            </div>
-                        </div>`;
-                } else {
-                    avatarHtml = `
-                        <div class="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center font-black text-sm shadow-xs shrink-0">
-                            R
-                        </div>`;
-                }
-            } else {
-                avatarHtml = `
-                    <div class="relative shrink-0">
-                        ${c.avatar_url
-                            ? `<img src="${escapeHtml(c.avatar_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"
-                                    onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
-                                    class="w-9 h-9 rounded-xl object-cover bg-slate-200 dark:bg-slate-700">
-                               <div style="display:none" class="w-9 h-9 rounded-xl items-center justify-center font-bold text-white text-xs ${canalColor.bg}">
-                                    ${(displayNombre || 'U')[0].toUpperCase()}
-                               </div>`
-                            : `<div class="w-9 h-9 rounded-xl flex items-center justify-center font-bold text-white text-xs ${canalColor.bg}">
-                                    ${(displayNombre || 'U')[0].toUpperCase()}
-                               </div>`
-                        }
-                    </div>`;
+        // FLIP — First: guardar posición Y de cada fila actual antes de tocar el DOM
+        const existingMap = new Map();
+        const prevTops = new Map();
+        existingRows.forEach(function(el) {
+            const idStr = el.getAttribute('data-conv-id');
+            if (idStr) {
+                existingMap.set(idStr, el);
+                prevTops.set(idStr, el.getBoundingClientRect().top);
             }
+        });
 
-            const line2Text = (pubTitle && !c.ultimo_mensaje_texto)
-                ? pubTitle
-                : (pubTitle ? `${pubTitle} — ${c.ultimo_mensaje_texto}` : (c.ultimo_mensaje_texto || 'Sin mensajes'));
+        const nextIds = new Set();
+        const orderedNodes = [];
+        const newNodes = [];
 
-            return `
-                <div data-conv-id="${c.id}"
-                     data-no-leido="${c.no_leido ? 1 : 0}"
-                     data-en-curso="${c.marcado_en_curso ? 1 : 0}"
-                     data-estado="${escapeHtml(c.estado || '')}"
-                     onclick="seleccionarConversacion(${c.id})"
-                     oncontextmenu="abrirMenuVincularPedido(event, ${c.id}, ${JSON.stringify(displayNombre).replace(/"/g, '&quot;')}, ${c.pedido_id ? c.pedido_id : 'null'})"
-                     style="${rowStyle}"
-                     class="conv-row px-3 py-2 flex items-center gap-2.5 cursor-pointer relative hover:brightness-[0.97] dark:hover:brightness-110 ${rowCls}">
-                    
-                    <!-- Avatar -->
-                    <div class="shrink-0">${avatarHtml}</div>
+        conversaciones.forEach(function(c) {
+            const idStr = String(c.id);
+            nextIds.add(idStr);
+            const ex = existingMap.get(idStr);
+            if (ex) {
+                updateConvRowInPlace(ex, c);
+                orderedNodes.push(ex);
+            } else {
+                const tmp = document.createElement('div');
+                tmp.innerHTML = buildConvRowHtml(c).trim();
+                const node = tmp.firstElementChild;
+                if (node) {
+                    node.classList.add('conv-row-new-enter');
+                    setTimeout(function() { node.classList.remove('conv-row-new-enter'); }, 500);
+                    orderedNodes.push(node);
+                    newNodes.push(node);
+                }
+            }
+        });
 
-                    <!-- Datos del chat (2 renglones compactos) -->
-                    <div class="flex-1 min-w-0">
-                        <!-- Renglón 1: Nombre + @nick + #pedido -->
-                        <div class="flex items-center justify-between gap-1.5 leading-tight">
-                            <div class="min-w-0 flex items-baseline gap-1">
-                                <h4 class="conv-title text-xs font-bold truncate ${c.no_leido ? 'text-slate-900 dark:text-slate-100 font-black' : 'text-slate-700 dark:text-slate-200'}">
-                                    ${escapeHtml(displayNombre)}
-                                </h4>
-                                ${mlNick ? `<span class="text-[10px] text-slate-400 dark:text-slate-500 truncate shrink-0 max-w-[85px]">${escapeHtml(mlNick)}</span>` : ''}
-                            </div>
-                            ${c.pedido_id ? `<span class="px-1 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[9px] font-bold shrink-0">#${c.pedido_id}</span>` : ''}
-                        </div>
+        // Quitar filas que ya no pertenecen (salvo si están animando salida por visto)
+        existingMap.forEach(function(el, idStr) {
+            const idNum = parseInt(idStr, 10);
+            const isProtected = window.__kouxAnimatingVisto && window.__kouxAnimatingVisto.has(idNum);
+            if (!nextIds.has(idStr) && !isProtected) {
+                el.remove();
+            }
+        });
 
-                        <!-- Renglón 2: Último mensaje + estrella -->
-                        <div class="flex items-center justify-between gap-1.5 mt-0.5 leading-tight">
-                            <p class="conv-preview flex-1 min-w-0 text-[11px] truncate ${c.no_leido ? 'text-slate-800 dark:text-slate-100 font-semibold' : 'text-slate-500 dark:text-slate-400'}">
-                                ${escapeHtml(line2Text)}
-                            </p>
-                            <button type="button" onclick="event.stopPropagation(); toggleEnCursoItem(${c.id})"
-                                    title="${c.marcado_en_curso ? 'Quitar marca En Curso' : 'Marcar En Curso'}"
-                                    class="shrink-0 text-[11px] px-1 py-0.5 transition cursor-pointer ${c.marcado_en_curso ? 'text-amber-500 hover:text-amber-600' : 'text-slate-300 dark:text-slate-600 hover:text-amber-400'}">
-                                <i class="${c.marcado_en_curso ? 'fas fa-star' : 'far fa-star'}"></i>
-                            </button>
-                        </div>
-                    </div>
+        // Reordenar DOM con mínimo movimiento
+        orderedNodes.forEach(function(node, idx) {
+            const curAtIdx = container.children[idx];
+            if (curAtIdx !== node) {
+                container.insertBefore(node, curAtIdx || null);
+            }
+        });
 
-                    <!-- Horario + Badge/Check = Botón único de Marcar Visto -->
-                    <button type="button"
-                            onclick="event.stopPropagation(); marcarConversacionVista(${c.id}, true)"
-                            data-visto-btn="${c.id}"
-                            data-no-leido="${c.no_leido ? 1 : 0}"
-                            title="${c.no_leido ? 'Marcar como visto' : 'Visto (click para marcar no leído)'}"
-                            aria-label="${c.no_leido ? 'Marcar conversación como vista' : 'Marcar conversación como no leída'}"
-                            class="conv-visto-zone shrink-0 flex flex-col items-end justify-center gap-1 cursor-pointer">
-                        <span class="conv-visto-time text-[10px] leading-none whitespace-nowrap ${c.no_leido ? 'text-blue-600 dark:text-blue-400 font-bold' : 'text-slate-400 dark:text-slate-500'}">${c.fecha_ultimo_mensaje}</span>
-                        <span class="conv-visto-badge inline-flex items-center justify-center leading-none ${c.no_leido ? 'min-w-[19px] h-[19px] px-1.5 rounded-full text-[9px] font-black bg-blue-600 text-white shadow-xs' : 'w-[19px] h-[19px] rounded-full text-[10px] text-sky-500/80'}">
-                            ${c.no_leido ? (c.cantidad_no_leidos || 1) : '<i class="fas fa-check-double"></i>'}
-                        </span>
-                    </button>
-                </div>`;
-        }).join('');
+        // FLIP — Last, Invert, Play: animar filas que cambiaron de posición vertical
+        const movedNodes = [];
+        orderedNodes.forEach(function(node) {
+            const idStr = node.getAttribute('data-conv-id');
+            if (!idStr || !prevTops.has(idStr)) return;
+            const prevTop = prevTops.get(idStr);
+            const newTop = node.getBoundingClientRect().top;
+            const deltaY = prevTop - newTop;
+            if (Math.abs(deltaY) > 1.5) {
+                node.style.transition = 'none';
+                node.style.transform = `translateY(${deltaY}px)`;
+                movedNodes.push(node);
+            }
+        });
+
+        if (movedNodes.length > 0) {
+            // Un solo reflow global
+            void container.offsetHeight;
+            requestAnimationFrame(function() {
+                movedNodes.forEach(function(node) {
+                    node.style.transition = 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)';
+                    node.style.transform = '';
+                    setTimeout(function() {
+                        if (node.style.transition.indexOf('280ms') !== -1) {
+                            node.style.transition = '';
+                        }
+                    }, 310);
+                });
+            });
+        }
     }
 
     function isAutoVistoEnabled() {
@@ -1448,20 +2032,28 @@
 
     // ── SELECCIONAR Y CARGAR MENSAJES DE UNA CONVERSACIÓN ──
     async function seleccionarConversacion(id) {
+        const prevActive = conversacionActivaId;
         conversacionActivaId = id;
         window.__kouxChatCache = window.__kouxChatCache || {};
         window.__kouxChatCache.activeId = id;
         lastMessageId = 0;
         currentOrigenRespuesta = 'human';
+        ocultarPillNuevoMensaje();
         try { localStorage.setItem('koux_last_chat_id', String(id)); } catch (e) {}
 
-        // Master-detail en móvil: ocultar lista y abrir conversación con caja de respuesta
+        // Master-detail en móvil: ocultar lista y abrir conversación con animación slide
         const paneLista = document.getElementById('pane-conversaciones');
         const paneChat = document.getElementById('pane-chat');
         if (paneLista && paneChat) {
             paneLista.classList.add('hidden', 'md:flex');
             paneChat.classList.remove('hidden');
             paneChat.classList.add('flex');
+            if (window.innerWidth < 768) {
+                paneChat.classList.remove('pane-chat-mobile-enter');
+                void paneChat.offsetWidth;
+                paneChat.classList.add('pane-chat-mobile-enter');
+                setTimeout(function() { paneChat.classList.remove('pane-chat-mobile-enter'); }, 260);
+            }
         }
         // Historial del navegador en móvil: máximo 1 entrada #chat-X en el stack
         if (window.innerWidth < 768) {
@@ -1480,8 +2072,96 @@
         document.getElementById('chat-empty-state').classList.add('hidden');
         document.getElementById('chat-active-container').classList.remove('hidden');
 
+        // Skeleton sutil al cambiar de conversación para evitar salto brusco
+        if (prevActive !== id) {
+            var mc = document.getElementById('chat-messages-container');
+            if (mc) {
+                mc.innerHTML = `
+                    <div class="space-y-3 py-2">
+                        <div class="flex justify-start"><div class="koux-skel-bubble h-10 w-48"></div></div>
+                        <div class="flex justify-end"><div class="koux-skel-bubble h-12 w-56"></div></div>
+                        <div class="flex justify-start"><div class="koux-skel-bubble h-14 w-64"></div></div>
+                        <div class="flex justify-end"><div class="koux-skel-bubble h-9 w-40"></div></div>
+                    </div>`;
+            }
+        }
+
         cargarConversaciones(true, false);
         await cargarMensajes(id, isAutoVistoEnabled(), false, 0, true);
+    }
+
+    function mostrarPillNuevoMensaje(delta) {
+        window.__kouxNewMsgsBelow = (window.__kouxNewMsgsBelow || 0) + (delta || 1);
+        var pill = document.getElementById('chat-scroll-bottom-pill');
+        var lbl = document.getElementById('chat-scroll-bottom-label');
+        if (!pill || !lbl) return;
+        var n = window.__kouxNewMsgsBelow;
+        lbl.textContent = n === 1 ? '1 mensaje nuevo' : `${n} mensajes nuevos`;
+        pill.classList.remove('is-hidden');
+        pill.classList.remove('is-visible');
+        void pill.offsetWidth;
+        pill.classList.add('is-visible');
+    }
+
+    function ocultarPillNuevoMensaje() {
+        window.__kouxNewMsgsBelow = 0;
+        var pill = document.getElementById('chat-scroll-bottom-pill');
+        if (pill) {
+            pill.classList.add('is-hidden');
+            pill.classList.remove('is-visible');
+        }
+    }
+
+    function scrollChatToBottomSmooth() {
+        var mc = document.getElementById('chat-messages-container');
+        if (mc) {
+            mc.scrollTo({ top: mc.scrollHeight, behavior: 'smooth' });
+        }
+        ocultarPillNuevoMensaje();
+    }
+
+    async function refrescarEstadoMensajes(id) {
+        try {
+            const resp = await fetch(`/chat/api/conversaciones/${id}/mensajes/?marcar_leido=0`);
+            const data = await resp.json();
+            if (!data.ok || !Array.isArray(data.mensajes) || conversacionActivaId !== id) return;
+            patchMensajeStatuses(data.mensajes);
+            if (data.mensajes.length > 0) {
+                lastMessageId = Math.max(lastMessageId, ...data.mensajes.map(m => m.id || 0));
+            }
+        } catch (e) {}
+    }
+
+    function buildStatusIconHtml(m) {
+        if (m.estado_envio === 'error' || m.estado_envio === 'fallido') {
+            return '<i class="fas fa-exclamation-triangle text-amber-300" data-status-key="err" title="' + escapeHtml(m.error_detalle || 'Error al enviar') + '"></i>';
+        }
+        if (m.estado_envio === 'pendiente') {
+            return '<i class="fas fa-clock text-indigo-200/90 animate-pulse text-[8px]" data-status-key="pending" title="Enviando vía Meta..."></i>';
+        }
+        return '<i class="fas fa-check-double text-[8px]" data-status-key="sent" title="Enviado"></i>';
+    }
+
+    function patchMensajeStatuses(mensajes) {
+        var container = document.getElementById('chat-messages-container');
+        if (!container || !Array.isArray(mensajes)) return;
+        mensajes.forEach(function(m) {
+            if (String(m.direccion || '').toLowerCase() !== 'saliente') return;
+            var el = container.querySelector(`[data-msg-id="${m.id}"]`);
+            if (!el) return;
+            var statusSlot = el.querySelector('.msg-status-slot');
+            if (!statusSlot) return;
+            var nextKey = (m.estado_envio === 'error' || m.estado_envio === 'fallido')
+                ? 'err'
+                : (m.estado_envio === 'pendiente' ? 'pending' : 'sent');
+            var curIcon = statusSlot.querySelector('[data-status-key]');
+            var curKey = curIcon ? curIcon.getAttribute('data-status-key') : '';
+            if (curKey !== nextKey) {
+                statusSlot.innerHTML = buildStatusIconHtml(m);
+                var iconEl = statusSlot.firstElementChild;
+                if (iconEl) iconEl.classList.add('koux-status-pop');
+            }
+        });
     }
 
     async function cargarMensajes(id, marcarLeido = false, diferencial = false, pedidoOverride = 0, forceScrollBottom = false) {
@@ -1684,7 +2364,10 @@
         timelineCollapsed = !timelineCollapsed;
         const ev = document.getElementById('chat-timeline-events');
         const lbl = document.getElementById('label-toggle-timeline');
-        if (ev) ev.classList.toggle('hidden', timelineCollapsed);
+        if (ev) {
+            ev.classList.remove('hidden');
+            ev.classList.toggle('is-collapsed', timelineCollapsed);
+        }
         if (lbl) lbl.textContent = timelineCollapsed ? 'Timeline' : 'Ocultar';
     }
 
@@ -1746,20 +2429,23 @@
                     <span class="opacity-65 font-normal text-[9px]">${escapeHtml(ev.fecha || '')}</span>
                 </span>`;
             }).join('');
-            eventsEl.classList.toggle('hidden', timelineCollapsed);
+            eventsEl.classList.remove('hidden');
+            eventsEl.classList.toggle('is-collapsed', timelineCollapsed);
         } else {
             eventsEl.innerHTML = '';
-            eventsEl.classList.add('hidden');
+            eventsEl.classList.add('is-collapsed');
         }
     }
 
-    function renderMensajeHtml(m) {
+    function renderMensajeHtml(m, animDir) {
         const esSaliente = (String(m.direccion || '').toLowerCase() === 'saliente');
         const txt = String(m.texto || '');
+        const animCls = animDir === 'in' ? 'msg-enter-in' : (animDir === 'out' ? 'msg-enter-out' : '');
+        const tempAttr = m._tempId ? `data-temp-msg="${escapeHtml(m._tempId)}" data-temp-text="${escapeHtml(txt.trim())}"` : '';
         // Mensajes automáticos de cabecera de reclamo ML: mostrar como nota compacta de sistema (sin burbuja redundante)
         if (!esSaliente && /^Reclamo #\d+\s*\([^)]+\)\s*[—-]\s*Estado:/i.test(txt.trim())) {
             return `
-                <div class="flex justify-center my-1" data-msg-id="${m.id}">
+                <div class="flex justify-center my-1 ${animCls}" data-msg-id="${m.id}">
                     <span class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] text-slate-500 dark:text-slate-400">
                         <i class="fas fa-info-circle mr-1 text-rose-500"></i>${escapeHtml(txt)} · ${escapeHtml(m.fecha)}
                     </span>
@@ -1804,19 +2490,15 @@
             }
         }
         return `
-            <div class="flex flex-col ${esSaliente ? 'items-end' : 'items-start'}" data-msg-id="${m.id}">
+            <div class="flex flex-col ${esSaliente ? 'items-end' : 'items-start'} ${animCls}" data-msg-id="${m.id}" ${tempAttr}>
                 <div class="max-w-[85%] md:max-w-[70%] rounded-2xl px-4 py-2.5 text-xs shadow-xs ${esSaliente ? 'bg-indigo-600 text-white rounded-br-xs' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-bl-xs'}">
                     ${!esSaliente && m.remitente_nombre ? `<div class="font-bold text-[10px] text-indigo-500 mb-0.5">${escapeHtml(m.remitente_nombre)}</div>` : ''}
                     ${mediaHtml}
                     ${showText ? `<div class="whitespace-pre-wrap leading-relaxed">${escapeHtml(m.texto)}</div>` : ''}
                     <div class="flex items-center justify-end gap-1 mt-1 text-[9px] ${esSaliente ? 'text-indigo-200' : 'text-slate-400 dark:text-slate-500'}">
                         ${origBadge}
-                        <span>${m.fecha}</span>
-                        ${esSaliente ? (m.estado_envio === 'error' || m.estado_envio === 'fallido'
-                            ? '<i class="fas fa-exclamation-triangle text-amber-300" title="' + escapeHtml(m.error_detalle || 'Error al enviar') + '"></i>'
-                            : (m.estado_envio === 'pendiente'
-                                ? '<i class="fas fa-clock text-indigo-200/90 animate-pulse text-[8px]" title="Enviando vía Meta..."></i>'
-                                : '<i class="fas fa-check-double text-[8px]" title="Enviado"></i>')) : ''}
+                        <span class="msg-fecha">${escapeHtml(m.fecha || '')}</span>
+                        ${esSaliente ? `<span class="msg-status-slot inline-flex items-center">${buildStatusIconHtml(m)}</span>` : ''}
                     </div>
                 </div>
             </div>`;
@@ -1825,30 +2507,72 @@
     function appendMensajes(nuevos) {
         const container = document.getElementById('chat-messages-container');
         if (!container || !nuevos.length) return;
-        const wasScrolledBottom = container.scrollHeight - container.scrollTop <= container.clientHeight + 100;
+        const wasScrolledBottom = container.scrollHeight - container.scrollTop <= container.clientHeight + 130;
+        let addedCount = 0;
+        let addedIncoming = 0;
+        let addedOutgoing = 0;
         nuevos.forEach(m => {
-            if (!container.querySelector(`[data-msg-id="${m.id}"]`)) {
-                container.insertAdjacentHTML('beforeend', renderMensajeHtml(m));
+            if (container.querySelector(`[data-msg-id="${m.id}"]`)) return;
+            const esSaliente = (String(m.direccion || '').toLowerCase() === 'saliente');
+            // Si hay una burbuja optimista pendiente para este mismo texto saliente, reconciliarla in-place
+            if (esSaliente) {
+                const temps = container.querySelectorAll('[data-temp-msg]');
+                for (let i = 0; i < temps.length; i++) {
+                    const tEl = temps[i];
+                    if ((tEl.getAttribute('data-temp-text') || '') === String(m.texto || '').trim()) {
+                        tEl.setAttribute('data-msg-id', String(m.id));
+                        tEl.removeAttribute('data-temp-msg');
+                        tEl.removeAttribute('data-temp-text');
+                        const fechaEl = tEl.querySelector('.msg-fecha');
+                        if (fechaEl && m.fecha) fechaEl.textContent = m.fecha;
+                        const statusSlot = tEl.querySelector('.msg-status-slot');
+                        if (statusSlot) {
+                            statusSlot.innerHTML = buildStatusIconHtml(m);
+                            if (statusSlot.firstElementChild) statusSlot.firstElementChild.classList.add('koux-status-pop');
+                        }
+                        return;
+                    }
+                }
             }
+            const emptyHint = container.querySelector(':scope > .text-center');
+            if (emptyHint && container.children.length === 1) {
+                emptyHint.remove();
+            }
+            container.insertAdjacentHTML('beforeend', renderMensajeHtml(m, esSaliente ? 'out' : 'in'));
+            addedCount++;
+            if (esSaliente) addedOutgoing++; else addedIncoming++;
         });
-        if (wasScrolledBottom) container.scrollTop = container.scrollHeight;
+        if (addedCount > 0) {
+            if (wasScrolledBottom || addedOutgoing > 0) {
+                container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+                ocultarPillNuevoMensaje();
+            } else if (addedIncoming > 0) {
+                mostrarPillNuevoMensaje(addedIncoming);
+            }
+        }
     }
 
     function renderMensajes(mensajes, forceScrollBottom = false) {
         const container = document.getElementById('chat-messages-container');
+        if (!container) return;
         if (!mensajes || mensajes.length === 0) {
-            container.innerHTML = `<div class="text-center text-xs text-slate-400 dark:text-slate-500 py-10">No hay mensajes anteriores en esta conversación.</div>`;
+            container.innerHTML = `<div class="text-center text-xs text-slate-400 dark:text-slate-500 py-10 chat-thread-fade-in">No hay mensajes anteriores en esta conversación.</div>`;
             return;
         }
-        const wasScrolledBottom = container.scrollHeight - container.scrollTop <= container.clientHeight + 120;
-        container.innerHTML = mensajes.map(renderMensajeHtml).join('');
+        const wasScrolledBottom = container.scrollHeight - container.scrollTop <= container.clientHeight + 130;
+        container.innerHTML = mensajes.map(m => renderMensajeHtml(m, '')).join('');
+        container.classList.remove('chat-thread-fade-in');
+        void container.offsetWidth;
+        container.classList.add('chat-thread-fade-in');
+        setTimeout(function() { container.classList.remove('chat-thread-fade-in'); }, 240);
         if (forceScrollBottom || wasScrolledBottom) {
             container.scrollTop = container.scrollHeight;
             requestAnimationFrame(() => { container.scrollTop = container.scrollHeight; });
+            ocultarPillNuevoMensaje();
         }
     }
 
-    // ── ENVIAR MENSAJE ──
+    // ── ENVIAR MENSAJE (optimista: 0ms percibidos) ──
     async function enviarMensaje(e) {
         if (e) e.preventDefault();
         if (!conversacionActivaId) return;
@@ -1857,7 +2581,30 @@
         const texto = input.value.trim();
         if (!texto) return;
 
+        const targetConvId = conversacionActivaId;
         const btn = document.getElementById('btn-enviar-msg');
+        const tempId = 'tmp-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+        const now = new Date();
+        const hhmm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        const container = document.getElementById('chat-messages-container');
+
+        // Burbuja optimista instantánea + limpiar textarea en 0ms
+        input.value = '';
+        if (container) {
+            const emptyHint = container.querySelector(':scope > .text-center');
+            if (emptyHint && container.children.length === 1) emptyHint.remove();
+            container.insertAdjacentHTML('beforeend', renderMensajeHtml({
+                id: tempId,
+                _tempId: tempId,
+                direccion: 'saliente',
+                texto: texto,
+                fecha: hhmm,
+                estado_envio: 'pendiente',
+                origen_respuesta: currentOrigenRespuesta,
+            }, 'out'));
+            container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+        }
+
         btn.disabled = true;
         btn.innerHTML = `<i class="fas fa-spinner fa-spin text-xs"></i>`;
 
@@ -1867,22 +2614,36 @@
             formData.append('origen_respuesta', currentOrigenRespuesta);
             formData.append('csrfmiddlewaretoken', csrfToken);
 
-            const resp = await fetch(`/chat/api/conversaciones/${conversacionActivaId}/enviar/`, {
+            const resp = await fetch(`/chat/api/conversaciones/${targetConvId}/enviar/`, {
                 method: 'POST',
                 body: formData,
             });
             const data = await resp.json();
 
             if (data.ok) {
-                input.value = '';
                 currentOrigenRespuesta = 'human';
-                await cargarMensajes(conversacionActivaId, false, true);
+                if (conversacionActivaId === targetConvId) {
+                    await cargarMensajes(targetConvId, false, true);
+                }
                 cargarConversaciones(true, false);
             } else {
+                // Marcar la burbuja optimista en error y restaurar texto si el input está vacío
+                var badEl = container && container.querySelector(`[data-temp-msg="${tempId}"]`);
+                if (badEl) {
+                    var slot = badEl.querySelector('.msg-status-slot');
+                    if (slot) slot.innerHTML = '<i class="fas fa-exclamation-triangle text-amber-300 koux-status-pop" title="Error al enviar"></i>';
+                }
+                if (!input.value.trim()) input.value = texto;
                 alert(`Error al enviar: ${data.error || 'Ocurrió un error inesperado'}`);
             }
         } catch (err) {
             console.error("Error al enviar mensaje:", err);
+            var badEl2 = container && container.querySelector(`[data-temp-msg="${tempId}"]`);
+            if (badEl2) {
+                var slot2 = badEl2.querySelector('.msg-status-slot');
+                if (slot2) slot2.innerHTML = '<i class="fas fa-exclamation-triangle text-amber-300 koux-status-pop" title="Error de conexión"></i>';
+            }
+            if (!input.value.trim()) input.value = texto;
             alert("Error de conexión al enviar el mensaje.");
         } finally {
             btn.disabled = false;
@@ -1905,6 +2666,13 @@
     }
 
     async function toggleEnCursoItem(id) {
+        // Feedback táctil inmediato en la estrella
+        var starBtn = document.querySelector(`[data-star-btn="${id}"]`);
+        if (starBtn) {
+            starBtn.classList.remove('koux-star-pop');
+            void starBtn.offsetWidth;
+            starBtn.classList.add('koux-star-pop');
+        }
         try {
             const formData = new FormData();
             formData.append('csrfmiddlewaretoken', csrfToken);
@@ -1999,18 +2767,42 @@
     // ── PANEL DE CONTEXTO ERP ──
     function togglePanelContexto() {
         const pane = document.getElementById('pane-contexto');
+        if (!pane) return;
+        const opening = pane.classList.contains('hidden');
         pane.classList.toggle('hidden');
+        if (opening) {
+            pane.classList.remove('koux-ctx-enter');
+            void pane.offsetWidth;
+            pane.classList.add('koux-ctx-enter');
+            setTimeout(function() { pane.classList.remove('koux-ctx-enter'); }, 260);
+        }
     }
 
     // ── DESPLEGABLE DE AJUSTES ──
     function toggleChatSettingsDropdown() {
         const dd = document.getElementById('chat-settings-dropdown');
-        if (dd) dd.classList.toggle('hidden');
+        if (dd) {
+            const opening = dd.classList.contains('hidden');
+            dd.classList.toggle('hidden');
+            if (opening) {
+                dd.classList.remove('koux-popover-open');
+                void dd.offsetWidth;
+                dd.classList.add('koux-popover-open');
+            }
+        }
         closeMobileHubDropdown();
     }
     function toggleMobileHubDropdown() {
         const dd = document.getElementById('mobile-hub-dropdown');
-        if (dd) dd.classList.toggle('hidden');
+        if (dd) {
+            const opening = dd.classList.contains('hidden');
+            dd.classList.toggle('hidden');
+            if (opening) {
+                dd.classList.remove('koux-popover-open');
+                void dd.offsetWidth;
+                dd.classList.add('koux-popover-open');
+            }
+        }
     }
     function closeMobileHubDropdown() {
         const dd = document.getElementById('mobile-hub-dropdown');
@@ -2134,6 +2926,12 @@
             paneLista.classList.remove('hidden');
             paneLista.classList.add('flex');
             paneLista.style.display = '';
+            if (window.innerWidth < 768) {
+                paneLista.classList.remove('pane-list-mobile-enter');
+                void paneLista.offsetWidth;
+                paneLista.classList.add('pane-list-mobile-enter');
+                setTimeout(function() { paneLista.classList.remove('pane-list-mobile-enter'); }, 240);
+            }
         }
         if (paneChat) {
             paneChat.classList.add('hidden');
@@ -2226,6 +3024,9 @@
         }
         document.getElementById('chat-media-modal-img').src = src;
         modal.classList.remove('hidden');
+        modal.classList.remove('koux-modal-open');
+        void modal.offsetWidth;
+        modal.classList.add('koux-modal-open');
     }
 
     // ── MENÚ CLICK DERECHO: VINCULAR RÁPIDO A PEDIDO RECIENTE ──
@@ -2292,6 +3093,9 @@
         const searchEl = document.getElementById('chat-ctx-search');
         searchEl.value = '';
         menu.classList.remove('hidden');
+        menu.classList.remove('koux-popover-open');
+        void menu.offsetWidth;
+        menu.classList.add('koux-popover-open');
 
         // Posicionar dentro del viewport
         const mw = 288, mh = 340;
