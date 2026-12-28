@@ -304,7 +304,9 @@ pub async fn api_fallback_ingest(
 
         // Buscar conversación existente por (canal, identificador_externo)
         let mut conv_row = sqlx::query(
-            "SELECT id, nombre_contacto, contacto_identificador, metadata, fecha_ultimo_mensaje \
+            "SELECT id, nombre_contacto, contacto_identificador, \
+                    CAST(COALESCE(metadata, '{}') AS CHAR) AS metadata, \
+                    fecha_ultimo_mensaje \
              FROM chat_center_conversacionchat \
              WHERE canal = ? AND identificador_externo = ? \
              ORDER BY id ASC LIMIT 1",
@@ -317,7 +319,9 @@ pub async fn api_fallback_ingest(
         // Fallback por nombre exacto (case-insensitive) si no empieza con "Usuario "
         if conv_row.is_none() && !nombre_contacto.is_empty() && !nombre_contacto.starts_with("Usuario ") {
             conv_row = sqlx::query(
-                "SELECT id, nombre_contacto, contacto_identificador, metadata, fecha_ultimo_mensaje \
+                "SELECT id, nombre_contacto, contacto_identificador, \
+                        CAST(COALESCE(metadata, '{}') AS CHAR) AS metadata, \
+                        fecha_ultimo_mensaje \
                  FROM chat_center_conversacionchat \
                  WHERE canal = ? AND LOWER(nombre_contacto) = LOWER(?) \
                  ORDER BY fecha_ultimo_mensaje DESC LIMIT 1",
@@ -333,9 +337,9 @@ pub async fn api_fallback_ingest(
                 (
                     r.get::<i64, _>("id"),
                     false,
-                    r.get::<String, _>("nombre_contacto"),
-                    r.get::<String, _>("contacto_identificador"),
-                    r.get::<String, _>("metadata"),
+                    r.try_get::<String, _>("nombre_contacto").unwrap_or_default(),
+                    r.try_get::<String, _>("contacto_identificador").unwrap_or_default(),
+                    r.try_get::<String, _>("metadata").unwrap_or_else(|_| "{}".to_string()),
                     r.try_get::<NaiveDateTime, _>("fecha_ultimo_mensaje").ok(),
                 )
             } else {
