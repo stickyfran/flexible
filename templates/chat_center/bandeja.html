@@ -86,6 +86,49 @@
   #chat-hub-panel-bandeja .min-h-0 {
     min-height: 0 !important;
   }
+  /* Clases utilitarias faltantes en static/css/output.css */
+  #chat-hub-panel-bandeja .max-w-\[260px\],
+  .max-w-\[260px\] {
+    max-width: 260px !important;
+  }
+  #chat-hub-panel-bandeja .max-h-\[300px\],
+  .max-h-\[300px\] {
+    max-height: 300px !important;
+  }
+  #chat-hub-panel-bandeja .max-w-\[85px\] {
+    max-width: 85px !important;
+  }
+  #chat-hub-panel-bandeja .min-w-\[210px\] {
+    min-width: 210px !important;
+  }
+  #chat-media-modal .max-w-\[92vw\],
+  #chat-ctx-menu.max-w-\[92vw\] {
+    max-width: 92vw !important;
+  }
+  #chat-media-modal .top-4 {
+    top: 1rem !important;
+  }
+  #chat-settings-dropdown.w-60 {
+    width: 15rem !important;
+  }
+  #chat-hub-panel-bandeja .py-0\.2 {
+    padding-top: 0.05rem;
+    padding-bottom: 0.05rem;
+  }
+  #chat-hub-panel-bandeja .opacity-65 {
+    opacity: 0.65;
+  }
+  #chat-hub-panel-bandeja .pb-0\.5 {
+    padding-bottom: 0.125rem;
+  }
+  @media (min-width: 768px) {
+    #chat-hub-panel-bandeja .md\:p-3 { padding: 0.75rem !important; }
+    #chat-hub-panel-bandeja .md\:px-3 { padding-left: 0.75rem !important; padding-right: 0.75rem !important; }
+    #chat-hub-panel-bandeja .md\:py-2 { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
+    #chat-hub-panel-bandeja .md\:space-y-2 > :not([hidden]) ~ :not([hidden]) {
+      margin-top: 0.5rem !important;
+    }
+  }
   #lista-conversaciones,
   #chat-messages-container,
   #pane-contexto > div.overflow-y-auto {
@@ -1070,8 +1113,8 @@
     var nextBeforeId = null;
     var currentOrigenRespuesta = 'human';
     var autoOpenedOnce = false;
-    var chatEventSource = null;
     var chatHubLoadedTabs = {};
+    var convLoadSeq = 0;
 
     window.kouxReloadMlPubs = function(rootEl, qVal, estVal) {
         var box = (rootEl && rootEl.parentElement) || document.getElementById('chat-hub-panel-ml-pubs');
@@ -1252,13 +1295,23 @@
         });
     }
 
-    function iniciarChatSSE() {
-        if (chatEventSource) {
-            try { chatEventSource.close(); } catch (e) {}
+    function cerrarChatSSE() {
+        if (window.__kouxChatEventSource) {
+            try { window.__kouxChatEventSource.close(); } catch (e) {}
+            window.__kouxChatEventSource = null;
         }
+    }
+
+    function iniciarChatSSE() {
+        cerrarChatSSE();
         if (typeof EventSource === 'undefined') return;
-        chatEventSource = new EventSource('/chat/api/stream');
-        chatEventSource.addEventListener('chat', (ev) => {
+        var es = new EventSource('/chat/api/stream');
+        window.__kouxChatEventSource = es;
+        es.addEventListener('chat', (ev) => {
+            if (!document.getElementById('lista-conversaciones')) {
+                cerrarChatSSE();
+                return;
+            }
             try {
                 const payload = JSON.parse(ev.data || '{}');
                 cargarConversaciones(true, false);
@@ -1272,6 +1325,16 @@
                 }
             } catch (e) {}
         });
+        if (!window.__kouxChatSseCleanupBound) {
+            window.__kouxChatSseCleanupBound = true;
+            window.addEventListener('pagehide', cerrarChatSSE);
+            document.addEventListener('htmx:beforeSwap', function(ev) {
+                var target = ev.detail && ev.detail.target;
+                if (target && (target.id === 'app-page-slot' || target.id === 'main-content' || target === document.body)) {
+                    cerrarChatSSE();
+                }
+            });
+        }
     }
 
     // ── GESTIÓN DE FILTROS ──
@@ -1456,6 +1519,13 @@
                 </div>`;
         }
 
+        const mySeq = ++convLoadSeq;
+        if (window.__kouxConvAbort) {
+            try { window.__kouxConvAbort.abort(); } catch (e) {}
+        }
+        const abortCtrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        window.__kouxConvAbort = abortCtrl;
+
         try {
             const params = new URLSearchParams({
                 filtro: filtroActual,
@@ -1464,12 +1534,15 @@
                 limit: tipoActual ? '200' : '50',
             });
 
-            const resp = await fetch(`/chat/api/conversaciones/?${params.toString()}`, {
+            const fetchOpts = {
                 credentials: 'same-origin',
                 cache: 'no-store',
-            });
+            };
+            if (abortCtrl) fetchOpts.signal = abortCtrl.signal;
+            const resp = await fetch(`/chat/api/conversaciones/?${params.toString()}`, fetchOpts);
+            if (mySeq !== convLoadSeq) return;
             const data = await resp.json();
-            if (!data.ok) return;
+            if (mySeq !== convLoadSeq || !data.ok) return;
 
             if (typeof data.chat_prioritize_ml === 'boolean') {
                 var chkMl = document.getElementById('toggle-prioritize-ml');
@@ -1520,6 +1593,7 @@
                 }
             }
         } catch (e) {
+            if (e && e.name === 'AbortError') return;
             console.error("Error cargando conversaciones:", e);
             setSearchVisualState(false);
         }
@@ -2139,6 +2213,9 @@
         if (m.estado_envio === 'error' || m.estado_envio === 'fallido') {
             return '<i class="fas fa-exclamation-triangle text-amber-300" data-status-key="err" title="' + escapeHtml(m.error_detalle || 'Error al enviar') + '"></i>';
         }
+        if (m.estado_envio === 'local_sin_token') {
+            return '<i class="fas fa-exclamation-circle text-amber-300 text-[9px]" data-status-key="local" title="' + escapeHtml(m.error_detalle || 'Guardado local: sin token/canal configurado') + '"></i>';
+        }
         if (m.estado_envio === 'pendiente') {
             return '<i class="fas fa-clock text-indigo-200/90 animate-pulse text-[8px]" data-status-key="pending" title="Enviando vía Meta..."></i>';
         }
@@ -2156,7 +2233,9 @@
             if (!statusSlot) return;
             var nextKey = (m.estado_envio === 'error' || m.estado_envio === 'fallido')
                 ? 'err'
-                : (m.estado_envio === 'pendiente' ? 'pending' : 'sent');
+                : (m.estado_envio === 'local_sin_token'
+                    ? 'local'
+                    : (m.estado_envio === 'pendiente' ? 'pending' : 'sent'));
             var curIcon = statusSlot.querySelector('[data-status-key]');
             var curKey = curIcon ? curIcon.getAttribute('data-status-key') : '';
             if (curKey !== nextKey) {
@@ -2630,9 +2709,11 @@
                 }
                 cargarConversaciones(true, false);
             } else {
-                // Marcar la burbuja optimista en error y restaurar texto si el input está vacío
+                // Marcar la burbuja optimista en error, quitar data-temp-msg para no colisionar con reintentos, y restaurar texto
                 var badEl = container && container.querySelector(`[data-temp-msg="${tempId}"]`);
                 if (badEl) {
+                    badEl.removeAttribute('data-temp-msg');
+                    badEl.removeAttribute('data-temp-text');
                     var slot = badEl.querySelector('.msg-status-slot');
                     if (slot) slot.innerHTML = '<i class="fas fa-exclamation-triangle text-amber-300 koux-status-pop" title="Error al enviar"></i>';
                 }
@@ -2643,6 +2724,8 @@
             console.error("Error al enviar mensaje:", err);
             var badEl2 = container && container.querySelector(`[data-temp-msg="${tempId}"]`);
             if (badEl2) {
+                badEl2.removeAttribute('data-temp-msg');
+                badEl2.removeAttribute('data-temp-text');
                 var slot2 = badEl2.querySelector('.msg-status-slot');
                 if (slot2) slot2.innerHTML = '<i class="fas fa-exclamation-triangle text-amber-300 koux-status-pop" title="Error de conexión"></i>';
             }
@@ -2811,11 +2894,14 @@
         const dd = document.getElementById('mobile-hub-dropdown');
         if (dd) dd.classList.add('hidden');
     }
-    document.addEventListener('click', function() {
-        const dd = document.getElementById('chat-settings-dropdown');
-        if (dd && !dd.classList.contains('hidden')) dd.classList.add('hidden');
-        closeMobileHubDropdown();
-    });
+    if (!window.__kouxChatDropdownClickBound) {
+        window.__kouxChatDropdownClickBound = true;
+        document.addEventListener('click', function() {
+            const dd = document.getElementById('chat-settings-dropdown');
+            if (dd && !dd.classList.contains('hidden')) dd.classList.add('hidden');
+            closeMobileHubDropdown();
+        });
+    }
 
     function actualizarPanelContexto(cliente, conversacion) {
         if (cliente) {
@@ -3167,12 +3253,18 @@
             const data = await resp.json();
             if (data && data.ok) {
                 cerrarMenuVincularPedido();
-                if (typeof conversacionesData !== 'undefined' && Array.isArray(conversacionesData)) {
-                    const hit = conversacionesData.find(x => Number(x.id) === Number(convId));
-                    if (hit) hit.pedido_id = pedidoId;
+                if (window.__kouxChatCache && Array.isArray(window.__kouxChatCache.convs)) {
+                    const hit = window.__kouxChatCache.convs.find(x => Number(x.id) === Number(convId));
+                    if (hit) {
+                        hit.pedido_id = pedidoId;
+                        if (clienteId !== undefined) hit.cliente_id = clienteId;
+                    }
+                    renderConversaciones(window.__kouxChatCache.convs);
                 }
-                if (typeof renderLista === 'function') renderLista();
-                else if (typeof cargarConversaciones === 'function') cargarConversaciones(true);
+                if (Number(conversacionActivaId) === Number(convId) && typeof cargarMensajes === 'function') {
+                    await cargarMensajes(conversacionActivaId, false, false);
+                }
+                if (typeof cargarConversaciones === 'function') cargarConversaciones(true, false);
             }
         } catch (e) {
             cerrarMenuVincularPedido();

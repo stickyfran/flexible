@@ -3520,7 +3520,7 @@ async fn api_chat_conversaciones(
     let today_local = Utc::now().with_timezone(&tz).date_naive();
     let filtro = params.get("filtro").map(|s| s.trim()).unwrap_or("default");
     let canal_raw = params.get("canal").map(|s| s.trim()).unwrap_or("");
-    let canal = if canal_raw.eq_ignore_ascii_case("facebook") { "messenger" } else { canal_raw };
+    let canal = canal_raw.to_ascii_lowercase();
     let q = params.get("q").map(|s| s.trim()).unwrap_or("");
     let q_like = format!("%{q}%");
     let limit: i64 = params
@@ -3559,7 +3559,7 @@ async fn api_chat_conversaciones(
                 OR (? = 'no_leidos' AND c.no_leido = 1) \
                 OR (? = 'en_curso' AND c.marcado_en_curso = 1) \
                 OR (? = 'cerrados' AND (c.estado = 'cerrado' OR c.estado = 'cerrada'))) \
-           AND (? = '' OR LOWER(c.canal) = LOWER(?)) \
+           AND (? = '' OR LOWER(c.canal) = LOWER(?) OR (LOWER(?) IN ('facebook', 'messenger') AND LOWER(c.canal) IN ('facebook', 'messenger'))) \
            AND (? = 0 OR c.id < ?) \
            AND (? = '' OR c.actualizado_en > ?) \
            AND (? = '' OR c.nombre_contacto LIKE ? OR c.contacto_identificador LIKE ? \
@@ -3568,7 +3568,7 @@ async fn api_chat_conversaciones(
     );
     let rows = sqlx::query(&sql_convs)
     .bind(filtro).bind(filtro).bind(filtro).bind(filtro).bind(filtro)
-    .bind(canal).bind(canal)
+    .bind(&canal).bind(&canal).bind(&canal)
     .bind(before_id).bind(before_id)
     .bind(updated_after).bind(updated_after)
     .bind(q).bind(&q_like).bind(&q_like).bind(&q_like).bind(&q_like).bind(&q_like)

@@ -257,7 +257,12 @@ pub async fn api_fallback_ingest(
             .get("es_backfill")
             .and_then(|v| v.as_bool())
             .unwrap_or(false);
-        let direccion = if item.get("direccion").and_then(|v| v.as_str()) == Some("saliente") {
+        let texto_low = texto.to_ascii_lowercase();
+        let es_placeholder_saliente = texto_low.starts_with("enviaste ")
+            || texto_low.starts_with("you sent ");
+        let direccion = if item.get("direccion").and_then(|v| v.as_str()) == Some("saliente")
+            || es_placeholder_saliente
+        {
             "saliente"
         } else {
             "entrante"
