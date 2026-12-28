@@ -40,8 +40,8 @@ fn truncate_chars(s: &str, max_chars: usize) -> String {
     s.chars().take(max_chars).collect()
 }
 
-fn parse_iso_datetime(raw: Option<&str>) -> NaiveDateTime {
-    if let Some(s) = raw.map(str::trim).filter(|s| !s.is_empty()) {
+fn parse_item_fecha(item: &Value) -> NaiveDateTime {
+    if let Some(s) = item.get("fecha").and_then(|v| v.as_str()).map(str::trim).filter(|s| !s.is_empty()) {
         if let Ok(dt) = DateTime::parse_from_rfc3339(s) {
             return dt.with_timezone(&Utc).naive_utc();
         }
@@ -54,6 +54,15 @@ fn parse_iso_datetime(raw: Option<&str>) -> NaiveDateTime {
             if let Ok(ndt) = NaiveDateTime::parse_from_str(s, fmt) {
                 return ndt;
             }
+        }
+    }
+    if let Some(ts_ms) = item
+        .pointer("/raw_payload/ts_ms")
+        .and_then(|v| v.as_i64())
+        .filter(|&v| v > 1_000_000_000_000)
+    {
+        if let Some(dt) = DateTime::from_timestamp_millis(ts_ms) {
+            return dt.naive_utc();
         }
     }
     Utc::now().naive_utc()
@@ -277,7 +286,7 @@ pub async fn api_fallback_ingest(
                 .trim(),
             500,
         );
-        let fecha = parse_iso_datetime(item.get("fecha").and_then(|v| v.as_str()));
+        let fecha = parse_item_fecha(item);
 
         let msg_ext_raw = item
             .get("id_mensaje_externo")
@@ -915,7 +924,12 @@ mod tests {
 
     #[test]
     fn test_parse_iso_datetime_rfc3339() {
-        let dt = parse_iso_datetime(Some("2026-12-27T15:30:00Z"));
+        let item = json!({ "fecha": "2026-12-27T15:30:00Z" });
+        let dt = parse_item_fecha(&item);
         assert_eq!(dt.format("%Y-%m-%d %H:%M:%S").to_string(), "2026-12-27 15:30:00");
+
+        let item_ts = json!({ "raw_payload": { "ts_ms": 1797447079322i64 } });
+        let dt2 = parse_item_fecha(&item_ts);
+        assert!(dt2.format("%Y").to_string() == "2026");
     }
 }
