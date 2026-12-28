@@ -3991,11 +3991,24 @@ async fn api_chat_mensajes(
             let raw_payload: String = r.try_get("raw_payload").unwrap_or_default();
             let (media_kind, media_id, direct_url, _) =
                 chat2_routes::detect_chat_media(&tipo, &media_url, &raw_payload);
-            let has_media = media_id.is_some() || direct_url.is_some();
-            let proxy_media_url = if has_media {
+            let is_local_media = media_url.starts_with("/media/");
+            let has_media = is_local_media || media_id.is_some() || direct_url.is_some();
+            let proxy_media_url = if is_local_media {
+                media_url.clone()
+            } else if has_media {
                 format!("/chat/api/media/{msg_id}/")
             } else {
                 String::new()
+            };
+            let resolved_media_tipo = if is_local_media {
+                let tl = tipo.to_ascii_lowercase();
+                if tl == "texto" || tl == "text" || tl.is_empty() {
+                    "image".to_string()
+                } else {
+                    tl
+                }
+            } else {
+                media_kind.unwrap_or_default()
             };
             let f: Option<chrono::NaiveDateTime> = r.try_get("fecha").ok().flatten();
             let f_str = f.map(|d| {
@@ -4009,7 +4022,7 @@ async fn api_chat_mensajes(
                 "texto": r.try_get::<String, _>("texto").unwrap_or_default(),
                 "media_url": media_url,
                 "media_caption": r.try_get::<String, _>("media_caption").unwrap_or_default(),
-                "media_tipo": media_kind.unwrap_or_default(),
+                "media_tipo": resolved_media_tipo,
                 "has_media": has_media,
                 "proxy_media_url": proxy_media_url,
                 "remitente_nombre": r.try_get::<String, _>("remitente_nombre").unwrap_or_default(),

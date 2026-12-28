@@ -135,6 +135,17 @@ pub async fn api_chat_enviar_post(
         std::env::var("META_ACCESS_TOKEN").unwrap_or_default()
     };
 
+    let fallback_ready: bool = sqlx::query_scalar::<_, i64>(
+        "SELECT COUNT(*) FROM chat_center_configuracionmeta \
+         WHERE fallback_activo = 1 \
+            OR (fallback_ultimo_heartbeat IS NOT NULL \
+                AND fallback_ultimo_heartbeat >= DATE_SUB(NOW(6), INTERVAL 15 MINUTE))",
+    )
+    .fetch_one(&st.pool)
+    .await
+    .unwrap_or(0)
+        > 0;
+
     let mut estado_envio = "enviado".to_string();
     let mut error_detalle = String::new();
     let mut id_msg_ext = String::new();
@@ -165,6 +176,9 @@ pub async fn api_chat_enviar_post(
                         }
                     }
                 }
+            } else if fallback_ready {
+                estado_envio = "pendiente".to_string();
+                error_detalle.clear();
             } else {
                 estado_envio = "local_sin_token".to_string();
                 error_detalle = "Guardado local: falta configurar access_token / whatsapp_phone_number_id en /meta/configuracion".to_string();
@@ -200,6 +214,9 @@ pub async fn api_chat_enviar_post(
                         }
                     }
                 }
+            } else if fallback_ready {
+                estado_envio = "pendiente".to_string();
+                error_detalle.clear();
             } else {
                 estado_envio = "local_sin_token".to_string();
                 error_detalle = "Guardado local: falta access_token en /meta/configuracion".to_string();

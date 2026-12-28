@@ -286,6 +286,27 @@ pub async fn api_fallback_ingest(
                 .trim(),
             500,
         );
+        let tipo_raw = item
+            .get("tipo")
+            .and_then(|v| v.as_str())
+            .unwrap_or("texto")
+            .trim()
+            .to_ascii_lowercase();
+        let tipo = match tipo_raw.as_str() {
+            "image" | "imagen" => "image",
+            "audio" | "voice" => "audio",
+            "video" => "video",
+            "document" | "archivo" => "document",
+            "sticker" => "sticker",
+            _ => "texto",
+        };
+        let media_url = truncate_chars(
+            item.get("media_url")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim(),
+            500,
+        );
         let fecha = parse_item_fecha(item);
 
         let msg_ext_raw = item
@@ -432,7 +453,15 @@ pub async fn api_fallback_ingest(
                 && (existing_nombre.starts_with("Usuario ")
                     || existing_nombre.starts_with("Comentario IG")
                     || existing_nombre.is_empty());
-            let should_update_cid = !contacto_id.is_empty() && existing_contacto_id.is_empty();
+            let incoming_is_ig_handle = canal == "instagram"
+                && contacto_id.starts_with('@')
+                && !contacto_id.contains(' ')
+                && contacto_id.len() > 1;
+            let existing_is_digits_only = !existing_contacto_id.is_empty()
+                && existing_contacto_id.chars().all(|c| c.is_ascii_digit());
+            let should_update_cid = !contacto_id.is_empty()
+                && (existing_contacto_id.is_empty()
+                    || (incoming_is_ig_handle && existing_is_digits_only));
             if should_update_name || should_update_cid {
                 let new_name = if should_update_name {
                     &nombre_contacto
@@ -508,10 +537,12 @@ pub async fn api_fallback_ingest(
              (direccion, tipo, texto, media_url, media_caption, id_mensaje_externo, \
               estado_envio, error_detalle, remitente_nombre, fecha, raw_payload, \
               conversacion_id, operador_id, origen_respuesta) \
-             VALUES (?, 'texto', ?, '', '', ?, ?, '', ?, ?, ?, ?, NULL, 'human')",
+             VALUES (?, ?, ?, ?, '', ?, ?, '', ?, ?, ?, ?, NULL, 'human')",
         )
         .bind(direccion)
+        .bind(tipo)
         .bind(texto)
+        .bind(&media_url)
         .bind(&msg_ext_id)
         .bind(estado_envio)
         .bind(remitente_nombre)
@@ -547,7 +578,7 @@ pub async fn api_fallback_outbox(
          FROM chat_center_mensajechat m \
          INNER JOIN chat_center_conversacionchat c ON c.id = m.conversacion_id \
          WHERE m.direccion = 'saliente' AND m.estado_envio = 'pendiente' \
-           AND c.canal IN ('instagram', 'facebook') \
+           AND c.canal IN ('instagram', 'facebook', 'whatsapp') \
          ORDER BY m.fecha ASC LIMIT 20",
     )
     .fetch_all(&st.pool)
