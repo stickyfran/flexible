@@ -433,14 +433,17 @@ pub async fn api_fallback_ingest(
             }
         }
 
-        // Deduplicación adicional por texto idéntico y misma dirección en la misma conversación
+        // Deduplicación adicional por texto idéntico y misma dirección solo si es cercano en tiempo (±5 min),
+        // para no silenciar mensajes cortos repetidos ("hola", "gracias", "ok", "prueba") días después.
         let exists_dup: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM chat_center_mensajechat \
-             WHERE conversacion_id = ? AND direccion = ? AND texto = ?",
+             WHERE conversacion_id = ? AND direccion = ? AND texto = ? \
+               AND ABS(TIMESTAMPDIFF(SECOND, fecha, ?)) <= 300",
         )
         .bind(conv_id)
         .bind(direccion)
         .bind(texto)
+        .bind(fecha)
         .fetch_one(&st.pool)
         .await?;
         if exists_dup > 0 {
