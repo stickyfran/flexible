@@ -83,6 +83,9 @@
     flex-direction: column !important;
     overflow: hidden !important;
   }
+  #chat-hub-panel-bandeja .min-h-0 {
+    min-height: 0 !important;
+  }
   #lista-conversaciones,
   #chat-messages-container,
   #pane-contexto > div.overflow-y-auto {
@@ -927,7 +930,7 @@
                 </div>
 
                 <!-- Lista de Mensajes (Scrollable independiente + píldora de nuevos mensajes) -->
-                <div class="relative flex-1 min-h-0 flex flex-col">
+                <div id="chat-messages-wrap" class="relative flex-1 min-h-0 flex flex-col overflow-hidden">
                     <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 space-y-3" id="chat-messages-container">
                         <!-- Mensajes dinámicos -->
                     </div>
