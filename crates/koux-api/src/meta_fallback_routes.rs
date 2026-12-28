@@ -578,12 +578,12 @@ pub async fn api_fallback_outbox(
     let rows = sqlx::query(
         "SELECT m.id, m.conversacion_id, m.texto, \
                 c.canal, c.identificador_externo, c.nombre_contacto, c.contacto_identificador, \
-                COALESCE((SELECT JSON_UNQUOTE(JSON_EXTRACT(IF(JSON_VALID(m2.raw_payload), m2.raw_payload, '{}'), '$.thread_key')) \
+                CAST(COALESCE((SELECT JSON_UNQUOTE(JSON_EXTRACT(IF(JSON_VALID(m2.raw_payload), m2.raw_payload, '{}'), '$.thread_key')) \
                           FROM chat_center_mensajechat m2 \
                           WHERE m2.conversacion_id = c.id \
                             AND JSON_VALID(m2.raw_payload) \
                             AND JSON_EXTRACT(m2.raw_payload, '$.thread_key') IS NOT NULL \
-                          ORDER BY m2.id DESC LIMIT 1), '') AS thread_key \
+                          ORDER BY m2.id DESC LIMIT 1), '') AS CHAR) AS thread_key \
          FROM chat_center_mensajechat m \
          INNER JOIN chat_center_conversacionchat c ON c.id = m.conversacion_id \
          WHERE m.direccion = 'saliente' AND m.estado_envio = 'pendiente' \
