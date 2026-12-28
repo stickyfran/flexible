@@ -372,13 +372,13 @@ pub async fn api_chat_pedidos_recientes_get(
     State(st): State<AppState>,
     Query(query): Query<ChatPedidosRecientesQuery>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    let dias = query.dias.unwrap_or(14).clamp(1, 90);
+    let dias = query.dias.unwrap_or(30).clamp(1, 180);
     let q = query.q.unwrap_or_default().trim().to_string();
     let rows = if q.is_empty() {
         sqlx::query(
             "SELECT p.id, p.cliente_id, \
                     COALESCE(NULLIF(TRIM(p.nombre_comprador), ''), \
-                             NULLIF(TRIM(CONCAT_WS(' ', cl.nombre, cl.apellido)), ''), \
+                             NULLIF(TRIM(cl.nombre), ''), \
                              CONCAT('Pedido #', p.id)) AS nombre, \
                     COALESCE(c.nombre, '') AS canal, \
                     COALESCE(e.nombre, '') AS estado, \
@@ -401,7 +401,7 @@ pub async fn api_chat_pedidos_recientes_get(
         sqlx::query(
             "SELECT p.id, p.cliente_id, \
                     COALESCE(NULLIF(TRIM(p.nombre_comprador), ''), \
-                             NULLIF(TRIM(CONCAT_WS(' ', cl.nombre, cl.apellido)), ''), \
+                             NULLIF(TRIM(cl.nombre), ''), \
                              CONCAT('Pedido #', p.id)) AS nombre, \
                     COALESCE(c.nombre, '') AS canal, \
                     COALESCE(e.nombre, '') AS estado, \
@@ -414,7 +414,7 @@ pub async fn api_chat_pedidos_recientes_get(
              WHERE p.is_deleted = 0 \
                AND (CAST(p.id AS CHAR) LIKE ? \
                     OR LOWER(COALESCE(p.nombre_comprador, '')) LIKE LOWER(?) \
-                    OR LOWER(CONCAT_WS(' ', cl.nombre, cl.apellido)) LIKE LOWER(?)) \
+                    OR LOWER(COALESCE(cl.nombre, '')) LIKE LOWER(?)) \
              ORDER BY p.fecha_creacion DESC, p.id DESC \
              LIMIT 30",
         )

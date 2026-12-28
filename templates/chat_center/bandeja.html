@@ -1972,7 +1972,7 @@
         if (!listEl) return;
         listEl.innerHTML = '<div class="px-3 py-4 text-center text-[11px] text-slate-400">Cargando pedidos recientes…</div>';
         try {
-            const url = `/chat/api/pedidos-recientes/?dias=14&q=${encodeURIComponent((q || '').trim())}`;
+            const url = `/chat/api/pedidos-recientes/?dias=30&q=${encodeURIComponent((q || '').trim())}`;
             const resp = await fetch(url, { credentials: 'same-origin' });
             const data = await resp.json();
             const items = (data && data.items) || [];
