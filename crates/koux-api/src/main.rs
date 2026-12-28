@@ -2543,7 +2543,7 @@ async fn ui_admin_ajustes(
         serde_json::json!({ "value": "/competencia", "label": "Competencia" }),
     ];
     let cache_stats = st.cache.stats();
-    let pin_daily_expire = pin_routes::is_daily_expire_enabled(&headers);
+    let pin_persist_enabled = pin_routes::is_persist_enabled(&headers);
 
     let tmpl = st.tpl.get_template("produccion/ajustes.html").map_err(anyhow::Error::from)?;
     let html = tmpl
@@ -2561,7 +2561,7 @@ async fn ui_admin_ajustes(
             home_default_url => home_default_url,
             home_default_choices => home_default_choices,
             cache_stats => cache_stats,
-            pin_daily_expire => pin_daily_expire,
+            pin_persist_enabled => pin_persist_enabled,
             operador_is_admin => sess.operador_is_admin,
         ))
         .map_err(anyhow::Error::from)?;

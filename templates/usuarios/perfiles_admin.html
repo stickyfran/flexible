@@ -26,22 +26,28 @@
     <div class="bg-white dark:bg-slate-900 rounded-2xl border border-amber-200 dark:border-amber-800/70 shadow-sm overflow-hidden">
         <div class="px-5 py-3 bg-amber-50/70 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800/70 flex items-center justify-between">
             <h2 class="text-xs font-bold uppercase tracking-wider text-amber-800 dark:text-amber-300 flex items-center gap-2">
-                <i class="fas fa-desktop"></i> Configuración de esta PC / dispositivo
+                <i class="fas fa-desktop"></i> Persistencia en este equipo (vence siempre a las 00:00 hs)
             </h2>
-            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full {% if daily_expire %}bg-amber-200 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200{% else %}bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300{% endif %}">
-                {% if daily_expire %}Vence al final del día (00:00 hs){% else %}Persistente en este equipo{% endif %}
+            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full {% if persist_setting or is_mobile %}bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300{% else %}bg-amber-200 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200{% endif %}">
+                {% if is_mobile %}Teléfono: persiste hasta 00:00 hs{% elif persist_setting %}PC: persiste hasta 00:00 hs{% else %}PC: se borra al cerrar{% endif %}
             </span>
         </div>
+        {% if operador_is_admin %}
         <form method="post" action="/perfiles/device-policy" class="p-5 flex flex-wrap items-center justify-between gap-4">
             <input type="hidden" name="next" value="/perfiles">
             <label class="inline-flex items-center gap-3 cursor-pointer text-sm font-semibold text-slate-700 dark:text-slate-200">
-                <input type="checkbox" name="daily_expire" value="1" {% if daily_expire %}checked{% endif %} class="w-4 h-4 accent-amber-500 rounded">
-                <span>Preguntar siempre el PIN al finalizar el día en esta PC (vence a las 00:00 hs Argentina)</span>
+                <input type="checkbox" name="persist_enabled" value="1" {% if persist_setting %}checked{% endif %} class="w-4 h-4 accent-amber-500 rounded">
+                <span>Permitir que el perfil persista en esta PC durante el día (00:00 hs AR)</span>
             </label>
             <button type="submit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-xs cursor-pointer">
                 <i class="fas fa-save mr-1"></i> Guardar política
             </button>
         </form>
+        {% else %}
+        <div class="p-5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+            <i class="fas fa-lock mr-1"></i> Solo un perfil administrador (ej. Franco) puede habilitar la persistencia en este equipo.
+        </div>
+        {% endif %}
     </div>
 
     {% if not operador_is_admin %}

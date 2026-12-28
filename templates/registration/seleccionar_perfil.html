@@ -123,10 +123,12 @@
             <!-- Footer acciones -->
             <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
                 <span>
-                    {% if daily_expire %}
-                    <i class="fas fa-clock text-amber-500 mr-1"></i>Vence a las 00:00 hs en este equipo
+                    {% if is_mobile %}
+                    <i class="fas fa-mobile-alt text-emerald-500 mr-1"></i>Teléfono: persiste hasta 00:00 hs AR
+                    {% elif persist_effective %}
+                    <i class="fas fa-lock text-emerald-500 mr-1"></i>Persiste hasta 00:00 hs AR
                     {% else %}
-                    <i class="fas fa-lock text-emerald-500 mr-1"></i>Persiste en este equipo
+                    <i class="fas fa-clock text-amber-500 mr-1"></i>No persiste al cerrar · vence 00:00 hs
                     {% endif %}
                 </span>
                 <div class="flex items-center gap-3">
@@ -149,7 +151,7 @@
         </div>
     </div>
 
-    <div id="sp-config" class="hidden" data-next="{{ next_url|default('/') }}" data-active-id="{{ active_perfil_id|default('') }}"></div>
+    <div id="sp-config" class="hidden" data-next="{{ next_url|default('/') }}" data-active-id="{{ active_perfil_id|default('') }}" data-last-id="{{ last_perfil_id|default('') }}"></div>
     <script>
     (function() {
         var spCfg = document.getElementById('sp-config');
@@ -157,6 +159,9 @@
         var ACTIVE_ID_RAW = spCfg ? spCfg.dataset.activeId : '';
         var ACTIVE_ID = (ACTIVE_ID_RAW && ACTIVE_ID_RAW !== 'none' && ACTIVE_ID_RAW !== 'null') ? parseInt(ACTIVE_ID_RAW, 10) : null;
         if (isNaN(ACTIVE_ID)) ACTIVE_ID = null;
+        var LAST_ID_RAW = spCfg ? spCfg.dataset.lastId : '';
+        var SERVER_LAST_ID = (LAST_ID_RAW && LAST_ID_RAW !== 'none' && LAST_ID_RAW !== 'null') ? parseInt(LAST_ID_RAW, 10) : null;
+        if (isNaN(SERVER_LAST_ID)) SERVER_LAST_ID = null;
         var cards = Array.prototype.slice.call(document.querySelectorAll('.perfil-card'));
         var profiles = cards.map(function(el) {
             return {
@@ -246,6 +251,11 @@
                         dots.classList.add('koux-pin-shake');
                     }
                     setFeedback((d && d.error) || 'PIN incorrecto', 'text-rose-600');
+                    if (d && d.logout) {
+                        try { sessionStorage.removeItem('koux_active_op_cache'); } catch (e) {}
+                        setTimeout(function() { window.location.replace('/login'); }, 900);
+                        return;
+                    }
                     setTimeout(function() {
                         pin = '';
                         submitting = false;
@@ -305,9 +315,10 @@
             }
         });
 
-        // Pre-seleccionar perfil inicial (activo > último guardado > primero)
+        // Pre-seleccionar perfil inicial (activo > último guardado localStorage/cookie > primero)
         var lastId = 0;
         try { lastId = parseInt(localStorage.getItem('koux_last_perfil_id') || '0', 10) || 0; } catch (e) {}
+        if (!lastId && SERVER_LAST_ID) lastId = SERVER_LAST_ID;
         if (ACTIVE_ID && profiles.some(function(p) { return p.id === ACTIVE_ID; })) {
             window.selectProfile(ACTIVE_ID);
         } else if (lastId && profiles.some(function(p) { return p.id === lastId; })) {
