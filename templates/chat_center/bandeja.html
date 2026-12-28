@@ -1265,7 +1265,22 @@
             subtitleTxt = subParts.length > 0 ? subParts.join(' • ') : c.canal_display;
         }
         document.getElementById('chat-header-title').textContent = titleTxt;
-        document.getElementById('chat-header-subtitle').textContent = subtitleTxt;
+        const subEl = document.getElementById('chat-header-subtitle');
+        const rawCid = String(c.contacto_identificador || '').trim();
+        if (c.canal === 'instagram' && rawCid.startsWith('@') && !/\s/.test(rawCid) && rawCid.length > 1) {
+            const igUser = rawCid.slice(1).replace(/[^A-Za-z0-9._]/g, '');
+            if (igUser) {
+                const igUrl = `https://www.instagram.com/${encodeURIComponent(igUser)}/`;
+                subEl.innerHTML = `<a href="${igUrl}" target="_blank" rel="noopener" class="hover:text-pink-500 hover:underline transition inline-flex items-center gap-1" title="Abrir perfil en Instagram">${escapeHtml(subtitleTxt)} <i class="fas fa-external-link-alt text-[9px] opacity-70"></i></a>`;
+            } else {
+                subEl.textContent = subtitleTxt;
+            }
+        } else if (c.canal === 'instagram' && /^\d{5,}$/.test(rawCid)) {
+            const bsUrl = `https://business.facebook.com/latest/inbox/instagram_direct?asset_id=172901406176399&business_id=397789704186900&selected_item_id=${encodeURIComponent(rawCid)}&thread_type=IG_MESSAGE`;
+            subEl.innerHTML = `<a href="${bsUrl}" target="_blank" rel="noopener" class="hover:text-pink-500 hover:underline transition inline-flex items-center gap-1" title="Abrir chat en Meta Business Suite">${escapeHtml(subtitleTxt)} <i class="fas fa-external-link-alt text-[9px] opacity-70"></i></a>`;
+        } else {
+            subEl.textContent = subtitleTxt;
+        }
 
         const avEl = document.getElementById('chat-header-avatar');
         const hdrAvUrl = (mlInfo && mlInfo.imagen_url) || c.avatar_url || (cachedAv && (cachedAv.ml_item_image || cachedAv.avatar_url)) || '';
