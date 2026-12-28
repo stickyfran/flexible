@@ -362,6 +362,87 @@ pub struct ChatVincularPayload {
     pub pedido_id: Option<i64>,
 }
 
+#[derive(Deserialize)]
+pub struct ChatPedidosRecientesQuery {
+    pub q: Option<String>,
+    pub dias: Option<i64>,
+}
+
+pub async fn api_chat_pedidos_recientes_get(
+    State(st): State<AppState>,
+    Query(query): Query<ChatPedidosRecientesQuery>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let dias = query.dias.unwrap_or(14).clamp(1, 90);
+    let q = query.q.unwrap_or_default().trim().to_string();
+    let rows = if q.is_empty() {
+        sqlx::query(
+            "SELECT p.id, p.cliente_id, \
+                    COALESCE(NULLIF(TRIM(p.nombre_comprador), ''), \
+                             NULLIF(TRIM(CONCAT_WS(' ', cl.nombre, cl.apellido)), ''), \
+                             CONCAT('Pedido #', p.id)) AS nombre, \
+                    COALESCE(c.nombre, '') AS canal, \
+                    COALESCE(e.nombre, '') AS estado, \
+                    CAST(COALESCE(p.monto_total, 0) AS DOUBLE) AS monto_total, \
+                    DATE_FORMAT(DATE_SUB(p.fecha_creacion, INTERVAL 3 HOUR), '%d/%m %H:%i') AS fecha \
+             FROM ventas_pedido p \
+             LEFT JOIN ventas_cliente cl ON cl.id = p.cliente_id \
+             LEFT JOIN ventas_canalventa c ON c.id = p.canal_id \
+             LEFT JOIN ventas_estadopedido e ON e.id = p.estado_logistico_id \
+             WHERE p.is_deleted = 0 \
+               AND p.fecha_creacion >= DATE_SUB(NOW(), INTERVAL ? DAY) \
+             ORDER BY p.fecha_creacion DESC, p.id DESC \
+             LIMIT 30",
+        )
+        .bind(dias)
+        .fetch_all(&st.pool)
+        .await?
+    } else {
+        let like = format!("%{q}%");
+        sqlx::query(
+            "SELECT p.id, p.cliente_id, \
+                    COALESCE(NULLIF(TRIM(p.nombre_comprador), ''), \
+                             NULLIF(TRIM(CONCAT_WS(' ', cl.nombre, cl.apellido)), ''), \
+                             CONCAT('Pedido #', p.id)) AS nombre, \
+                    COALESCE(c.nombre, '') AS canal, \
+                    COALESCE(e.nombre, '') AS estado, \
+                    CAST(COALESCE(p.monto_total, 0) AS DOUBLE) AS monto_total, \
+                    DATE_FORMAT(DATE_SUB(p.fecha_creacion, INTERVAL 3 HOUR), '%d/%m %H:%i') AS fecha \
+             FROM ventas_pedido p \
+             LEFT JOIN ventas_cliente cl ON cl.id = p.cliente_id \
+             LEFT JOIN ventas_canalventa c ON c.id = p.canal_id \
+             LEFT JOIN ventas_estadopedido e ON e.id = p.estado_logistico_id \
+             WHERE p.is_deleted = 0 \
+               AND (CAST(p.id AS CHAR) LIKE ? \
+                    OR LOWER(COALESCE(p.nombre_comprador, '')) LIKE LOWER(?) \
+                    OR LOWER(CONCAT_WS(' ', cl.nombre, cl.apellido)) LIKE LOWER(?)) \
+             ORDER BY p.fecha_creacion DESC, p.id DESC \
+             LIMIT 30",
+        )
+        .bind(&like)
+        .bind(&like)
+        .bind(&like)
+        .fetch_all(&st.pool)
+        .await?
+    };
+
+    let items: Vec<serde_json::Value> = rows
+        .into_iter()
+        .map(|r| {
+            serde_json::json!({
+                "id": r.try_get::<i64, _>("id").unwrap_or(0),
+                "cliente_id": r.try_get::<Option<i64>, _>("cliente_id").ok().flatten(),
+                "nombre": r.try_get::<String, _>("nombre").unwrap_or_default(),
+                "canal": r.try_get::<String, _>("canal").unwrap_or_default(),
+                "estado": r.try_get::<String, _>("estado").unwrap_or_default(),
+                "monto_total": r.try_get::<f64, _>("monto_total").unwrap_or(0.0),
+                "fecha": r.try_get::<String, _>("fecha").unwrap_or_default(),
+            })
+        })
+        .collect();
+
+    Ok(Json(serde_json::json!({ "ok": true, "dias": dias, "items": items })))
+}
+
 pub async fn api_chat_vincular_post(
     State(st): State<AppState>,
     Path(conv_id): Path<i64>,

@@ -19311,6 +19311,8 @@ async fn main() -> Result<()> {
         .route("/chat/api/conversaciones/{id}/cambiar-estado/", post(parity_routes::api_chat_cambiar_estado_post))
         .route("/chat/api/conversaciones/{id}/guardar-notas/", post(parity_routes::api_chat_guardar_notas_post))
         .route("/chat/api/conversaciones/{id}/vincular/", post(parity_routes::api_chat_vincular_post))
+        .route("/chat/api/pedidos-recientes/", get(parity_routes::api_chat_pedidos_recientes_get))
+        .route("/chat/api/pedidos-recientes", get(parity_routes::api_chat_pedidos_recientes_get))
         .route("/chat/api/conversaciones/{id}/toggle-auto-reply/", post(chat2_routes::api_chat_toggle_auto_reply_post))
         .route("/chat/api/conversaciones/{id}/marcar-visto/", post(chat2_routes::api_chat_marcar_visto_post))
         .route("/chat/api/media/{id}/", get(chat2_routes::api_chat_media_get))
