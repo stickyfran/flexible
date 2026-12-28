@@ -99,6 +99,7 @@
 
   /* ── 3. Edge swipe for mobile sidebar & chat swipe-back ── */
   (function initSwipeGestures() {
+    if (!('ontouchstart' in window) && !(navigator.maxTouchPoints > 0)) return;
     var startX = 0;
     var startY = 0;
     var tracking = false;
@@ -171,6 +172,7 @@
 
   /* ── 4. Mobile Pull-to-Refresh ── */
   (function initPullToRefresh() {
+    if (!('ontouchstart' in window) && !(navigator.maxTouchPoints > 0)) return;
     var ptr = null;
     var startY = 0;
     var pulling = false;

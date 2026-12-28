@@ -8,6 +8,18 @@
 {% block content_padding %}px-0 py-0 sm:px-6 sm:py-6 lg:px-8{% endblock %}
 
 {% block content %}
+<style>
+  .mes-tbody-desktop > tr,
+  .procesando-tbody > tr {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 56px;
+  }
+  .ventas-mes-mobile-container > div,
+  .procesando-mobile-container > div {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 96px;
+  }
+</style>
 <!-- Historial de Ventas -->
 <div class="bg-white dark:bg-slate-900 rounded-none sm:rounded-2xl shadow-sm border-x-0 sm:border-x border-y sm:border border-slate-200 dark:border-slate-800 overflow-hidden mb-8">
     

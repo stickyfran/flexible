@@ -3532,16 +3532,21 @@ async fn api_chat_conversaciones(
         .get("before_id")
         .and_then(|s| s.parse::<i64>().ok())
         .unwrap_or(0);
+    let offset: i64 = params
+        .get("offset")
+        .and_then(|s| s.parse::<i64>().ok())
+        .unwrap_or(0)
+        .clamp(0, 50_000);
     let updated_after = params.get("updated_after").map(|s| s.trim()).unwrap_or("");
     let prioritize_ml = koux_db::get_chat_prioritize_ml(&st.pool).await.unwrap_or(true);
-    let cache_key = format!("chat:convs:{prioritize_ml}:{filtro}:{canal}:{q}:{limit}:{before_id}:{updated_after}");
+    let cache_key = format!("chat:convs:{prioritize_ml}:{filtro}:{canal}:{q}:{limit}:{before_id}:{offset}:{updated_after}");
     let cached = st
         .cache
         .get_or_load_json(&cache_key, &[cache::CacheTag::ChatUnread, cache::CacheTag::Configuracion], || async {
     let order_clause = if prioritize_ml {
-        "ORDER BY (CASE WHEN LOWER(c.canal) IN ('ml_pregunta','ml_orden','ml_reclamo') THEN 0 ELSE 1 END) ASC, c.no_leido DESC, c.fecha_ultimo_mensaje DESC, c.id DESC LIMIT ?"
+        "ORDER BY (CASE WHEN LOWER(c.canal) IN ('ml_pregunta','ml_orden','ml_reclamo') THEN 0 ELSE 1 END) ASC, c.no_leido DESC, c.fecha_ultimo_mensaje DESC, c.id DESC LIMIT ? OFFSET ?"
     } else {
-        "ORDER BY c.no_leido DESC, c.fecha_ultimo_mensaje DESC, c.id DESC LIMIT ?"
+        "ORDER BY c.no_leido DESC, c.fecha_ultimo_mensaje DESC, c.id DESC LIMIT ? OFFSET ?"
     };
     let sql_convs = format!(
         "SELECT c.id, c.canal, c.identificador_externo, COALESCE(c.nombre_contacto, '') AS nombre_contacto, \
@@ -3566,15 +3571,20 @@ async fn api_chat_conversaciones(
                 OR c.identificador_externo LIKE ? OR c.ultimo_mensaje_texto LIKE ? OR COALESCE(cl.nombre, '') LIKE ?) \
          {order_clause}"
     );
-    let rows = sqlx::query(&sql_convs)
+    let mut rows = sqlx::query(&sql_convs)
     .bind(filtro).bind(filtro).bind(filtro).bind(filtro).bind(filtro)
     .bind(&canal).bind(&canal).bind(&canal)
     .bind(before_id).bind(before_id)
     .bind(updated_after).bind(updated_after)
     .bind(q).bind(&q_like).bind(&q_like).bind(&q_like).bind(&q_like).bind(&q_like)
-    .bind(limit)
+    .bind(limit + 1)
+    .bind(offset)
     .fetch_all(&st.pool)
     .await?;
+    let has_more = rows.len() > (limit as usize);
+    if has_more {
+        rows.truncate(limit as usize);
+    }
 
     // Bulk enrichment (replaces ~12 correlated subqueries per conversation row on cache miss)
     use std::collections::{HashMap, HashSet};
@@ -3888,11 +3898,14 @@ async fn api_chat_conversaciones(
     let total_default: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM chat_center_conversacionchat WHERE no_leido = 1 OR marcado_en_curso = 1").fetch_one(&st.pool).await.unwrap_or(0);
     let total_todos: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM chat_center_conversacionchat").fetch_one(&st.pool).await.unwrap_or(0);
 
+    let next_offset = offset + (conversaciones.len() as i64);
     Ok::<_, anyhow::Error>(serde_json::json!({
         "ok": true,
         "chat_prioritize_ml": prioritize_ml,
         "conversaciones": conversaciones,
         "next_before_id": next_before_id,
+        "has_more": has_more,
+        "next_offset": next_offset,
         "counts": {
             "default": total_default,
             "no_leidos": total_no_leidos,

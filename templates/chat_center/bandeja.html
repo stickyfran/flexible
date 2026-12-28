@@ -262,8 +262,13 @@
     color: #10b981 !important;
   }
   .conv-row {
-    will-change: transform, opacity, max-height;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 58px;
     transition: background-color 0.22s ease, opacity 0.22s ease;
+  }
+  #chat-messages-container > [data-msg-id] {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 58px;
   }
   .conv-row::after {
     content: '';
@@ -297,6 +302,7 @@
     background: linear-gradient(90deg, rgba(16, 185, 129, 0.18) 0%, rgba(16, 185, 129, 0.06) 65%, transparent 100%) !important;
   }
   .conv-row.conv-row-exit {
+    will-change: transform, opacity;
     opacity: 0 !important;
     transform: translateX(32px) scale(0.97) !important;
     max-height: 0 !important;
@@ -395,6 +401,7 @@
   }
 
   .conv-row-new-enter {
+    will-change: transform, opacity;
     animation: kouxConvNewEnter 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .conv-row-incoming-flash {
@@ -1159,6 +1166,12 @@
     var autoOpenedOnce = false;
     var chatHubLoadedTabs = {};
     var convLoadSeq = 0;
+    var convHasMore = false;
+    var convNextOffset = 0;
+    var convLoadingMore = false;
+    var sseReloadTimer = null;
+    var ssePendingConvId = null;
+    var ssePendingKind = '';
 
     window.kouxReloadMlPubs = function(rootEl, qVal, estVal) {
         var box = (rootEl && rootEl.parentElement) || document.getElementById('chat-hub-panel-ml-pubs');
@@ -1267,10 +1280,13 @@
             chkAutoVisto.checked = isAutoVistoEnabled();
         }
         // Renderizado instantáneo (0ms) desde caché en memoria al re-entrar por hx-boost
+        const urlConvInit = parseInt(new URLSearchParams(window.location.search).get('conv') || '0', 10);
         const cache = window.__kouxChatCache;
         if (cache && Array.isArray(cache.convs) && cache.convs.length > 0) {
             if (cache.filtro) { filtroActual = cache.filtro; actualizarBotonesFiltro(); }
             if (cache.canal) { canalActual = cache.canal; actualizarChipsCanal(); }
+            convHasMore = !!cache.hasMore;
+            convNextOffset = typeof cache.nextOffset === 'number' ? cache.nextOffset : cache.convs.length;
             if (cache.counts) {
                 const elD = document.getElementById('badge-count-default');
                 const elT = document.getElementById('badge-count-todos');
@@ -1283,7 +1299,11 @@
             }
             renderConversaciones(cache.convs);
             const isMobileView = window.innerWidth < 768;
-            if (isMobileView) {
+            if (urlConvInit > 0) {
+                autoOpenedOnce = true;
+                seleccionarConversacion(urlConvInit);
+                cargarConversaciones(true, false);
+            } else if (isMobileView) {
                 autoOpenedOnce = true;
                 volverAListaMobile();
                 cargarConversaciones(true, false);
@@ -1296,7 +1316,13 @@
             }
         } else {
             const isMobileView = window.innerWidth < 768;
-            cargarConversaciones(false, !isMobileView);
+            if (urlConvInit > 0) {
+                autoOpenedOnce = true;
+                seleccionarConversacion(urlConvInit);
+                cargarConversaciones(false, false);
+            } else {
+                cargarConversaciones(false, !isMobileView);
+            }
         }
         iniciarChatSSE();
         initChatScrollPill();
@@ -1354,35 +1380,76 @@
     }
 
     function cerrarChatSSE() {
+        if (sseReloadTimer) {
+            clearTimeout(sseReloadTimer);
+            sseReloadTimer = null;
+        }
         if (window.__kouxChatEventSource) {
             try { window.__kouxChatEventSource.close(); } catch (e) {}
             window.__kouxChatEventSource = null;
         }
     }
 
+    function handleIncomingChatSse(payload) {
+        if (!document.getElementById('lista-conversaciones')) {
+            cerrarChatSSE();
+            if (window.__kouxChatEventHandler) {
+                window.removeEventListener('koux:chat-event', window.__kouxChatEventHandler);
+                window.__kouxChatEventHandler = null;
+            }
+            return;
+        }
+        payload = payload || {};
+        var kind = String(payload.kind || '');
+        if (!sseReloadTimer) {
+            ssePendingKind = kind;
+            ssePendingConvId = payload.conversacion_id || null;
+        } else {
+            if (kind !== 'msg_status') ssePendingKind = kind || 'reload';
+            if (!payload.conversacion_id || (ssePendingConvId && ssePendingConvId !== payload.conversacion_id)) {
+                ssePendingConvId = null;
+            }
+        }
+        clearTimeout(sseReloadTimer);
+        sseReloadTimer = setTimeout(function() {
+            var pendingKind = ssePendingKind;
+            var pendingConv = ssePendingConvId;
+            sseReloadTimer = null;
+            ssePendingKind = '';
+            ssePendingConvId = null;
+            cargarConversaciones(true, false);
+            if (conversacionActivaId && (!pendingConv || pendingConv === conversacionActivaId)) {
+                if (pendingKind === 'msg_status') {
+                    // Patch in-place solo de los íconos de estado (sin re-renderizar todo el hilo)
+                    refrescarEstadoMensajes(conversacionActivaId);
+                } else {
+                    cargarMensajes(conversacionActivaId, false, true);
+                }
+            }
+        }, 120);
+    }
+
     function iniciarChatSSE() {
         cerrarChatSSE();
-        if (typeof EventSource === 'undefined') return;
-        var es = new EventSource('/chat/api/stream');
-        window.__kouxChatEventSource = es;
-        es.addEventListener('chat', (ev) => {
-            if (!document.getElementById('lista-conversaciones')) {
-                cerrarChatSSE();
-                return;
-            }
-            try {
-                const payload = JSON.parse(ev.data || '{}');
-                cargarConversaciones(true, false);
-                if (conversacionActivaId && (!payload.conversacion_id || payload.conversacion_id === conversacionActivaId)) {
-                    if (payload.kind === 'msg_status') {
-                        // Patch in-place solo de los íconos de estado (sin re-renderizar todo el hilo)
-                        refrescarEstadoMensajes(conversacionActivaId);
-                    } else {
-                        cargarMensajes(conversacionActivaId, false, true);
-                    }
-                }
-            } catch (e) {}
-        });
+        if (window.__kouxChatEventHandler) {
+            window.removeEventListener('koux:chat-event', window.__kouxChatEventHandler);
+            window.__kouxChatEventHandler = null;
+        }
+        // Reutilizar el EventSource global de base.html (1 sola conexión SSE por pestaña)
+        window.__kouxChatEventHandler = function(ev) {
+            handleIncomingChatSse(ev && ev.detail ? ev.detail : {});
+        };
+        window.addEventListener('koux:chat-event', window.__kouxChatEventHandler);
+
+        if (!window.__kouxGlobalSseActive && typeof EventSource !== 'undefined') {
+            var es = new EventSource('/chat/api/stream');
+            window.__kouxChatEventSource = es;
+            es.addEventListener('chat', function(ev) {
+                try {
+                    handleIncomingChatSse(JSON.parse(ev.data || '{}'));
+                } catch (e) {}
+            });
+        }
         if (!window.__kouxChatSseCleanupBound) {
             window.__kouxChatSseCleanupBound = true;
             window.addEventListener('pagehide', cerrarChatSSE);
@@ -1390,6 +1457,10 @@
                 var target = ev.detail && ev.detail.target;
                 if (target && (target.id === 'app-page-slot' || target.id === 'main-content' || target === document.body)) {
                     cerrarChatSSE();
+                    if (window.__kouxChatEventHandler) {
+                        window.removeEventListener('koux:chat-event', window.__kouxChatEventHandler);
+                        window.__kouxChatEventHandler = null;
+                    }
                 }
             });
         }
@@ -1556,8 +1627,9 @@
         if (el.textContent === txt) return;
         el.textContent = txt;
         el.classList.remove('koux-count-pop');
-        void el.offsetWidth;
-        el.classList.add('koux-count-pop');
+        requestAnimationFrame(function() {
+            el.classList.add('koux-count-pop');
+        });
     }
 
     // ── CARGAR CONVERSACIONES (API incremental + apertura automática) ──
@@ -1630,11 +1702,15 @@
             }
 
             nextBeforeId = data.next_before_id || null;
+            convHasMore = !!data.has_more;
+            convNextOffset = typeof data.next_offset === 'number' ? data.next_offset : ((data.conversaciones && data.conversaciones.length) || 0);
             window.__kouxChatCache = window.__kouxChatCache || {};
             window.__kouxChatCache.convs = data.conversaciones || [];
             window.__kouxChatCache.counts = data.counts || null;
             window.__kouxChatCache.filtro = filtroActual;
             window.__kouxChatCache.canal = canalActual;
+            window.__kouxChatCache.hasMore = convHasMore;
+            window.__kouxChatCache.nextOffset = convNextOffset;
             if (window.__kouxSearchJustChanged) {
                 container.classList.remove('lista-search-anim');
                 void container.offsetWidth;
@@ -1645,17 +1721,21 @@
             renderConversaciones(data.conversaciones);
             setSearchVisualState(false);
 
-            // Apertura automática solo en desktop (en móvil siempre mostrar la lista al entrar)
+            // Apertura automática: ?conv=ID tiene prioridad siempre (desktop o móvil, incluso fuera de filtro=default)
             const urlConv = parseInt(new URLSearchParams(window.location.search).get('conv') || '0', 10);
-            if (permitirAutoOpen && !autoOpenedOnce && data.conversaciones && data.conversaciones.length > 0 && (window.innerWidth >= 768 || urlConv > 0)) {
-                autoOpenedOnce = true;
-                const savedConv = parseInt(localStorage.getItem('koux_last_chat_id') || '0', 10);
-                let target = data.conversaciones.find(c => c.id === urlConv)
-                    || data.conversaciones.find(c => c.no_leido)
-                    || data.conversaciones.find(c => c.id === savedConv)
-                    || data.conversaciones[0];
-                if (target) {
-                    seleccionarConversacion(target.id);
+            if (permitirAutoOpen && !autoOpenedOnce) {
+                if (urlConv > 0) {
+                    autoOpenedOnce = true;
+                    seleccionarConversacion(urlConv);
+                } else if (data.conversaciones && data.conversaciones.length > 0 && window.innerWidth >= 768) {
+                    autoOpenedOnce = true;
+                    const savedConv = parseInt(localStorage.getItem('koux_last_chat_id') || '0', 10);
+                    let target = data.conversaciones.find(c => c.no_leido)
+                        || data.conversaciones.find(c => c.id === savedConv)
+                        || data.conversaciones[0];
+                    if (target) {
+                        seleccionarConversacion(target.id);
+                    }
                 }
             }
         } catch (e) {
@@ -1697,7 +1777,7 @@
             if (c.ml_item_image) {
                 return `
                     <div class="relative shrink-0">
-                        <img src="${escapeHtml(c.ml_item_image)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+                        <img src="${escapeHtml(c.ml_item_image)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"
                              onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
                              class="w-9 h-9 rounded-xl object-cover border border-rose-300 bg-slate-200 dark:bg-slate-700 shadow-xs">
                         <div style="display:none" class="w-9 h-9 rounded-xl bg-rose-600 text-white items-center justify-center font-black text-sm shadow-xs shrink-0">
@@ -1713,7 +1793,7 @@
         return `
             <div class="relative shrink-0">
                 ${c.avatar_url
-                    ? `<img src="${escapeHtml(c.avatar_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"
+                    ? `<img src="${escapeHtml(c.avatar_url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"
                             onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
                             class="w-9 h-9 rounded-xl object-cover bg-slate-200 dark:bg-slate-700">
                        <div style="display:none" class="w-9 h-9 rounded-xl items-center justify-center font-bold text-white text-xs ${meta.canalColor.bg}">
@@ -1862,16 +1942,18 @@
                 }
                 if (isNewIncoming) {
                     badgeEl.classList.remove('koux-badge-bump');
-                    void badgeEl.offsetWidth;
-                    badgeEl.classList.add('koux-badge-bump');
+                    requestAnimationFrame(function() {
+                        badgeEl.classList.add('koux-badge-bump');
+                    });
                 }
             }
         }
 
         if (isNewIncoming) {
             rowEl.classList.remove('conv-row-incoming-flash');
-            void rowEl.offsetWidth;
-            rowEl.classList.add('conv-row-incoming-flash');
+            requestAnimationFrame(function() {
+                rowEl.classList.add('conv-row-incoming-flash');
+            });
             setTimeout(function() { rowEl.classList.remove('conv-row-incoming-flash'); }, 1000);
         }
     }
@@ -1907,6 +1989,7 @@
 
         if (!canDiff) {
             container.innerHTML = conversaciones.map(buildConvRowHtml).join('');
+            syncLoadMoreButton(container);
             return;
         }
 
@@ -1961,6 +2044,7 @@
                 container.insertBefore(node, curAtIdx || null);
             }
         });
+        syncLoadMoreButton(container);
 
         // FLIP — Last, Invert, Play: animar filas que cambiaron de posición vertical
         const movedNodes = [];
@@ -1991,6 +2075,70 @@
                     }, 310);
                 });
             });
+        }
+    }
+
+    function syncLoadMoreButton(container) {
+        if (!container) return;
+        var existing = document.getElementById('btn-cargar-mas-convs');
+        if (!convHasMore) {
+            if (existing) existing.remove();
+            return;
+        }
+        if (!existing) {
+            existing = document.createElement('button');
+            existing.type = 'button';
+            existing.id = 'btn-cargar-mas-convs';
+            existing.className = 'w-full py-3 text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50/70 dark:hover:bg-slate-800/70 transition cursor-pointer flex items-center justify-center gap-1.5';
+            existing.onclick = function() { cargarMasConversaciones(); };
+        }
+        existing.disabled = !!convLoadingMore;
+        existing.innerHTML = convLoadingMore
+            ? '<i class="fas fa-spinner fa-spin"></i><span>Cargando...</span>'
+            : '<i class="fas fa-chevron-down text-[10px]"></i><span>Cargar más conversaciones</span>';
+        container.appendChild(existing);
+    }
+
+    async function cargarMasConversaciones() {
+        if (convLoadingMore || !convHasMore) return;
+        convLoadingMore = true;
+        var container = document.getElementById('lista-conversaciones');
+        syncLoadMoreButton(container);
+        try {
+            const params = new URLSearchParams({
+                filtro: filtroActual,
+                canal: canalActual,
+                q: busquedaActual,
+                limit: tipoActual ? '200' : '50',
+                offset: String(convNextOffset || 0),
+            });
+            const resp = await fetch(`/chat/api/conversaciones/?${params.toString()}`, {
+                credentials: 'same-origin',
+                cache: 'no-store',
+            });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (!data.ok || !Array.isArray(data.conversaciones)) return;
+            window.__kouxChatCache = window.__kouxChatCache || {};
+            const current = Array.isArray(window.__kouxChatCache.convs) ? window.__kouxChatCache.convs.slice() : [];
+            const seenIds = new Set(current.map(c => c.id));
+            data.conversaciones.forEach(c => {
+                if (!seenIds.has(c.id)) {
+                    seenIds.add(c.id);
+                    current.push(c);
+                }
+            });
+            convHasMore = !!data.has_more;
+            convNextOffset = typeof data.next_offset === 'number' ? data.next_offset : (convNextOffset + data.conversaciones.length);
+            window.__kouxChatCache.convs = current;
+            window.__kouxChatCache.hasMore = convHasMore;
+            window.__kouxChatCache.nextOffset = convNextOffset;
+            renderConversaciones(current);
+        } catch (e) {
+            console.error('Error cargando más conversaciones:', e);
+        } finally {
+            convLoadingMore = false;
+            syncLoadMoreButton(document.getElementById('lista-conversaciones'));
         }
     }
 
@@ -2426,7 +2574,7 @@
         const avBg = esReclamo ? 'bg-rose-600' : 'bg-indigo-600';
         if (hdrAvUrl) {
             avEl.className = `w-10 h-10 ${avShape} flex items-center justify-center font-bold text-white text-sm ${avBg} shadow-sm overflow-hidden`;
-            avEl.innerHTML = `<img src="${escapeHtml(hdrAvUrl)}" alt="" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.remove();this.parentElement.textContent='${hdrLetter.replace(/'/g, '')}';">`;
+            avEl.innerHTML = `<img src="${escapeHtml(hdrAvUrl)}" alt="" decoding="async" referrerpolicy="no-referrer" class="w-full h-full object-cover" onerror="this.remove();this.parentElement.textContent='${hdrLetter.replace(/'/g, '')}';">`;
         } else {
             avEl.className = `w-10 h-10 ${avShape} flex items-center justify-center font-bold text-white text-sm ${avBg} shadow-sm`;
             avEl.textContent = hdrLetter;
@@ -2491,7 +2639,7 @@
                     chips.push(`<span class="inline-flex items-center gap-1 text-[11px]"><i class="fas fa-truck text-amber-600 text-[10px]"></i> ${escapeHtml(envTxt)}</span>`);
                 }
             }
-            const imgHtml = mlInfo.imagen_url ? `<img src="${escapeHtml(mlInfo.imagen_url)}" class="w-8 h-8 rounded-lg object-cover border border-amber-300 shrink-0 mr-1" alt="">` : '';
+            const imgHtml = mlInfo.imagen_url ? `<img src="${escapeHtml(mlInfo.imagen_url)}" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-cover border border-amber-300 shrink-0 mr-1" alt="">` : '';
             document.getElementById('chat-ml-banner-text').innerHTML = `<div class="flex items-center flex-wrap gap-1.5">${imgHtml}${chips.join('') || '<span class="italic text-amber-700/80">Publicación pendiente de vincular (usá Backfill ML)</span>'}</div>`;
             const linkEl = document.getElementById('chat-ml-banner-link');
             if (mlInfo.pedido_id) {
@@ -2611,7 +2759,7 @@
         if (m.has_media && mediaSrc) {
             if (mediaTipo === 'image' || mediaTipo === 'sticker') {
                 mediaHtml = `<div class="mb-1.5">
-                    <img src="${escapeHtml(mediaSrc)}" loading="lazy" alt="Imagen"
+                    <img src="${escapeHtml(mediaSrc)}" loading="lazy" decoding="async" alt="Imagen"
                          onclick="openChatMediaModal(this.src)"
                          onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'px-2.5 py-1.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-[10px] text-slate-500 italic',textContent:'Imagen no disponible o expirada en Meta'}))"
                          class="${mediaTipo === 'sticker' ? 'max-w-[140px]' : 'max-w-[260px]'} max-h-[300px] rounded-xl object-cover cursor-zoom-in border border-black/10 hover:opacity-95 transition">

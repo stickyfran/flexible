@@ -38,6 +38,7 @@
     <script src="/static/js/theme-registry.js?v=8" defer></script>
     <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png?v=9">
     <title>{% block title %}{{ app_name }}{% endblock %}</title>
+    <link rel="preload" href="/static/fontawesome/webfonts/fa-solid-900.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/static/css/output.css?v=8">
     <link rel="stylesheet" href="/static/css/dark-mode.css?v=8">
     <link rel="stylesheet" href="/static/css/themes.css?v=2">
@@ -142,7 +143,7 @@
     })();
     </script>
     <script src="/static/js/htmx.min.js?v=8" defer></script>
-    <script src="/static/js/native-mobile.js?v=8" defer></script>
+    <script src="/static/js/native-mobile.js?v=9" defer></script>
     <script src="/static/js/reactive-cache.js?v=11" defer></script>
     <style>
       :root { --sidebar-offset: 0px; }
@@ -173,8 +174,8 @@
         z-index: 60;
         background-color: rgba(255, 255, 255, 0.78);
         border-top: 1px solid rgba(226, 232, 240, 0.65);
-        backdrop-filter: blur(16px) saturate(180%);
-        -webkit-backdrop-filter: blur(16px) saturate(180%);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
         box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.05);
         padding-bottom: env(safe-area-inset-bottom, 0px);
         view-transition-name: bottom-nav;
@@ -858,7 +859,9 @@
         kouxRefreshHeaderIntegrations(true);
     });
     document.body.addEventListener('htmx:afterSettle', function() {
-        kouxRefreshHeaderIntegrations(false);
+        if ((window.location.pathname || '').indexOf('/chat') !== 0) {
+            kouxRefreshHeaderIntegrations(false);
+        }
     });
     document.body.addEventListener('htmx:configRequest', function(evt) {
         var m = document.cookie.match(/(?:^|;\s*)koux_csrf=([^;]+)/);
@@ -1219,6 +1222,7 @@
             refreshWidget();
             if (typeof EventSource !== 'undefined' && !state.sse) {
                 state.sse = new EventSource('/chat/api/stream');
+                window.__kouxGlobalSseActive = true;
                 state.sse.addEventListener('cache_epochs', function(ev) {
                     try {
                         if (window.kouxReactiveCache && typeof window.kouxReactiveCache.onSseEpochs === 'function') {
@@ -1240,14 +1244,19 @@
                     } catch (e) {}
                 });
                 state.sse.addEventListener('chat', function(ev) {
-                    refreshWidget();
-                    if (state.activeConvId) {
-                        try {
-                            var p = JSON.parse(ev.data || '{}');
-                            if (!p.conversacion_id || p.conversacion_id === state.activeConvId) {
-                                loadDrawerMessages(state.activeConvId);
-                            }
-                        } catch (e) {}
+                    var p = {};
+                    try { p = JSON.parse(ev.data || '{}'); } catch (e) {}
+                    try {
+                        window.dispatchEvent(new CustomEvent('koux:chat-event', { detail: p }));
+                    } catch (e) {}
+                    var onChatPage = (window.location.pathname || '').indexOf('/chat') === 0;
+                    if (!onChatPage) {
+                        refreshWidget();
+                    }
+                    if (state.activeConvId && !onChatPage) {
+                        if (!p.conversacion_id || p.conversacion_id === state.activeConvId) {
+                            loadDrawerMessages(state.activeConvId);
+                        }
                     }
                 });
             } else {

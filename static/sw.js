@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'koux-flexible-v12';
+const CACHE_VERSION = 'koux-flexible-v13';
 const CACHE_SHELL = CACHE_VERSION + '-shell';
 const CACHE_MEDIA = CACHE_VERSION + '-media';
 const CACHE_PAGES = CACHE_VERSION + '-pages';
@@ -13,7 +13,7 @@ const SHELL_ASSETS = [
   '/static/css/motion.css?v=8',
   '/static/js/htmx.min.js?v=8',
   '/static/js/theme-registry.js?v=8',
-  '/static/js/native-mobile.js?v=8',
+  '/static/js/native-mobile.js?v=9',
   '/static/js/reactive-cache.js?v=11',
   '/static/fontawesome/css/all.min.css?v=8',
   '/static/fontawesome/webfonts/fa-solid-900.woff2',
