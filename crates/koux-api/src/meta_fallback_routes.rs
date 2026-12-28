@@ -433,11 +433,11 @@ pub async fn api_fallback_ingest(
             }
         }
 
-        // Deduplicación adicional por texto idéntico y misma dirección solo si es cercano en tiempo (±5 min),
+        // Deduplicación adicional por texto idéntico (TRIM) y misma dirección solo si es cercano en tiempo (±5 min),
         // para no silenciar mensajes cortos repetidos ("hola", "gracias", "ok", "prueba") días después.
         let exists_dup: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM chat_center_mensajechat \
-             WHERE conversacion_id = ? AND direccion = ? AND texto = ? \
+             WHERE conversacion_id = ? AND direccion = ? AND TRIM(texto) = ? \
                AND ABS(TIMESTAMPDIFF(SECOND, fecha, ?)) <= 300",
         )
         .bind(conv_id)
@@ -505,9 +505,11 @@ pub async fn api_fallback_ingest(
                     .execute(&st.pool)
                     .await;
                 } else {
+                    // Si un operador respondió desde Business Suite/celular, marcar la conversación como leída
                     let _ = sqlx::query(
                         "UPDATE chat_center_conversacionchat \
                          SET ultimo_mensaje_texto = ?, fecha_ultimo_mensaje = ?, \
+                             no_leido = 0, cantidad_no_leidos = 0, \
                              actualizado_en = NOW(6) \
                          WHERE id = ?",
                     )
@@ -568,6 +570,38 @@ pub async fn api_fallback_ingest(
     ))
 }
 
+pub(crate) fn resolve_outbox_thread_key(
+    raw_tk: &str,
+    contacto_id: &str,
+    ext_id: &str,
+    metadata_json: &str,
+) -> String {
+    let tk_digits: String = raw_tk.chars().filter(|c| c.is_ascii_digit()).collect();
+    if tk_digits.len() >= 5 {
+        return tk_digits;
+    }
+    let cid_digits: String = contacto_id.chars().filter(|c| c.is_ascii_digit()).collect();
+    if cid_digits.len() >= 5 {
+        return cid_digits;
+    }
+    if let Some((_, tail)) = ext_id.rsplit_once('_') {
+        if tail.len() >= 5 && tail.chars().all(|c| c.is_ascii_digit()) {
+            return tail.to_string();
+        }
+    }
+    if let Ok(meta) = serde_json::from_str::<Value>(metadata_json) {
+        if let Some(av) = meta.get("avatar_url").and_then(|v| v.as_str()) {
+            if let Some((_, rest)) = av.rsplit_once("/ls_") {
+                let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+                if digits.len() >= 5 {
+                    return digits;
+                }
+            }
+        }
+    }
+    String::new()
+}
+
 pub async fn api_fallback_outbox(
     State(st): State<AppState>,
     headers: HeaderMap,
@@ -578,6 +612,7 @@ pub async fn api_fallback_outbox(
     let rows = sqlx::query(
         "SELECT m.id, m.conversacion_id, m.texto, \
                 c.canal, c.identificador_externo, c.nombre_contacto, c.contacto_identificador, \
+                CAST(COALESCE(c.metadata, '{}') AS CHAR) AS metadata_json, \
                 CAST(COALESCE((SELECT JSON_UNQUOTE(JSON_EXTRACT(IF(JSON_VALID(m2.raw_payload), m2.raw_payload, '{}'), '$.thread_key')) \
                           FROM chat_center_mensajechat m2 \
                           WHERE m2.conversacion_id = c.id \
@@ -597,14 +632,18 @@ pub async fn api_fallback_outbox(
         .into_iter()
         .map(|r| {
             let ext_id: String = r.get("identificador_externo");
+            let cid: String = r.get("contacto_identificador");
+            let raw_tk = r.try_get::<String, _>("thread_key").unwrap_or_default();
+            let meta_json = r.try_get::<String, _>("metadata_json").unwrap_or_default();
+            let resolved_tk = resolve_outbox_thread_key(&raw_tk, &cid, &ext_id, &meta_json);
             json!({
                 "mensaje_id": r.get::<i64, _>("id"),
                 "conversacion_id": r.get::<i64, _>("conversacion_id"),
                 "canal": r.get::<String, _>("canal"),
                 "identificador_externo": ext_id,
                 "nombre_contacto": r.get::<String, _>("nombre_contacto"),
-                "contacto_identificador": r.get::<String, _>("contacto_identificador"),
-                "thread_key": r.try_get::<String, _>("thread_key").unwrap_or_default(),
+                "contacto_identificador": cid,
+                "thread_key": resolved_tk,
                 "texto": r.get::<String, _>("texto"),
                 "es_comentario": ext_id.starts_with("comment:"),
             })
@@ -637,6 +676,12 @@ pub async fn api_fallback_ack(
             Json(json!({ "ok": false, "error": "Falta mensaje_id." })),
         ));
     };
+    let conv_id: Option<i64> = sqlx::query_scalar(
+        "SELECT conversacion_id FROM chat_center_mensajechat WHERE id = ? LIMIT 1",
+    )
+    .bind(mensaje_id)
+    .fetch_optional(&st.pool)
+    .await?;
 
     let ok = payload.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
     if ok {
@@ -671,6 +716,7 @@ pub async fn api_fallback_ack(
                 Json(json!({ "ok": false, "error": "Mensaje no encontrado" })),
             ));
         }
+        chat2_routes::emit_chat_event(&st, "msg_status", conv_id, Some(mensaje_id));
         Ok((
             StatusCode::OK,
             Json(json!({ "ok": true, "estado_envio": "enviado" })),
@@ -695,6 +741,7 @@ pub async fn api_fallback_ack(
                 Json(json!({ "ok": false, "error": "Mensaje no encontrado" })),
             ));
         }
+        chat2_routes::emit_chat_event(&st, "msg_status", conv_id, Some(mensaje_id));
         Ok((
             StatusCode::OK,
             Json(json!({ "ok": true, "estado_envio": "fallido" })),
@@ -972,5 +1019,21 @@ mod tests {
         let item_ts = json!({ "raw_payload": { "ts_ms": 1797447079322i64 } });
         let dt2 = parse_item_fecha(&item_ts);
         assert!(dt2.format("%Y").to_string() == "2026");
+    }
+
+    #[test]
+    fn test_resolve_outbox_thread_key_fallbacks() {
+        assert_eq!(
+            resolve_outbox_thread_key("110182807049198", "@frxnhernandez", "bs_in_11f7", "{}"),
+            "110182807049198"
+        );
+        assert_eq!(
+            resolve_outbox_thread_key("", "", "bs_in_8a04", r#"{"avatar_url":"/media/chat_avatars/ls_100039483131654.jpg"}"#),
+            "100039483131654"
+        );
+        assert_eq!(
+            resolve_outbox_thread_key("", "", "ls_wh_1480208945180052", "{}"),
+            "1480208945180052"
+        );
     }
 }

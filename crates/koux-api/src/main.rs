@@ -3969,18 +3969,36 @@ async fn api_chat_mensajes(
     .ok_or_else(|| anyhow::anyhow!("Conversación no encontrada"))?;
 
     let since_id = q.since_id.unwrap_or(0);
-    let msg_rows = sqlx::query(
-        "SELECT id, direccion, tipo, COALESCE(texto, '') AS texto, COALESCE(media_url, '') AS media_url, \
-                COALESCE(media_caption, '') AS media_caption, COALESCE(raw_payload, '') AS raw_payload, \
-                COALESCE(remitente_nombre, '') AS remitente_nombre, \
-                COALESCE(estado_envio, 'enviado') AS estado_envio, COALESCE(error_detalle, '') AS error_detalle, \
-                COALESCE(origen_respuesta, 'human') AS origen_respuesta, fecha \
-         FROM chat_center_mensajechat WHERE conversacion_id = ? AND id > ? ORDER BY id ASC LIMIT 200",
-    )
-    .bind(conv_id)
-    .bind(since_id)
-    .fetch_all(&st.pool)
-    .await?;
+    let msg_rows = if since_id == 0 {
+        sqlx::query(
+            "SELECT * FROM ( \
+                SELECT id, direccion, tipo, COALESCE(texto, '') AS texto, COALESCE(media_url, '') AS media_url, \
+                       COALESCE(media_caption, '') AS media_caption, COALESCE(raw_payload, '') AS raw_payload, \
+                       COALESCE(remitente_nombre, '') AS remitente_nombre, \
+                       COALESCE(estado_envio, 'enviado') AS estado_envio, COALESCE(error_detalle, '') AS error_detalle, \
+                       COALESCE(origen_respuesta, 'human') AS origen_respuesta, fecha \
+                FROM chat_center_mensajechat \
+                WHERE conversacion_id = ? \
+                ORDER BY fecha DESC, id DESC LIMIT 200 \
+             ) t ORDER BY t.fecha ASC, t.id ASC",
+        )
+        .bind(conv_id)
+        .fetch_all(&st.pool)
+        .await?
+    } else {
+        sqlx::query(
+            "SELECT id, direccion, tipo, COALESCE(texto, '') AS texto, COALESCE(media_url, '') AS media_url, \
+                    COALESCE(media_caption, '') AS media_caption, COALESCE(raw_payload, '') AS raw_payload, \
+                    COALESCE(remitente_nombre, '') AS remitente_nombre, \
+                    COALESCE(estado_envio, 'enviado') AS estado_envio, COALESCE(error_detalle, '') AS error_detalle, \
+                    COALESCE(origen_respuesta, 'human') AS origen_respuesta, fecha \
+             FROM chat_center_mensajechat WHERE conversacion_id = ? AND id > ? ORDER BY fecha ASC, id ASC LIMIT 200",
+        )
+        .bind(conv_id)
+        .bind(since_id)
+        .fetch_all(&st.pool)
+        .await?
+    };
 
     let mensajes: Vec<serde_json::Value> = msg_rows
         .into_iter()

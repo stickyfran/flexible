@@ -708,7 +708,9 @@
                 const payload = JSON.parse(ev.data || '{}');
                 cargarConversaciones(true, false);
                 if (conversacionActivaId && (!payload.conversacion_id || payload.conversacion_id === conversacionActivaId)) {
-                    cargarMensajes(conversacionActivaId, false, true);
+                    // Si cambió el estado de envío (pendiente -> enviado/fallido), recargar completo para actualizar íconos
+                    const esStatusUpdate = payload.kind === 'msg_status';
+                    cargarMensajes(conversacionActivaId, false, !esStatusUpdate);
                 }
             } catch (e) {}
         });
@@ -1503,7 +1505,11 @@
                     <div class="flex items-center justify-end gap-1 mt-1 text-[9px] ${esSaliente ? 'text-indigo-200' : 'text-slate-400 dark:text-slate-500'}">
                         ${origBadge}
                         <span>${m.fecha}</span>
-                        ${esSaliente ? (m.estado_envio === 'error' || m.estado_envio === 'fallido' ? '<i class="fas fa-exclamation-triangle text-amber-300" title="' + escapeHtml(m.error_detalle || 'Error') + '"></i>' : '<i class="fas fa-check-double text-[8px]"></i>') : ''}
+                        ${esSaliente ? (m.estado_envio === 'error' || m.estado_envio === 'fallido'
+                            ? '<i class="fas fa-exclamation-triangle text-amber-300" title="' + escapeHtml(m.error_detalle || 'Error al enviar') + '"></i>'
+                            : (m.estado_envio === 'pendiente'
+                                ? '<i class="fas fa-clock text-indigo-200/90 animate-pulse text-[8px]" title="Enviando vía Meta..."></i>'
+                                : '<i class="fas fa-check-double text-[8px]" title="Enviado"></i>')) : ''}
                     </div>
                 </div>
             </div>`;
