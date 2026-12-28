@@ -111,6 +111,64 @@
     min-height: 0 !important;
     overflow-y: auto !important;
   }
+
+  /* ── Animaciones de Marcar Visto y salida de fila ── */
+  @keyframes kouxVistoPop {
+    0%   { transform: scale(0.65) rotate(-12deg); opacity: 0.5; }
+    50%  { transform: scale(1.24) rotate(4deg); opacity: 1; }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+  @keyframes kouxVistoRipple {
+    0%   { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
+    100% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+  }
+  @keyframes kouxNoLeidoPop {
+    0%   { transform: scale(0.6); opacity: 0.6; }
+    55%  { transform: scale(1.18); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .conv-visto-badge.is-visto-confirmed {
+    background-color: #10b981 !important;
+    color: #ffffff !important;
+    animation: kouxVistoPop 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards,
+               kouxVistoRipple 0.55s ease-out forwards;
+  }
+  .conv-visto-badge.is-unread-pop {
+    animation: kouxNoLeidoPop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .conv-visto-zone.is-visto-confirmed-zone .conv-visto-time {
+    color: #10b981 !important;
+  }
+  .conv-row {
+    will-change: transform, opacity, max-height;
+  }
+  .conv-row.conv-row-confirming {
+    background: linear-gradient(90deg, rgba(16, 185, 129, 0.14) 0%, rgba(16, 185, 129, 0.04) 60%, transparent 100%) !important;
+  }
+  .conv-row.conv-row-exit {
+    opacity: 0 !important;
+    transform: translateX(28px) scale(0.98) !important;
+    max-height: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    border-top-width: 0 !important;
+    border-bottom-width: 0 !important;
+    overflow: hidden !important;
+    pointer-events: none !important;
+    transition: opacity 0.26s ease, transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), max-height 0.32s cubic-bezier(0.4, 0, 0.2, 1), padding 0.28s ease !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .conv-visto-badge.is-visto-confirmed,
+    .conv-visto-badge.is-unread-pop {
+      animation: none !important;
+    }
+    .conv-row.conv-row-exit {
+      transition: opacity 0.12s ease !important;
+      transform: none !important;
+    }
+  }
 </style>
 <div id="chat-hub-panel-bandeja" class="chat-hub-panel flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden font-sans">
 
@@ -995,50 +1053,53 @@
                 : (pubTitle ? `${pubTitle} — ${c.ultimo_mensaje_texto}` : (c.ultimo_mensaje_texto || 'Sin mensajes'));
 
             return `
-                <div onclick="seleccionarConversacion(${c.id})"
+                <div data-conv-id="${c.id}"
+                     onclick="seleccionarConversacion(${c.id})"
                      oncontextmenu="abrirMenuVincularPedido(event, ${c.id}, ${JSON.stringify(displayNombre).replace(/"/g, '&quot;')}, ${c.pedido_id ? c.pedido_id : 'null'})"
                      style="${rowStyle}"
-                     class="px-3 py-2 flex items-center gap-2.5 cursor-pointer transition relative hover:brightness-[0.97] dark:hover:brightness-110 ${rowCls}">
+                     class="conv-row px-3 py-2 flex items-center gap-2.5 cursor-pointer transition relative hover:brightness-[0.97] dark:hover:brightness-110 ${rowCls}">
                     
                     <!-- Avatar -->
                     <div class="shrink-0">${avatarHtml}</div>
 
                     <!-- Datos del chat (2 renglones compactos) -->
                     <div class="flex-1 min-w-0">
-                        <!-- Renglón 1: Nombre + hora -->
+                        <!-- Renglón 1: Nombre + @nick + #pedido -->
                         <div class="flex items-center justify-between gap-1.5 leading-tight">
                             <div class="min-w-0 flex items-baseline gap-1">
-                                <h4 class="text-xs font-bold truncate ${c.no_leido ? 'text-slate-900 dark:text-slate-100 font-black' : 'text-slate-700 dark:text-slate-200'}">
+                                <h4 class="conv-title text-xs font-bold truncate ${c.no_leido ? 'text-slate-900 dark:text-slate-100 font-black' : 'text-slate-700 dark:text-slate-200'}">
                                     ${escapeHtml(displayNombre)}
                                 </h4>
                                 ${mlNick ? `<span class="text-[10px] text-slate-400 dark:text-slate-500 truncate shrink-0 max-w-[85px]">${escapeHtml(mlNick)}</span>` : ''}
                             </div>
-                            <div class="flex items-center gap-1 shrink-0">
-                                ${c.pedido_id ? `<span class="px-1 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[9px] font-bold">#${c.pedido_id}</span>` : ''}
-                                <span class="text-[10px] text-slate-400 dark:text-slate-500">${c.fecha_ultimo_mensaje}</span>
-                            </div>
+                            ${c.pedido_id ? `<span class="px-1 py-0.2 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-[9px] font-bold shrink-0">#${c.pedido_id}</span>` : ''}
                         </div>
 
-                        <!-- Renglón 2: Último mensaje + estrella + n badge/marcar visto -->
+                        <!-- Renglón 2: Último mensaje + estrella -->
                         <div class="flex items-center justify-between gap-1.5 mt-0.5 leading-tight">
-                            <p class="flex-1 min-w-0 text-[11px] truncate ${c.no_leido ? 'text-slate-800 dark:text-slate-100 font-semibold' : 'text-slate-500 dark:text-slate-400'}">
+                            <p class="conv-preview flex-1 min-w-0 text-[11px] truncate ${c.no_leido ? 'text-slate-800 dark:text-slate-100 font-semibold' : 'text-slate-500 dark:text-slate-400'}">
                                 ${escapeHtml(line2Text)}
                             </p>
-                            <div class="flex items-center gap-1 shrink-0">
-                                <button type="button" onclick="event.stopPropagation(); toggleEnCursoItem(${c.id})"
-                                        title="${c.marcado_en_curso ? 'Quitar marca En Curso' : 'Marcar En Curso'}"
-                                        class="text-[11px] px-1 py-0.5 transition cursor-pointer ${c.marcado_en_curso ? 'text-amber-500 hover:text-amber-600' : 'text-slate-300 dark:text-slate-600 hover:text-amber-400'}">
-                                    <i class="${c.marcado_en_curso ? 'fas fa-star' : 'far fa-star'}"></i>
-                                </button>
-                                <button type="button" onclick="event.stopPropagation(); marcarConversacionVista(${c.id}, true)"
-                                        data-visto-btn="${c.id}"
-                                        title="${c.no_leido ? 'Marcar como visto' : 'Visto (click para marcar no leído)'}"
-                                        class="transition cursor-pointer inline-flex items-center justify-center ${c.no_leido ? 'min-w-[18px] h-[18px] px-1 rounded-full text-[9px] font-black bg-blue-600 text-white hover:bg-blue-700 leading-none shadow-xs' : 'text-[10px] px-1 py-0.5 rounded text-sky-500/70 hover:text-sky-600 hover:bg-slate-100 dark:hover:bg-slate-800'}">
-                                    ${c.no_leido ? (c.cantidad_no_leidos || 1) : '<i class="fas fa-check-double"></i>'}
-                                </button>
-                            </div>
+                            <button type="button" onclick="event.stopPropagation(); toggleEnCursoItem(${c.id})"
+                                    title="${c.marcado_en_curso ? 'Quitar marca En Curso' : 'Marcar En Curso'}"
+                                    class="shrink-0 text-[11px] px-1 py-0.5 transition cursor-pointer ${c.marcado_en_curso ? 'text-amber-500 hover:text-amber-600' : 'text-slate-300 dark:text-slate-600 hover:text-amber-400'}">
+                                <i class="${c.marcado_en_curso ? 'fas fa-star' : 'far fa-star'}"></i>
+                            </button>
                         </div>
                     </div>
+
+                    <!-- Horario + Badge/Check = Botón único de Marcar Visto -->
+                    <button type="button"
+                            onclick="event.stopPropagation(); marcarConversacionVista(${c.id}, true)"
+                            data-visto-btn="${c.id}"
+                            title="${c.no_leido ? 'Marcar como visto' : 'Visto (click para marcar no leído)'}"
+                            aria-label="${c.no_leido ? 'Marcar conversación como vista' : 'Marcar conversación como no leída'}"
+                            class="conv-visto-zone shrink-0 flex flex-col items-end justify-center gap-1 min-w-[44px] py-1 px-1.5 -my-1 -mr-1 rounded-xl transition cursor-pointer group/visto hover:bg-blue-500/10 active:scale-95">
+                        <span class="conv-visto-time text-[10px] leading-none whitespace-nowrap transition-colors ${c.no_leido ? 'text-blue-600 dark:text-blue-400 font-bold group-hover/visto:text-emerald-600 dark:group-hover/visto:text-emerald-400' : 'text-slate-400 dark:text-slate-500 group-hover/visto:text-blue-600 dark:group-hover/visto:text-blue-400'}">${c.fecha_ultimo_mensaje}</span>
+                        <span class="conv-visto-badge inline-flex items-center justify-center leading-none transition-all duration-200 ${c.no_leido ? 'min-w-[19px] h-[19px] px-1.5 rounded-full text-[9px] font-black bg-blue-600 text-white shadow-xs group-hover/visto:bg-emerald-500 group-hover/visto:scale-110' : 'w-[19px] h-[19px] rounded-full text-[10px] text-sky-500/75 group-hover/visto:bg-blue-500/15 group-hover/visto:text-blue-600'}">
+                            ${c.no_leido ? (c.cantidad_no_leidos || 1) : '<i class="fas fa-check-double"></i>'}
+                        </span>
+                    </button>
                 </div>`;
         }).join('');
     }
@@ -1095,7 +1156,36 @@
         } catch (e) {}
     }
 
+    function conversacionCoincideFiltro(c, filtro) {
+        if (!c) return false;
+        if (filtro === 'todos') return true;
+        if (filtro === 'default') return !!(c.no_leido || c.marcado_en_curso);
+        if (filtro === 'no_leidos') return !!c.no_leido;
+        if (filtro === 'en_curso') return !!c.marcado_en_curso;
+        if (filtro === 'cerrados') return c.estado === 'cerrado' || c.estado === 'cerrada';
+        return true;
+    }
+
+    function animarSalidaFila(rowEl) {
+        return new Promise(function(resolve) {
+            if (!rowEl || !rowEl.parentNode) { resolve(); return; }
+            var h = rowEl.getBoundingClientRect().height || rowEl.offsetHeight || 56;
+            rowEl.style.maxHeight = h + 'px';
+            rowEl.style.overflow = 'hidden';
+            // Force reflow so max-height transition runs smoothly
+            void rowEl.offsetHeight;
+            requestAnimationFrame(function() {
+                rowEl.classList.add('conv-row-exit');
+                setTimeout(resolve, 330);
+            });
+        });
+    }
+
     async function marcarConversacionVista(id, toggle) {
+        window.__kouxAnimatingVisto = window.__kouxAnimatingVisto || new Set();
+        if (window.__kouxAnimatingVisto.has(id)) return;
+        window.__kouxAnimatingVisto.add(id);
+
         try {
             var q = toggle ? '?toggle=1' : '';
             var resp = await fetch(`/chat/api/conversaciones/${id}/marcar-visto/${q}`, {
@@ -1111,27 +1201,65 @@
             }
             var data = await resp.json();
             if (!data.ok) return;
+
+            var nuevoNoLeido = !!data.no_leido;
+            var convObj = null;
             if (window.__kouxChatCache && Array.isArray(window.__kouxChatCache.convs)) {
                 window.__kouxChatCache.convs.forEach(function(c) {
                     if (c.id === id) {
-                        c.no_leido = !!data.no_leido;
-                        c.cantidad_no_leidos = data.no_leido ? 1 : 0;
+                        c.no_leido = nuevoNoLeido;
+                        c.cantidad_no_leidos = nuevoNoLeido ? 1 : 0;
+                        convObj = c;
                     }
                 });
-                renderConversaciones(window.__kouxChatCache.convs);
             }
+
             if (conversacionActivaId === id) {
-                actualizarBotonVistoComposer(!!data.no_leido);
+                actualizarBotonVistoComposer(nuevoNoLeido);
                 if (conversacionActivaData && conversacionActivaData.conversacion) {
-                    conversacionActivaData.conversacion.no_leido = !!data.no_leido;
+                    conversacionActivaData.conversacion.no_leido = nuevoNoLeido;
                 }
             }
+
+            // Animación propia de confirmación en el badge y horario
+            var rowEl = document.querySelector(`[data-conv-id="${id}"]`);
+            var btnEl = document.querySelector(`[data-visto-btn="${id}"]`);
+            var badgeEl = btnEl ? btnEl.querySelector('.conv-visto-badge') : null;
+            var sigueEnFiltro = convObj ? conversacionCoincideFiltro(convObj, filtroActual) : true;
+
+            if (btnEl && badgeEl) {
+                if (!nuevoNoLeido) {
+                    // Confirmado VISTO: badge se transforma en check doble esmeralda con pop + ripple
+                    btnEl.classList.add('is-visto-confirmed-zone');
+                    badgeEl.className = 'conv-visto-badge inline-flex items-center justify-center leading-none w-[19px] h-[19px] rounded-full text-[10px] is-visto-confirmed';
+                    badgeEl.innerHTML = '<i class="fas fa-check-double"></i>';
+                    if (rowEl) rowEl.classList.add('conv-row-confirming');
+                    await new Promise(function(r) { setTimeout(r, sigueEnFiltro ? 380 : 300); });
+                } else {
+                    // Marcado como NO LEÍDO: pop azul en el badge
+                    badgeEl.className = 'conv-visto-badge inline-flex items-center justify-center leading-none min-w-[19px] h-[19px] px-1.5 rounded-full text-[9px] font-black bg-blue-600 text-white shadow-xs is-unread-pop';
+                    badgeEl.textContent = '1';
+                    await new Promise(function(r) { setTimeout(r, 260); });
+                }
+            }
+
+            // Si ya no corresponde al filtro actual, animar desaparición suave de la fila
+            if (!sigueEnFiltro && rowEl) {
+                await animarSalidaFila(rowEl);
+            } else if (window.__kouxChatCache && Array.isArray(window.__kouxChatCache.convs)) {
+                renderConversaciones(window.__kouxChatCache.convs);
+            }
+
             await cargarConversaciones(true, false);
             refreshSidebarChatBadges();
             if (window.kouxChatHeads && window.kouxChatHeads.refresh) {
                 window.kouxChatHeads.refresh();
             }
-        } catch (e) { console.error('Error marcarConversacionVista:', e); }
+        } catch (e) {
+            console.error('Error marcarConversacionVista:', e);
+        } finally {
+            window.__kouxAnimatingVisto.delete(id);
+        }
     }
 
     async function marcarConversacionActivaVista() {
@@ -1608,6 +1736,19 @@
             });
             const data = await resp.json();
             if (data.ok) {
+                let convObj = null;
+                if (window.__kouxChatCache && Array.isArray(window.__kouxChatCache.convs)) {
+                    window.__kouxChatCache.convs.forEach(function(c) {
+                        if (c.id === id) {
+                            c.marcado_en_curso = !!data.marcado_en_curso;
+                            convObj = c;
+                        }
+                    });
+                }
+                const rowEl = document.querySelector(`[data-conv-id="${id}"]`);
+                if (convObj && !conversacionCoincideFiltro(convObj, filtroActual) && rowEl) {
+                    await animarSalidaFila(rowEl);
+                }
                 cargarConversaciones(true);
             }
         } catch (e) {
