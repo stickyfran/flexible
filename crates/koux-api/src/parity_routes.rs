@@ -152,7 +152,18 @@ pub async fn api_chat_enviar_post(
 
     match canal.to_ascii_lowercase().as_str() {
         "whatsapp" => {
-            if !token.is_empty() && !meta_cfg.whatsapp_phone_number_id.is_empty() {
+            // WhatsApp Cloud API solo acepta números E.164 reales (no thread_keys internos de Business Suite).
+            let target_digits: String = target.chars().filter(|c| c.is_ascii_digit()).collect();
+            let ext_is_phone = ext_id.len() >= 10
+                && ext_id.len() <= 14
+                && ext_id.chars().all(|c| c.is_ascii_digit());
+            let is_bs_thread = ext_id.starts_with("bs_wh_") || ext_id.starts_with("ls_wh_");
+            let use_cloud_api = !token.is_empty()
+                && !meta_cfg.whatsapp_phone_number_id.is_empty()
+                && (ext_is_phone || (!is_bs_thread && target_digits.len() >= 10 && target_digits.len() <= 14));
+            let cloud_target = if ext_is_phone { ext_id.as_str() } else { target };
+
+            if use_cloud_api {
                 if let Ok(client) = koux_integrations::MetaGraphClient::from_creds(
                     &token,
                     &meta_cfg.ad_account_id,
@@ -161,7 +172,7 @@ pub async fn api_chat_enviar_post(
                     &meta_cfg.instagram_account_id,
                     &meta_cfg.app_secret,
                 ) {
-                    match client.send_whatsapp_text(&meta_cfg.whatsapp_phone_number_id, target, texto).await {
+                    match client.send_whatsapp_text(&meta_cfg.whatsapp_phone_number_id, cloud_target, texto).await {
                         Ok(res) => {
                             if let Some(mid) = res.pointer("/messages/0/id").and_then(|v| v.as_str()) {
                                 id_msg_ext = mid.to_string();
