@@ -28,6 +28,15 @@
                     · {{ p.cliente.nombre|default(p.nombre_comprador) }}
                 </span>
                 {% endif %}
+                {% if p.chat_vinculado %}
+                <a href="/chat?conv={{ p.chat_vinculado.id }}"
+                   onclick="event.stopPropagation()"
+                   title="Chat {{ p.chat_vinculado.sigla }}: {{ p.chat_vinculado.nombre }}"
+                   class="inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.2 text-[9px] font-bold shrink-0 max-w-[110px] truncate {{ p.chat_vinculado.cls }}">
+                    <i class="{{ p.chat_vinculado.icon }} text-[9px]"></i>
+                    <span class="truncate">{{ p.chat_vinculado.nombre }}</span>
+                </a>
+                {% endif %}
             </div>
 
             <!-- Línea 2 Izquierda: Modelo Talle Color -->

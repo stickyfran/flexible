@@ -6,7 +6,18 @@
                         </div>
                     </td>
                     <td class="px-4 py-4">
-                        <span class="font-semibold text-slate-700 dark:text-slate-200">{{ p.cliente.nombre or p.nombre_comprador or "—" }}</span>
+                        <div class="inline-flex flex-wrap items-center gap-1.5">
+                            <span class="font-semibold text-slate-700 dark:text-slate-200">{{ p.cliente.nombre or p.nombre_comprador or "—" }}</span>
+                            {% if p.chat_vinculado %}
+                            <a href="/chat?conv={{ p.chat_vinculado.id }}"
+                               onclick="event.stopPropagation()"
+                               title="Ir al chat ({{ p.chat_vinculado.sigla }}): {{ p.chat_vinculado.nombre }}"
+                               class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold hover:brightness-95 transition whitespace-nowrap {{ p.chat_vinculado.cls }}">
+                                <i class="{{ p.chat_vinculado.icon }} text-[10px]"></i>
+                                <span>{{ p.chat_vinculado.nombre }}</span>
+                            </a>
+                            {% endif %}
+                        </div>
                     </td>
                     <td class="px-4 py-4">
                         <div class="space-y-1">

@@ -9161,12 +9161,72 @@ async fn ui_ventas(
 
     let ped_ids: Vec<i64> = ped_rows.iter().map(|r| r.get::<i64, _>("id")).collect();
 
-    // Load items, movimientos, comprobantes in bulk
+    // Load items, movimientos, comprobantes, chats vinculados in bulk
     let mut items_by_ped: HashMap<i64, Vec<serde_json::Value>> = HashMap::new();
     let mut movs_by_ped: HashMap<i64, Vec<serde_json::Value>> = HashMap::new();
     let mut cbtes_by_ped: HashMap<i64, serde_json::Value> = HashMap::new();
+    let mut chats_by_ped: HashMap<i64, serde_json::Value> = HashMap::new();
 
     if !ped_ids.is_empty() {
+        if let Ok(chat_rows) = sqlx::query(
+            "SELECT id, pedido_id, canal, COALESCE(nombre_contacto, '') AS nombre_contacto \
+             FROM chat_center_conversacionchat \
+             WHERE pedido_id IS NOT NULL \
+             ORDER BY fecha_ultimo_mensaje DESC, id DESC",
+        )
+        .fetch_all(&st.pool)
+        .await
+        {
+            for cr in chat_rows {
+                let Some(pid) = cr.try_get::<Option<i64>, _>("pedido_id").ok().flatten() else {
+                    continue;
+                };
+                if chats_by_ped.contains_key(&pid) {
+                    continue;
+                }
+                let chat_id: i64 = cr.try_get("id").unwrap_or(0);
+                let canal: String = cr.try_get("canal").unwrap_or_default();
+                let nombre: String = cr.try_get("nombre_contacto").unwrap_or_default();
+                let (sigla, icon, badge_cls) = match canal.as_str() {
+                    "whatsapp" => (
+                        "WP",
+                        "fab fa-whatsapp",
+                        "bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800",
+                    ),
+                    "instagram" => (
+                        "IG",
+                        "fab fa-instagram",
+                        "bg-pink-100 text-pink-700 border-pink-200 dark:bg-pink-950/60 dark:text-pink-300 dark:border-pink-800",
+                    ),
+                    "facebook" | "messenger" => (
+                        "FB",
+                        "fab fa-facebook-messenger",
+                        "bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800",
+                    ),
+                    c if c.starts_with("ml_") => (
+                        "ML",
+                        "fas fa-store",
+                        "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800",
+                    ),
+                    _ => (
+                        "CHAT",
+                        "fas fa-comment",
+                        "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
+                    ),
+                };
+                chats_by_ped.insert(
+                    pid,
+                    serde_json::json!({
+                        "id": chat_id,
+                        "canal": canal,
+                        "nombre": nombre,
+                        "sigla": sigla,
+                        "icon": icon,
+                        "cls": badge_cls,
+                    }),
+                );
+            }
+        }
         let item_rows = if q.is_empty() {
             sqlx::query(
                 "SELECT d.id, d.pedido_id, COALESCE(d.tipo_item, 'VENTA') AS tipo_item, COALESCE(d.descripcion, '') AS descripcion, \
@@ -9599,6 +9659,7 @@ async fn ui_ventas(
             "items": items,
             "movimientos_envio": movs,
             "comprobante": cbtes_by_ped.get(&pid).cloned().unwrap_or(serde_json::Value::Null),
+            "chat_vinculado": chats_by_ped.get(&pid).cloned().unwrap_or(serde_json::Value::Null),
             "is_procesando": is_proc,
             "progreso_info": {
                 "fase": fase,
