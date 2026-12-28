@@ -249,6 +249,34 @@
     will-change: transform, opacity, max-height;
     transition: background-color 0.22s ease, opacity 0.22s ease;
   }
+  .conv-row::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-color: rgba(15, 23, 42, 0.055);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    z-index: 0;
+  }
+  .dark .conv-row::after {
+    background-color: rgba(255, 255, 255, 0.065);
+  }
+  .conv-row > * {
+    position: relative;
+    z-index: 1;
+  }
+  .conv-row:not(.conv-row-confirming):not(.conv-row-exit):hover::after {
+    opacity: 1;
+  }
+  .conv-row:not(.conv-row-confirming):not(.conv-row-exit):active::after {
+    background-color: rgba(15, 23, 42, 0.095);
+    opacity: 1;
+  }
+  .dark .conv-row:not(.conv-row-confirming):not(.conv-row-exit):active::after {
+    background-color: rgba(255, 255, 255, 0.11);
+    opacity: 1;
+  }
   .conv-row.conv-row-confirming {
     background: linear-gradient(90deg, rgba(16, 185, 129, 0.18) 0%, rgba(16, 185, 129, 0.06) 65%, transparent 100%) !important;
   }
