@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'koux-flexible-v11';
+const CACHE_VERSION = 'koux-flexible-v12';
 const CACHE_SHELL = CACHE_VERSION + '-shell';
 const CACHE_MEDIA = CACHE_VERSION + '-media';
 const CACHE_PAGES = CACHE_VERSION + '-pages';
@@ -14,7 +14,7 @@ const SHELL_ASSETS = [
   '/static/js/htmx.min.js?v=8',
   '/static/js/theme-registry.js?v=8',
   '/static/js/native-mobile.js?v=8',
-  '/static/js/reactive-cache.js?v=10',
+  '/static/js/reactive-cache.js?v=11',
   '/static/fontawesome/css/all.min.css?v=8',
   '/static/fontawesome/webfonts/fa-solid-900.woff2',
   '/static/fontawesome/webfonts/fa-regular-400.woff2',
@@ -114,7 +114,8 @@ self.addEventListener('fetch', event => {
   // Never intercept SSE streams, API endpoints, webhooks, SW, or admin
   if (
     url.pathname === '/sw.js' ||
-    url.pathname.startsWith('/chat/api/stream') ||
+    url.pathname === '/chat' ||
+    url.pathname.startsWith('/chat/') ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/webhooks/') ||
     url.pathname.startsWith('/admin/') ||

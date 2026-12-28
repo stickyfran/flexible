@@ -1258,6 +1258,9 @@
             clearInterval(window._chatPollingInterval);
             window._chatPollingInterval = null;
         }
+        // Evitar que un estado intermedio de una animación previa bloquee la recarga al volver a /chat
+        window.__kouxAnimatingVisto = new Set();
+        window.__kouxPendingConvReload = false;
         // Inicializar toggle Auto-visto (apagado por defecto)
         var chkAutoVisto = document.getElementById('toggle-auto-visto');
         if (chkAutoVisto) {
@@ -1596,6 +1599,14 @@
             if (abortCtrl) fetchOpts.signal = abortCtrl.signal;
             const resp = await fetch(`/chat/api/conversaciones/?${params.toString()}`, fetchOpts);
             if (mySeq !== convLoadSeq) return;
+            if (!resp.ok) {
+                console.error('Error HTTP cargando conversaciones:', resp.status);
+                setSearchVisualState(false);
+                if (!container.querySelector('.conv-row')) {
+                    container.innerHTML = `<div class="p-8 text-center text-xs text-rose-500">Error cargando conversaciones (HTTP ${resp.status}). <button type="button" onclick="cargarConversaciones(false, false)" class="underline font-bold cursor-pointer">Reintentar</button></div>`;
+                }
+                return;
+            }
             const data = await resp.json();
             if (mySeq !== convLoadSeq || !data.ok) return;
 
@@ -3320,6 +3331,9 @@
                     await cargarMensajes(conversacionActivaId, false, false);
                 }
                 if (typeof cargarConversaciones === 'function') cargarConversaciones(true, false);
+                if (window.kouxReactiveCache && window.kouxReactiveCache.prefetch) {
+                    window.kouxReactiveCache.prefetch('/ventas', { force: true, skipEtag: true, priority: 'high' });
+                }
             }
         } catch (e) {
             cerrarMenuVincularPedido();

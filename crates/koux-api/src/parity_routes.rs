@@ -494,6 +494,11 @@ pub async fn api_chat_vincular_post(
         .bind(conv_id)
         .execute(&st.pool)
         .await?;
+    st.cache.invalidate(&[
+        crate::cache::CacheTag::Ventas,
+        crate::cache::CacheTag::Pedidos,
+        crate::cache::CacheTag::ChatUnread,
+    ]);
     emit_chat_event(&st, "conv_updated", Some(conv_id), None);
     Ok(Json(serde_json::json!({ "ok": true, "cliente_id": body.cliente_id, "pedido_id": body.pedido_id })))
 }

@@ -402,6 +402,8 @@ pub fn tags_for_read_path(path: &str) -> Option<Vec<CacheTag>> {
         || p.starts_with("/api/cache/")
         || p.starts_with("/api/auth/")
         || p.starts_with("/chat/api/")
+        || p == "/chat"
+        || p.starts_with("/chat/")
         || p.starts_with("/webhooks/")
         || p.contains("/imprimir")
         || p.contains("/etiqueta")
@@ -519,6 +521,9 @@ pub fn tags_for_mutation_path(path: &str) -> Vec<CacheTag> {
     }
     if p.contains("/chat") || p.contains("/webhooks/meta") {
         tags.push(CacheTag::ChatUnread);
+        if p.contains("/vincular") {
+            tags.extend([CacheTag::Ventas, CacheTag::Pedidos]);
+        }
     }
     if p.contains("/notificaciones") {
         tags.push(CacheTag::Notificaciones);

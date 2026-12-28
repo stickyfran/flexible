@@ -8,7 +8,7 @@
 (function () {
   if (window.kouxReactiveCache) return;
 
-  var PAGE_CACHE_NAME = 'koux-pages-v10';
+  var PAGE_CACHE_NAME = 'koux-pages-v11';
   var MAX_RAM_ENTRIES = 45;
   var FALLBACK_TTL_MS = 15000;
   var OOB_IDS = [
@@ -18,7 +18,7 @@
     'app-header-actions',
     'koux-mobile-integ-bar'
   ];
-  var IDLE_PREFETCH_ROUTES = ['/ventas', '/modelos', '/talleres', '/pedidos', '/chat'];
+  var IDLE_PREFETCH_ROUTES = ['/ventas', '/modelos', '/talleres', '/pedidos'];
 
   var ram = new Map(); // normalizedUrl -> { html, etag, epochs, ts }
   var inflight = new Map(); // normalizedUrl -> Promise<entry|null>
@@ -44,7 +44,8 @@
       p.indexOf('/login') === 0 ||
       p.indexOf('/logout') === 0 ||
       p.indexOf('/api/') === 0 ||
-      p.indexOf('/chat/api/') === 0 ||
+      p === '/chat' ||
+      p.indexOf('/chat/') === 0 ||
       p.indexOf('/webhooks/') === 0 ||
       p.indexOf('/partials/') === 0 ||
       p.indexOf('/static/') === 0 ||
@@ -455,6 +456,9 @@
   }
 
   window.kouxReady(function () {
+    if ('caches' in window) {
+      caches.delete('koux-pages-v10').catch(function () {});
+    }
     hydrateCoreFromStorage();
     // Guardar también la página actual en caché después de cargar (no bloquea el render)
     setTimeout(function () {
