@@ -112,15 +112,75 @@
     overflow-y: auto !important;
   }
 
-  /* ── Animaciones de Marcar Visto y salida de fila ── */
+  /* ── Animaciones y hover del botón Marcar Visto (CSS explícito: no depende de output.css) ── */
+  .conv-visto-zone {
+    min-width: 48px;
+    padding: 5px 7px;
+    margin: -4px -4px -4px 0;
+    border-radius: 10px;
+    background-color: transparent;
+    transition: background-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+  }
+  .conv-visto-zone:hover {
+    background-color: rgba(59, 130, 246, 0.12);
+    box-shadow: inset 0 0 0 1px rgba(59, 130, 246, 0.22);
+  }
+  .conv-visto-zone[data-no-leido="1"]:hover {
+    background-color: rgba(16, 185, 129, 0.14);
+    box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.30);
+  }
+  .dark .conv-visto-zone:hover {
+    background-color: rgba(96, 165, 250, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.28);
+  }
+  .dark .conv-visto-zone[data-no-leido="1"]:hover {
+    background-color: rgba(16, 185, 129, 0.20);
+    box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.35);
+  }
+  .conv-visto-zone:active {
+    transform: scale(0.92);
+  }
+  .conv-visto-zone .conv-visto-time {
+    transition: color 0.16s ease;
+  }
+  .conv-visto-zone .conv-visto-badge {
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  }
+  .conv-visto-zone[data-no-leido="1"]:hover .conv-visto-time {
+    color: #059669 !important;
+  }
+  .dark .conv-visto-zone[data-no-leido="1"]:hover .conv-visto-time {
+    color: #34d399 !important;
+  }
+  .conv-visto-zone[data-no-leido="1"]:hover .conv-visto-badge {
+    background-color: #10b981 !important;
+    color: #ffffff !important;
+    transform: scale(1.14);
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.38);
+  }
+  .conv-visto-zone[data-no-leido="0"]:hover .conv-visto-time {
+    color: #2563eb !important;
+  }
+  .dark .conv-visto-zone[data-no-leido="0"]:hover .conv-visto-time {
+    color: #60a5fa !important;
+  }
+  .conv-visto-zone[data-no-leido="0"]:hover .conv-visto-badge {
+    background-color: rgba(59, 130, 246, 0.18) !important;
+    color: #2563eb !important;
+    transform: scale(1.12);
+  }
+  .dark .conv-visto-zone[data-no-leido="0"]:hover .conv-visto-badge {
+    color: #93c5fd !important;
+  }
+
   @keyframes kouxVistoPop {
-    0%   { transform: scale(0.65) rotate(-12deg); opacity: 0.5; }
-    50%  { transform: scale(1.24) rotate(4deg); opacity: 1; }
+    0%   { transform: scale(0.62) rotate(-14deg); opacity: 0.55; }
+    50%  { transform: scale(1.26) rotate(4deg); opacity: 1; }
     100% { transform: scale(1) rotate(0deg); opacity: 1; }
   }
   @keyframes kouxVistoRipple {
-    0%   { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55); }
-    100% { box-shadow: 0 0 0 10px rgba(16, 185, 129, 0); }
+    0%   { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.62); }
+    100% { box-shadow: 0 0 0 12px rgba(16, 185, 129, 0); }
   }
   @keyframes kouxNoLeidoPop {
     0%   { transform: scale(0.6); opacity: 0.6; }
@@ -141,14 +201,16 @@
   }
   .conv-row {
     will-change: transform, opacity, max-height;
+    transition: background-color 0.22s ease, opacity 0.22s ease;
   }
   .conv-row.conv-row-confirming {
-    background: linear-gradient(90deg, rgba(16, 185, 129, 0.14) 0%, rgba(16, 185, 129, 0.04) 60%, transparent 100%) !important;
+    background: linear-gradient(90deg, rgba(16, 185, 129, 0.18) 0%, rgba(16, 185, 129, 0.06) 65%, transparent 100%) !important;
   }
   .conv-row.conv-row-exit {
     opacity: 0 !important;
-    transform: translateX(28px) scale(0.98) !important;
+    transform: translateX(32px) scale(0.97) !important;
     max-height: 0 !important;
+    min-height: 0 !important;
     padding-top: 0 !important;
     padding-bottom: 0 !important;
     margin-top: 0 !important;
@@ -159,9 +221,51 @@
     pointer-events: none !important;
     transition: opacity 0.26s ease, transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), max-height 0.32s cubic-bezier(0.4, 0, 0.2, 1), padding 0.28s ease !important;
   }
+
+  /* ── Animaciones fluidas de búsqueda ── */
+  @keyframes kouxSearchShimmer {
+    0%   { transform: translateX(-100%); }
+    100% { transform: translateX(250%); }
+  }
+  @keyframes kouxListFadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .koux-search-progress {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 9999px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+  }
+  .koux-search-progress.is-active {
+    opacity: 1;
+  }
+  .koux-search-progress::after {
+    content: '';
+    display: block;
+    width: 40%;
+    height: 100%;
+    border-radius: 9999px;
+    background: linear-gradient(90deg, transparent, #6366f1, #8b5cf6, transparent);
+    animation: kouxSearchShimmer 0.95s ease-in-out infinite;
+  }
+  .lista-search-anim .conv-row {
+    animation: kouxListFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  #input-buscar, #input-buscar-mobile {
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  }
   @media (prefers-reduced-motion: reduce) {
     .conv-visto-badge.is-visto-confirmed,
-    .conv-visto-badge.is-unread-pop {
+    .conv-visto-badge.is-unread-pop,
+    .lista-search-anim .conv-row,
+    .koux-search-progress::after {
       animation: none !important;
     }
     .conv-row.conv-row-exit {
@@ -278,9 +382,14 @@
             <div class="px-2 py-1.5 md:p-3 border-b border-slate-100 dark:border-slate-800 space-y-0 md:space-y-2 bg-slate-50/40 shrink-0">
                 <div class="hidden md:grid md:grid-cols-2 gap-1.5 items-center">
                     <div class="relative min-w-0">
-                        <i class="fas fa-search absolute left-2.5 top-2 text-xs text-slate-400 dark:text-slate-500"></i>
+                        <i id="icon-buscar-desktop" class="fas fa-search absolute left-2.5 top-2 text-xs text-slate-400 dark:text-slate-500 transition-colors"></i>
                         <input type="text" id="input-buscar" oninput="syncAndDebounceBuscar(this.value)" placeholder="Buscar..."
-                               class="w-full pl-7 pr-2 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                               class="w-full pl-7 pr-6 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent">
+                        <button type="button" id="btn-clear-buscar" onclick="limpiarBusqueda()" title="Limpiar búsqueda"
+                                class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 items-center justify-center text-[10px] cursor-pointer">
+                            <i class="fas fa-times"></i>
+                        </button>
+                        <div id="search-progress-desktop" class="koux-search-progress"></div>
                     </div>
                     <div class="grid grid-cols-2 gap-1 bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-xl min-w-0">
                         <button type="button" id="chip-tipo-mensajes" onclick="setTipo('mensajes')"
@@ -815,16 +924,52 @@
         }
     }
 
+    function setSearchVisualState(active) {
+        var iconD = document.getElementById('icon-buscar-desktop');
+        var progD = document.getElementById('search-progress-desktop');
+        var listEl = document.getElementById('lista-conversaciones');
+        if (iconD) {
+            iconD.className = active
+                ? 'fas fa-circle-notch fa-spin absolute left-2.5 top-2 text-xs text-indigo-500 transition-colors'
+                : 'fas fa-search absolute left-2.5 top-2 text-xs text-slate-400 dark:text-slate-500 transition-colors';
+        }
+        if (progD) progD.classList.toggle('is-active', !!active);
+        if (listEl) listEl.style.opacity = active ? '0.68' : '';
+    }
+
+    function updateClearSearchButton(val) {
+        var btn = document.getElementById('btn-clear-buscar');
+        if (!btn) return;
+        var hasVal = String(val || '').trim().length > 0;
+        btn.classList.toggle('hidden', !hasVal);
+        btn.classList.toggle('flex', hasVal);
+    }
+
+    function limpiarBusqueda() {
+        const desk = document.getElementById('input-buscar');
+        const mob = document.getElementById('input-buscar-mobile');
+        if (desk) desk.value = '';
+        if (mob) mob.value = '';
+        updateClearSearchButton('');
+        clearTimeout(debounceTimer);
+        busquedaActual = '';
+        window.__kouxSearchJustChanged = true;
+        cargarConversaciones(true, false);
+    }
+
     function syncAndDebounceBuscar(val) {
         const desk = document.getElementById('input-buscar');
         const mob = document.getElementById('input-buscar-mobile');
         if (desk && desk.value !== val) desk.value = val;
         if (mob && mob.value !== val) mob.value = val;
+        updateClearSearchButton(val);
+        setSearchVisualState(true);
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(() => {
             busquedaActual = String(val || '').trim();
-            cargarConversaciones();
-        }, 300);
+            window.__kouxSearchJustChanged = true;
+            cargarConversaciones(true, false);
+        }, 260);
     }
 
     function setCanal(nuevoCanal) {
@@ -895,6 +1040,11 @@
     async function cargarConversaciones(silencioso = false, permitirAutoOpen = false) {
         const container = document.getElementById('lista-conversaciones');
         if (!container) return;
+        // No pisar el DOM mientras corre la animación de marcado visto / salida de fila
+        if (window.__kouxAnimatingVisto && window.__kouxAnimatingVisto.size > 0) {
+            window.__kouxPendingConvReload = true;
+            return;
+        }
         if (!silencioso && !container.children.length) {
             container.innerHTML = `
                 <div class="p-8 text-center text-slate-400 dark:text-slate-500 text-xs">
@@ -943,7 +1093,15 @@
             window.__kouxChatCache.counts = data.counts || null;
             window.__kouxChatCache.filtro = filtroActual;
             window.__kouxChatCache.canal = canalActual;
+            if (window.__kouxSearchJustChanged) {
+                container.classList.remove('lista-search-anim');
+                void container.offsetWidth;
+                container.classList.add('lista-search-anim');
+                window.__kouxSearchJustChanged = false;
+                setTimeout(function() { container.classList.remove('lista-search-anim'); }, 280);
+            }
             renderConversaciones(data.conversaciones);
+            setSearchVisualState(false);
 
             // Apertura automática solo en desktop (en móvil siempre mostrar la lista al entrar)
             const urlConv = parseInt(new URLSearchParams(window.location.search).get('conv') || '0', 10);
@@ -960,6 +1118,7 @@
             }
         } catch (e) {
             console.error("Error cargando conversaciones:", e);
+            setSearchVisualState(false);
         }
     }
 
@@ -1054,10 +1213,13 @@
 
             return `
                 <div data-conv-id="${c.id}"
+                     data-no-leido="${c.no_leido ? 1 : 0}"
+                     data-en-curso="${c.marcado_en_curso ? 1 : 0}"
+                     data-estado="${escapeHtml(c.estado || '')}"
                      onclick="seleccionarConversacion(${c.id})"
                      oncontextmenu="abrirMenuVincularPedido(event, ${c.id}, ${JSON.stringify(displayNombre).replace(/"/g, '&quot;')}, ${c.pedido_id ? c.pedido_id : 'null'})"
                      style="${rowStyle}"
-                     class="conv-row px-3 py-2 flex items-center gap-2.5 cursor-pointer transition relative hover:brightness-[0.97] dark:hover:brightness-110 ${rowCls}">
+                     class="conv-row px-3 py-2 flex items-center gap-2.5 cursor-pointer relative hover:brightness-[0.97] dark:hover:brightness-110 ${rowCls}">
                     
                     <!-- Avatar -->
                     <div class="shrink-0">${avatarHtml}</div>
@@ -1092,11 +1254,12 @@
                     <button type="button"
                             onclick="event.stopPropagation(); marcarConversacionVista(${c.id}, true)"
                             data-visto-btn="${c.id}"
+                            data-no-leido="${c.no_leido ? 1 : 0}"
                             title="${c.no_leido ? 'Marcar como visto' : 'Visto (click para marcar no leído)'}"
                             aria-label="${c.no_leido ? 'Marcar conversación como vista' : 'Marcar conversación como no leída'}"
-                            class="conv-visto-zone shrink-0 flex flex-col items-end justify-center gap-1 min-w-[44px] py-1 px-1.5 -my-1 -mr-1 rounded-xl transition cursor-pointer group/visto hover:bg-blue-500/10 active:scale-95">
-                        <span class="conv-visto-time text-[10px] leading-none whitespace-nowrap transition-colors ${c.no_leido ? 'text-blue-600 dark:text-blue-400 font-bold group-hover/visto:text-emerald-600 dark:group-hover/visto:text-emerald-400' : 'text-slate-400 dark:text-slate-500 group-hover/visto:text-blue-600 dark:group-hover/visto:text-blue-400'}">${c.fecha_ultimo_mensaje}</span>
-                        <span class="conv-visto-badge inline-flex items-center justify-center leading-none transition-all duration-200 ${c.no_leido ? 'min-w-[19px] h-[19px] px-1.5 rounded-full text-[9px] font-black bg-blue-600 text-white shadow-xs group-hover/visto:bg-emerald-500 group-hover/visto:scale-110' : 'w-[19px] h-[19px] rounded-full text-[10px] text-sky-500/75 group-hover/visto:bg-blue-500/15 group-hover/visto:text-blue-600'}">
+                            class="conv-visto-zone shrink-0 flex flex-col items-end justify-center gap-1 cursor-pointer">
+                        <span class="conv-visto-time text-[10px] leading-none whitespace-nowrap ${c.no_leido ? 'text-blue-600 dark:text-blue-400 font-bold' : 'text-slate-400 dark:text-slate-500'}">${c.fecha_ultimo_mensaje}</span>
+                        <span class="conv-visto-badge inline-flex items-center justify-center leading-none ${c.no_leido ? 'min-w-[19px] h-[19px] px-1.5 rounded-full text-[9px] font-black bg-blue-600 text-white shadow-xs' : 'w-[19px] h-[19px] rounded-full text-[10px] text-sky-500/80'}">
                             ${c.no_leido ? (c.cantidad_no_leidos || 1) : '<i class="fas fa-check-double"></i>'}
                         </span>
                     </button>
@@ -1221,11 +1384,21 @@
                 }
             }
 
-            // Animación propia de confirmación en el badge y horario
+            // Animación propia de confirmación en el badge y horario (protegida de recargas SSE)
             var rowEl = document.querySelector(`[data-conv-id="${id}"]`);
             var btnEl = document.querySelector(`[data-visto-btn="${id}"]`);
             var badgeEl = btnEl ? btnEl.querySelector('.conv-visto-badge') : null;
+            if (!convObj && rowEl) {
+                convObj = {
+                    no_leido: nuevoNoLeido,
+                    marcado_en_curso: rowEl.getAttribute('data-en-curso') === '1',
+                    estado: rowEl.getAttribute('data-estado') || '',
+                };
+            }
             var sigueEnFiltro = convObj ? conversacionCoincideFiltro(convObj, filtroActual) : true;
+
+            if (rowEl) rowEl.setAttribute('data-no-leido', nuevoNoLeido ? '1' : '0');
+            if (btnEl) btnEl.setAttribute('data-no-leido', nuevoNoLeido ? '1' : '0');
 
             if (btnEl && badgeEl) {
                 if (!nuevoNoLeido) {
@@ -1234,7 +1407,7 @@
                     badgeEl.className = 'conv-visto-badge inline-flex items-center justify-center leading-none w-[19px] h-[19px] rounded-full text-[10px] is-visto-confirmed';
                     badgeEl.innerHTML = '<i class="fas fa-check-double"></i>';
                     if (rowEl) rowEl.classList.add('conv-row-confirming');
-                    await new Promise(function(r) { setTimeout(r, sigueEnFiltro ? 380 : 300); });
+                    await new Promise(function(r) { setTimeout(r, sigueEnFiltro ? 380 : 340); });
                 } else {
                     // Marcado como NO LEÍDO: pop azul en el badge
                     badgeEl.className = 'conv-visto-badge inline-flex items-center justify-center leading-none min-w-[19px] h-[19px] px-1.5 rounded-full text-[9px] font-black bg-blue-600 text-white shadow-xs is-unread-pop';
@@ -1250,6 +1423,8 @@
                 renderConversaciones(window.__kouxChatCache.convs);
             }
 
+            window.__kouxAnimatingVisto.delete(id);
+            window.__kouxPendingConvReload = false;
             await cargarConversaciones(true, false);
             refreshSidebarChatBadges();
             if (window.kouxChatHeads && window.kouxChatHeads.refresh) {
@@ -1259,6 +1434,10 @@
             console.error('Error marcarConversacionVista:', e);
         } finally {
             window.__kouxAnimatingVisto.delete(id);
+            if (window.__kouxPendingConvReload && window.__kouxAnimatingVisto.size === 0) {
+                window.__kouxPendingConvReload = false;
+                cargarConversaciones(true, false);
+            }
         }
     }
 
