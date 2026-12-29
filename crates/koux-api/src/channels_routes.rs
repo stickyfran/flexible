@@ -657,27 +657,6 @@ pub async fn api_channels_ml_pub_update(
             .execute(&st.pool)
             .await;
     }
-    if let Some(p) = body.price.filter(|v| *v > 0.0) {
-        let _ = sqlx::query("UPDATE ventas_modelomercadolibre SET ml_price = ? WHERE ml_item_id = ?")
-            .bind(p)
-            .bind(&item_id)
-            .execute(&st.pool)
-            .await;
-    }
-    if let Some(q) = body.available_quantity.filter(|v| *v >= 0) {
-        let _ = sqlx::query("UPDATE ventas_modelomercadolibre SET ml_available_quantity = ? WHERE ml_item_id = ?")
-            .bind(q)
-            .bind(&item_id)
-            .execute(&st.pool)
-            .await;
-    }
-    if let Some(s) = body.status.as_deref().map(str::trim).filter(|s| matches!(*s, "active" | "paused")) {
-        let _ = sqlx::query("UPDATE ventas_modelomercadolibre SET ml_status = ? WHERE ml_item_id = ?")
-            .bind(s)
-            .bind(&item_id)
-            .execute(&st.pool)
-            .await;
-    }
 
     st.cache.invalidate(&[CacheTag::MercadoLibre]);
     Ok(Json(serde_json::json!({

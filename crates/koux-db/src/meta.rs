@@ -237,8 +237,9 @@ pub async fn upsert_meta_config(pool: &MySqlPool, cfg: &MetaConfigRow) -> Result
         sqlx::query(
             "INSERT INTO chat_center_configuracionmeta \
              (app_id, app_secret, webhook_verify_token, access_token, whatsapp_phone_number_id, whatsapp_waba_id, \
-              instagram_account_id, facebook_page_id, ad_account_id, pixel_id, moneda_cuenta, activo, actualizado_en) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(6))",
+              instagram_account_id, facebook_page_id, ad_account_id, pixel_id, moneda_cuenta, activo, \
+              fallback_activo, fallback_estado, fallback_secret, actualizado_en) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '', '', NOW(6))",
         )
         .bind(cfg.app_id.trim())
         .bind(cfg.app_secret.trim())

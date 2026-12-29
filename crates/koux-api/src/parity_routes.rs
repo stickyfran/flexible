@@ -621,7 +621,7 @@ pub async fn ui_competencia_pub_actualizar_post(
 
     if let Some(p) = price_num {
         let old_price: Option<Decimal> = sqlx::query_scalar(
-            "SELECT precio FROM competencia_publicacioncompetidor WHERE id = ?",
+            "SELECT precio_actual FROM competencia_publicacioncompetidor WHERE id = ?",
         )
         .bind(pub_id)
         .fetch_optional(&st.pool)
@@ -629,24 +629,24 @@ pub async fn ui_competencia_pub_actualizar_post(
 
         sqlx::query(
             "UPDATE competencia_publicacioncompetidor \
-             SET precio = ?, ultimo_visto = NOW(6) WHERE id = ?",
+             SET precio_actual = ?, precio_anterior = COALESCE(?, precio_anterior), ultima_actualizacion = NOW(6) WHERE id = ?",
         )
         .bind(p)
+        .bind(old_price)
         .bind(pub_id)
         .execute(&st.pool)
         .await?;
 
         sqlx::query(
             "INSERT INTO competencia_historialpublicacioncompetidor \
-             (publicacion_id, precio, precio_anterior, ventas_texto, rating, opiniones, fecha) \
-             VALUES (?, ?, ?, ?, ?, ?, NOW(6))",
+             (publicacion_id, precio, ventas_texto, ventas_min_est, calificacion_texto, opiniones_count, cuotas_envio, fecha) \
+             VALUES (?, ?, ?, 0, ?, ?, '', NOW(6))",
         )
         .bind(pub_id)
         .bind(p)
-        .bind(old_price)
         .bind(f.ventas_texto.as_deref().unwrap_or(""))
-        .bind(f.rating.as_deref().and_then(|s| s.trim().parse::<Decimal>().ok()))
-        .bind(f.opiniones)
+        .bind(f.rating.as_deref().unwrap_or(""))
+        .bind(f.opiniones.unwrap_or(0))
         .execute(&st.pool)
         .await
         .ok();

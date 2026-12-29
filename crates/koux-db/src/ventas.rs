@@ -1092,8 +1092,8 @@ pub async fn ventas_crear_pedido_multi_item(
         let mut assigned_uid = None;
         if let Some(uid) = item.unidad_fisica_id {
             let ures = sqlx::query(
-                "UPDATE produccion_unidadfisica SET estado_produccion = 'VENDIDO', fecha_vendido = ?, fecha_actualizacion = ?, pedido_id = ? \
-                 WHERE id = ? AND estado_produccion = 'STOCK' AND is_deleted = 0",
+                "UPDATE produccion_unidadfisica SET estado_produccion = 'VENDIDO', fecha_vendido = ?, fecha_actualizacion = ?, pedido_id = ?, deposito_id = NULL \
+                 WHERE id = ? AND estado_produccion = 'STOCK' AND pedido_id IS NULL AND is_deleted = 0",
             )
             .bind(now)
             .bind(now)
@@ -1282,7 +1282,7 @@ pub async fn ventas_ejecutar_devolucion_o_cambio(
 
     if let Some(uid) = old_uid {
         sqlx::query(
-            "UPDATE produccion_unidadfisica SET estado_produccion = 'STOCK', pedido_id = NULL, fecha_actualizacion = ? WHERE id = ?",
+            "UPDATE produccion_unidadfisica SET estado_produccion = 'STOCK', pedido_id = NULL, fecha_vendido = NULL, fecha_actualizacion = ? WHERE id = ?",
         )
         .bind(now)
         .bind(uid)
@@ -1294,8 +1294,8 @@ pub async fn ventas_ejecutar_devolucion_o_cambio(
     if final_tipo == "CAMBIO" {
         if let Some(new_uid) = nueva_unidad_id {
             let ures = sqlx::query(
-                "UPDATE produccion_unidadfisica SET estado_produccion = 'VENDIDO', fecha_vendido = ?, fecha_actualizacion = ?, pedido_id = ? \
-                 WHERE id = ? AND estado_produccion = 'STOCK' AND is_deleted = 0",
+                "UPDATE produccion_unidadfisica SET estado_produccion = 'VENDIDO', fecha_vendido = ?, fecha_actualizacion = ?, pedido_id = ?, deposito_id = NULL \
+                 WHERE id = ? AND estado_produccion = 'STOCK' AND pedido_id IS NULL AND is_deleted = 0",
             )
             .bind(now)
             .bind(now)

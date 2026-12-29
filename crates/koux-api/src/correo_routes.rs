@@ -74,7 +74,7 @@ pub async fn api_pedido_correo_refresh_post(
     Path(pedido_id): Path<i64>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
     let mov = sqlx::query(
-        "SELECT id, COALESCE(codigo_seguimiento, '') AS tracking, COALESCE(correo_ultimo_estado, '') AS ultimo \
+        "SELECT id, COALESCE(numero_seguimiento, '') AS tracking, COALESCE(correo_estado, '') AS ultimo \
          FROM ventas_movimientoenvio WHERE pedido_id = ? ORDER BY id DESC LIMIT 1",
     )
     .bind(pedido_id)
@@ -98,7 +98,7 @@ pub async fn api_pedido_correo_refresh_post(
         }
         let _ = sqlx::query(
             "UPDATE ventas_movimientoenvio \
-             SET correo_consultado_en = NOW(6), correo_ultimo_estado = ? \
+             SET correo_consultado_en = NOW(6), correo_estado = ? \
              WHERE id = ?",
         )
         .bind(&ultimo_estado)
@@ -125,7 +125,7 @@ pub async fn api_logistica_refresh_all_post(
     let res = sqlx::query(
         "UPDATE ventas_movimientoenvio \
          SET correo_consultado_en = NOW(6) \
-         WHERE codigo_seguimiento IS NOT NULL AND codigo_seguimiento <> ''",
+         WHERE numero_seguimiento IS NOT NULL AND numero_seguimiento <> ''",
     )
     .execute(&st.pool)
     .await?;
@@ -144,13 +144,13 @@ pub async fn ui_pedido_etiqueta_correo_get(
     Path(pedido_id): Path<i64>,
 ) -> Result<Html<String>, ApiError> {
     let ped = sqlx::query(
-        "SELECT p.id, COALESCE(cl.nombre, p.cliente_nombre, 'Consumidor Final') AS dest_nombre, \
-                COALESCE(p.direccion_envio, cl.direccion, '') AS dest_dir, \
-                COALESCE(p.localidad_envio, cl.localidad, '') AS dest_loc, \
-                COALESCE(p.provincia_envio, cl.provincia, '') AS dest_prov, \
-                COALESCE(p.codigo_postal_envio, cl.codigo_postal, '') AS dest_cp, \
-                COALESCE(p.telefono_envio, cl.telefono, '') AS dest_tel, \
-                COALESCE(m.codigo_seguimiento, '') AS tracking \
+        "SELECT p.id, COALESCE(NULLIF(cl.nombre, ''), NULLIF(p.nombre_comprador, ''), 'Consumidor Final') AS dest_nombre, \
+                COALESCE(NULLIF(p.direccion_envio, ''), cl.direccion, '') AS dest_dir, \
+                COALESCE(p.localidad_envio, '') AS dest_loc, \
+                '' AS dest_prov, \
+                '' AS dest_cp, \
+                COALESCE(NULLIF(p.telefono_envio, ''), cl.telefono, '') AS dest_tel, \
+                COALESCE(m.numero_seguimiento, '') AS tracking \
          FROM ventas_pedido p \
          LEFT JOIN ventas_cliente cl ON cl.id = p.cliente_id \
          LEFT JOIN ventas_movimientoenvio m ON m.pedido_id = p.id \

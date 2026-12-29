@@ -1793,7 +1793,7 @@ async fn ui_unidad_imprimir_corte(
     });
     let ped_img: Option<String> = if let Some(ppk) = ped_id {
         sqlx::query_scalar::<_, String>(
-            "SELECT imagen FROM ventas_pedidoimagen WHERE pedido_id = ? ORDER BY id ASC LIMIT 1",
+            "SELECT imagen FROM ventas_imagenpedido WHERE pedido_id = ? ORDER BY id ASC LIMIT 1",
         )
         .bind(ppk)
         .fetch_optional(&st.pool)
@@ -8552,8 +8552,8 @@ async fn ui_talleres_post(
     if has("confirmar_sugerencia") {
         if let Ok(mid) = get_one("modelo_id").parse::<i64>() {
             sqlx::query(
-                "INSERT INTO produccion_unidadfisica (modelo_id, estado_produccion, es_personalizada, es_arreglo, notas_medidas, notas_produccion, costo_corte_real, costo_confeccion_real, costo_insumos_real, corte_pagado, confeccion_pagada, fecha_creacion, is_deleted) \
-                 VALUES (?, 'PENDIENTE', 0, 0, '', '', 0, 0, 0, 0, 0, NOW(), 0)",
+                "INSERT INTO produccion_unidadfisica (modelo_id, estado_produccion, es_personalizada, es_arreglo, notas_medidas, notas_produccion, costo_corte_real, costo_confeccion_real, pagado_corte, pagado_confeccion, fecha_creacion, fecha_actualizacion, is_deleted) \
+                 VALUES (?, 'PENDIENTE', 0, 0, '', '', 0, 0, 0, 0, NOW(6), NOW(6), 0)",
             )
             .bind(mid)
             .execute(&st.pool)
@@ -11471,28 +11471,11 @@ async fn ui_pedidos_detalle(
     let pedido_historial_vals: Vec<serde_json::Value> =
         pedido_historial_diff.into_iter().map(|x| x.1).collect();
 
-    // Órdenes pendientes locales sin vincular (WooCommerce / Mercado Libre)
-    let unlinked_woo_rows = sqlx::query(
-        "SELECT DISTINCT w.woo_order_id, COALESCE(w.customer_name, 'Cliente') AS customer_name \
-         FROM ventas_woopendingitem w \
-         WHERE w.resolved = 0 \
-           AND NOT EXISTS (SELECT 1 FROM ventas_pedidoexternovinculo v WHERE v.source = 'woocommerce' AND v.external_id = w.woo_order_id) \
-         ORDER BY w.id DESC LIMIT 25",
-    )
-    .fetch_all(&st.pool)
-    .await
-    .unwrap_or_default();
-    let unlinked_woo_orders: Vec<serde_json::Value> = unlinked_woo_rows
-        .iter()
-        .map(|r| {
-            let oid: String = sqlx::Row::get(r, "woo_order_id");
-            let cust: String = sqlx::Row::get(r, "customer_name");
-            serde_json::json!({ "id": oid, "label": format!("#{oid} — {cust}") })
-        })
-        .collect();
+    // Órdenes pendientes locales sin vincular (Mercado Libre)
+    let unlinked_woo_orders: Vec<serde_json::Value> = Vec::new();
 
     let unlinked_ml_rows = sqlx::query(
-        "SELECT DISTINCT m.ml_order_id, COALESCE(m.buyer_nickname, 'Comprador') AS buyer \
+        "SELECT DISTINCT m.ml_order_id, COALESCE(NULLIF(m.ml_item_title, ''), 'Comprador') AS buyer \
          FROM ventas_mlpendingitem m \
          WHERE m.resolved = 0 \
            AND NOT EXISTS (SELECT 1 FROM ventas_pedidoexternovinculo v WHERE v.source = 'mercadolibre' AND v.external_id = m.ml_order_id) \
@@ -12047,8 +12030,8 @@ async fn ui_pedidos_detalle_post(
                     .execute(&mut *tx)
                     .await;
                 sqlx::query(
-                    "INSERT INTO ventas_detallepedido (pedido_id, unidad_fisica_id, descripcion, precio_final_cobrado, estado_previo, metodo_pago_id, moneda_pago, is_deleted) \
-                     VALUES (?, ?, '', ?, 'STOCK', ?, ?, 0)",
+                    "INSERT INTO ventas_detallepedido (pedido_id, unidad_fisica_id, descripcion, precio_final_cobrado, estado_previo, metodo_pago_id, moneda_pago, costo_corte_manual, costo_confeccion_manual, costo_insumos_manual, tipo_item, is_deleted) \
+                     VALUES (?, ?, '', ?, 'STOCK', ?, ?, 0, 0, 0, 'PRENDA', 0)",
                 )
                 .bind(id)
                 .bind(u_id)
@@ -12057,7 +12040,7 @@ async fn ui_pedidos_detalle_post(
                 .bind(mon)
                 .execute(&mut *tx)
                 .await?;
-                sqlx::query("UPDATE produccion_unidadfisica SET estado_produccion = 'VENDIDO', pedido_id = ?, fecha_vendido = NOW() WHERE id = ?")
+                sqlx::query("UPDATE produccion_unidadfisica SET estado_produccion = 'VENDIDO', pedido_id = ?, fecha_vendido = NOW(6), deposito_id = NULL, fecha_actualizacion = NOW(6) WHERE id = ?")
                     .bind(id)
                     .bind(u_id)
                     .execute(&mut *tx)
@@ -12078,8 +12061,8 @@ async fn ui_pedidos_detalle_post(
         };
         for _ in 0..qty {
             let u_res = sqlx::query(
-                "INSERT INTO produccion_unidadfisica (modelo_id, pedido_id, estado_produccion, es_personalizada, es_arreglo, notas_medidas, notas_produccion, costo_corte_real, costo_confeccion_real, costo_insumos_real, corte_pagado, confeccion_pagada, fecha_creacion, is_deleted) \
-                 VALUES (NULL, ?, 'PENDIENTE', 1, 0, ?, '', 0, 0, 0, 0, 0, NOW(), 0)",
+                "INSERT INTO produccion_unidadfisica (modelo_id, pedido_id, estado_produccion, es_personalizada, es_arreglo, notas_medidas, notas_produccion, costo_corte_real, costo_confeccion_real, pagado_corte, pagado_confeccion, fecha_creacion, fecha_actualizacion, is_deleted) \
+                 VALUES (NULL, ?, 'PENDIENTE', 1, 0, ?, '', 0, 0, 0, 0, NOW(6), NOW(6), 0)",
             )
             .bind(id)
             .bind(&desc)
@@ -12087,8 +12070,8 @@ async fn ui_pedidos_detalle_post(
             .await?;
             let u_id = u_res.last_insert_id() as i64;
             sqlx::query(
-                "INSERT INTO ventas_detallepedido (pedido_id, unidad_fisica_id, descripcion, precio_final_cobrado, estado_previo, metodo_pago_id, moneda_pago, is_deleted) \
-                 VALUES (?, ?, ?, ?, 'PENDIENTE', ?, ?, 0)",
+                "INSERT INTO ventas_detallepedido (pedido_id, unidad_fisica_id, descripcion, precio_final_cobrado, estado_previo, metodo_pago_id, moneda_pago, costo_corte_manual, costo_confeccion_manual, costo_insumos_manual, tipo_item, is_deleted) \
+                 VALUES (?, ?, ?, ?, 'PENDIENTE', ?, ?, 0, 0, 0, 'LIBRE', 0)",
             )
             .bind(id)
             .bind(u_id)
@@ -12102,6 +12085,8 @@ async fn ui_pedidos_detalle_post(
     }
 
     tx.commit().await?;
+    let _ = recalcular_total_pedido(&st.pool, id).await?;
+    st.cache.invalidate(&[cache::CacheTag::Ventas, cache::CacheTag::Pedidos, cache::CacheTag::Stock, cache::CacheTag::Modelos, cache::CacheTag::Depositos]);
     Ok(axum::response::Redirect::to(&format!("/pedidos/{id}")).into_response())
 }
 
@@ -12258,8 +12243,8 @@ async fn ui_pedidos_envio_avanzar_post(
             .execute(&st.pool)
             .await?;
         sqlx::query(
-            "INSERT INTO ventas_movimientoenvio (pedido_id, estado, tramo, costo, numero_seguimiento, notas, fecha, registrado_por_id) \
-             VALUES (?, ?, '', ?, ?, ?, NOW(), ?)",
+            "INSERT INTO ventas_movimientoenvio (pedido_id, estado, tramo, costo, numero_seguimiento, notas, fecha, registrado_por_id, correo_error, correo_estado) \
+             VALUES (?, ?, '', ?, ?, ?, NOW(6), ?, '', '')",
         )
         .bind(id)
         .bind(nuevo_estado)
@@ -13377,8 +13362,8 @@ async fn ui_admin_modelo_quick_add_post(
         .clamp(1, 50);
     for _ in 0..cantidad {
         sqlx::query(
-            "INSERT INTO produccion_unidadfisica (modelo_id, estado_produccion, es_personalizada, es_arreglo, notas_medidas, notas_produccion, costo_corte_real, costo_confeccion_real, corte_pagado, confeccion_pagada, fecha_creacion, is_deleted) \
-             VALUES (?, 'PENDIENTE', 0, 0, '', '', 0, 0, 0, 0, NOW(), 0)",
+            "INSERT INTO produccion_unidadfisica (modelo_id, estado_produccion, es_personalizada, es_arreglo, notas_medidas, notas_produccion, costo_corte_real, costo_confeccion_real, pagado_corte, pagado_confeccion, fecha_creacion, fecha_actualizacion, is_deleted) \
+             VALUES (?, 'PENDIENTE', 0, 0, '', '', 0, 0, 0, 0, NOW(6), NOW(6), 0)",
         )
         .bind(id)
         .execute(&st.pool)
@@ -14007,10 +13992,10 @@ async fn ui_ventas_nuevo_pedido_post(
     let res = sqlx::query(
         "INSERT INTO ventas_pedido \
          (canal_id, estado_logistico_id, cliente_id, nombre_comprador, dni_cuit_cuil, \
-          metodo_pago_id, moneda_pago, monto_sena, moneda_sena, telefono_envio, email_envio, \
+          metodo_pago_id, moneda_pago, monto_total, monto_sena, moneda_sena, telefono_envio, email_envio, \
           direccion_envio, localidad_envio, notas, requiere_envio, estado_envio, \
           fecha_creacion, is_deleted) \
-         VALUES (?, ?, ?, ?, ?, ?, 'ARS', ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 0)",
+         VALUES (?, ?, ?, ?, ?, ?, 'ARS', 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(6), 0)",
     )
     .bind(canal_id)
     .bind(estado_id)
@@ -14033,8 +14018,8 @@ async fn ui_ventas_nuevo_pedido_post(
 
     if requiere_envio {
         sqlx::query(
-            "INSERT INTO ventas_movimientoenvio (pedido_id, estado, tramo, costo, numero_seguimiento, notas, fecha, registrado_por_id) \
-             VALUES (?, 'ENVIAR', '', ?, '', '', NOW(), ?)",
+            "INSERT INTO ventas_movimientoenvio (pedido_id, estado, tramo, costo, numero_seguimiento, notas, fecha, registrado_por_id, correo_error, correo_estado) \
+             VALUES (?, 'ENVIAR', '', ?, '', '', NOW(6), ?, '', '')",
         )
         .bind(pedido_id)
         .bind(costo_envio)
@@ -14074,8 +14059,8 @@ async fn ui_ventas_nuevo_pedido_post(
                     .await;
                 sqlx::query(
                     "INSERT INTO ventas_detallepedido \
-                     (pedido_id, unidad_fisica_id, descripcion, precio_final_cobrado, estado_previo, metodo_pago_id, moneda_pago, is_deleted) \
-                     VALUES (?, ?, '', ?, 'STOCK', ?, ?, 0)",
+                     (pedido_id, unidad_fisica_id, descripcion, precio_final_cobrado, estado_previo, metodo_pago_id, moneda_pago, costo_corte_manual, costo_confeccion_manual, costo_insumos_manual, tipo_item, is_deleted) \
+                     VALUES (?, ?, '', ?, 'STOCK', ?, ?, 0, 0, 0, 'PRENDA', 0)",
                 )
                 .bind(pedido_id)
                 .bind(u_id)
@@ -14085,7 +14070,7 @@ async fn ui_ventas_nuevo_pedido_post(
                 .execute(&mut *tx)
                 .await?;
                 sqlx::query(
-                    "UPDATE produccion_unidadfisica SET estado_produccion = 'VENDIDO', pedido_id = ?, fecha_vendido = NOW() WHERE id = ?",
+                    "UPDATE produccion_unidadfisica SET estado_produccion = 'VENDIDO', pedido_id = ?, fecha_vendido = NOW(6), deposito_id = NULL, fecha_actualizacion = NOW(6) WHERE id = ?",
                 )
                 .bind(pedido_id)
                 .bind(u_id)
@@ -14114,8 +14099,8 @@ async fn ui_ventas_nuevo_pedido_post(
                 "INSERT INTO produccion_unidadfisica \
                  (modelo_id, pedido_id, estado_produccion, es_personalizada, es_arreglo, \
                   notas_medidas, notas_produccion, costo_corte_real, costo_confeccion_real, \
-                  costo_insumos_real, corte_pagado, confeccion_pagada, fecha_creacion, is_deleted) \
-                 VALUES (NULL, ?, 'PENDIENTE', 1, 0, ?, ?, 0, 0, 0, 0, 0, NOW(), 0)",
+                  pagado_corte, pagado_confeccion, fecha_creacion, fecha_actualizacion, is_deleted) \
+                 VALUES (NULL, ?, 'PENDIENTE', 1, 0, ?, ?, 0, 0, 0, 0, NOW(6), NOW(6), 0)",
             )
             .bind(pedido_id)
             .bind(&desc)
@@ -14125,8 +14110,8 @@ async fn ui_ventas_nuevo_pedido_post(
             let u_id = u_res.last_insert_id() as i64;
             sqlx::query(
                 "INSERT INTO ventas_detallepedido \
-                 (pedido_id, unidad_fisica_id, descripcion, precio_final_cobrado, estado_previo, metodo_pago_id, moneda_pago, is_deleted) \
-                 VALUES (?, ?, ?, ?, 'PENDIENTE', ?, ?, 0)",
+                 (pedido_id, unidad_fisica_id, descripcion, precio_final_cobrado, estado_previo, metodo_pago_id, moneda_pago, costo_corte_manual, costo_confeccion_manual, costo_insumos_manual, tipo_item, is_deleted) \
+                 VALUES (?, ?, ?, ?, 'PENDIENTE', ?, ?, 0, 0, 0, 'LIBRE', 0)",
             )
             .bind(pedido_id)
             .bind(u_id)
@@ -14158,8 +14143,8 @@ async fn ui_ventas_nuevo_pedido_post(
                 "INSERT INTO produccion_unidadfisica \
                  (modelo_id, pedido_id, estado_produccion, es_personalizada, es_arreglo, \
                   notas_medidas, notas_produccion, costo_corte_real, costo_confeccion_real, \
-                  costo_insumos_real, corte_pagado, confeccion_pagada, fecha_creacion, is_deleted) \
-                 VALUES (?, ?, 'PENDIENTE', 0, 0, '', ?, 0, 0, 0, 0, 0, NOW(), 0)",
+                  pagado_corte, pagado_confeccion, fecha_creacion, fecha_actualizacion, is_deleted) \
+                 VALUES (?, ?, 'PENDIENTE', 0, 0, '', ?, 0, 0, 0, 0, NOW(6), NOW(6), 0)",
             )
             .bind(m_id)
             .bind(pedido_id)
@@ -14169,8 +14154,8 @@ async fn ui_ventas_nuevo_pedido_post(
             let u_id = u_res.last_insert_id() as i64;
             sqlx::query(
                 "INSERT INTO ventas_detallepedido \
-                 (pedido_id, unidad_fisica_id, descripcion, precio_final_cobrado, estado_previo, metodo_pago_id, moneda_pago, is_deleted) \
-                 VALUES (?, ?, '', ?, 'PENDIENTE', ?, ?, 0)",
+                 (pedido_id, unidad_fisica_id, descripcion, precio_final_cobrado, estado_previo, metodo_pago_id, moneda_pago, costo_corte_manual, costo_confeccion_manual, costo_insumos_manual, tipo_item, is_deleted) \
+                 VALUES (?, ?, '', ?, 'PENDIENTE', ?, ?, 0, 0, 0, 'PRENDA', 0)",
             )
             .bind(pedido_id)
             .bind(u_id)
@@ -14202,8 +14187,8 @@ async fn ui_ventas_nuevo_pedido_post(
                 "INSERT INTO produccion_unidadfisica \
                  (modelo_id, pedido_id, estado_produccion, taller_confeccion_id, es_personalizada, es_arreglo, \
                   notas_medidas, notas_produccion, costo_corte_real, costo_confeccion_real, \
-                  costo_insumos_real, corte_pagado, confeccion_pagada, fecha_creacion, is_deleted) \
-                 VALUES (NULL, ?, 'CONFECCION', ?, 0, 1, ?, ?, 0, 0, 0, 0, 0, NOW(), 0)",
+                  pagado_corte, pagado_confeccion, fecha_creacion, fecha_actualizacion, is_deleted) \
+                 VALUES (NULL, ?, 'CONFECCION', ?, 0, 1, ?, ?, 0, 0, 0, 0, NOW(6), NOW(6), 0)",
             )
             .bind(pedido_id)
             .bind(taller_id)
@@ -14214,8 +14199,8 @@ async fn ui_ventas_nuevo_pedido_post(
             let u_id = u_res.last_insert_id() as i64;
             sqlx::query(
                 "INSERT INTO ventas_detallepedido \
-                 (pedido_id, unidad_fisica_id, descripcion, precio_final_cobrado, estado_previo, metodo_pago_id, moneda_pago, is_deleted) \
-                 VALUES (?, ?, ?, ?, 'CONFECCION', ?, ?, 0)",
+                 (pedido_id, unidad_fisica_id, descripcion, precio_final_cobrado, estado_previo, metodo_pago_id, moneda_pago, costo_corte_manual, costo_confeccion_manual, costo_insumos_manual, tipo_item, is_deleted) \
+                 VALUES (?, ?, ?, ?, 'CONFECCION', ?, ?, 0, 0, 0, 'ARREGLO', 0)",
             )
             .bind(pedido_id)
             .bind(u_id)
@@ -14258,6 +14243,8 @@ async fn ui_ventas_nuevo_pedido_post(
     }
 
     tx.commit().await?;
+    let _ = recalcular_total_pedido(&st.pool, pedido_id).await?;
+    st.cache.invalidate(&[cache::CacheTag::Ventas, cache::CacheTag::Pedidos, cache::CacheTag::Stock, cache::CacheTag::Modelos, cache::CacheTag::Depositos]);
     Ok(axum::response::Redirect::to(&format!("/pedidos/{pedido_id}")).into_response())
 }
 
@@ -15777,7 +15764,7 @@ async fn ui_proveedor_compra_post(
     .execute(&st.pool)
     .await?;
     sqlx::query(
-        "INSERT INTO produccion_movimientoinsumo (insumo_id, tipo, cantidad, fecha, notas, usuario_id) VALUES (?, 'ENTRADA', ?, NOW(6), ?, ?)",
+        "INSERT INTO produccion_movimientoinsumo (insumo_id, tipo, cantidad, fecha, notas, registrado_por_id) VALUES (?, 'ENTRADA', ?, NOW(6), ?, ?)",
     )
     .bind(f.insumo_id)
     .bind(f.cantidad)
@@ -16008,8 +15995,8 @@ async fn ui_unidad_nueva_post(
 ) -> Result<axum::response::Redirect, ApiError> {
     let est = f.estado_produccion.trim();
     sqlx::query(
-        "INSERT INTO produccion_unidadfisica (is_deleted, modelo_id, estado_produccion, fecha_creacion, fecha_actualizacion, es_arreglo, es_personalizada, pagado_corte, pagado_confeccion) \
-         VALUES (0, ?, ?, NOW(6), NOW(6), 0, 0, 0, 0)",
+        "INSERT INTO produccion_unidadfisica (is_deleted, modelo_id, estado_produccion, costo_corte_real, costo_confeccion_real, notas_produccion, fecha_creacion, fecha_actualizacion, es_arreglo, es_personalizada, pagado_corte, pagado_confeccion) \
+         VALUES (0, ?, ?, 0, 0, '', NOW(6), NOW(6), 0, 0, 0, 0)",
     )
     .bind(f.modelo)
     .bind(est)
@@ -16226,8 +16213,8 @@ async fn ui_enviar_a_corte_post(
                 Some(id) => id,
                 None => {
                     let res = sqlx::query(
-                        "INSERT INTO produccion_modelo (is_deleted, nombre, talle, color, genero, precio_lista, fecha_creacion, fecha_actualizacion) \
-                         VALUES (0, ?, ?, ?, ?, ?, NOW(6), NOW(6))",
+                        "INSERT INTO produccion_modelo (is_deleted, nombre, talle, color, genero, precio_lista, woocommerce_sku) \
+                         VALUES (0, ?, ?, ?, ?, ?, '')",
                     )
                     .bind(nombre)
                     .bind(&talle)
@@ -16242,8 +16229,8 @@ async fn ui_enviar_a_corte_post(
 
             for _ in 0..cant {
                 sqlx::query(
-                    "INSERT INTO produccion_unidadfisica (is_deleted, modelo_id, estado_produccion, taller_corte_id, costo_corte_real, fecha_corte, fecha_creacion, fecha_actualizacion, es_arreglo, es_personalizada, pagado_corte, pagado_confeccion) \
-                     VALUES (0, ?, 'CORTE', ?, ?, NOW(6), NOW(6), NOW(6), 0, 0, 0, 0)",
+                    "INSERT INTO produccion_unidadfisica (is_deleted, modelo_id, estado_produccion, taller_corte_id, costo_corte_real, costo_confeccion_real, notas_produccion, fecha_corte, fecha_creacion, fecha_actualizacion, es_arreglo, es_personalizada, pagado_corte, pagado_confeccion) \
+                     VALUES (0, ?, 'CORTE', ?, ?, 0, '', NOW(6), NOW(6), NOW(6), 0, 0, 0, 0)",
                 )
                 .bind(modelo_id)
                 .bind(taller_id)
