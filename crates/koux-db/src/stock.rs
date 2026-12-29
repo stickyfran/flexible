@@ -168,10 +168,13 @@ pub struct StockValorizadoReport {
 
 fn estado_display(code: &str) -> &str {
     match code {
-        "EN_CORTE" => "En Corte",
-        "EN_CONFECCION" => "En Confección",
+        "PENDIENTE" => "Pendiente",
+        "CORTE" | "EN_CORTE" => "En Corte",
+        "CORTE_LISTO" => "Corte Listo",
+        "CONFECCION" | "EN_CONFECCION" => "En Confección",
         "STOCK" => "En Stock",
         "VENDIDO" => "Vendido",
+        "PERSONALIZADA" => "Personalizada",
         "RESERVADO" => "Reservado",
         "FALLADO" => "Fallado / Descarte",
         other => other,
@@ -240,7 +243,7 @@ pub async fn stock_valorizado(pool: &MySqlPool) -> Result<StockValorizadoReport>
                 u.deposito_id, d.nombre AS deposito_nombre \
          FROM produccion_unidadfisica u \
          LEFT JOIN produccion_deposito d ON u.deposito_id = d.id \
-         WHERE u.is_deleted = 0 AND u.estado_produccion != 'VENDIDO'",
+         WHERE u.is_deleted = 0 AND u.estado_produccion != 'VENDIDO' AND u.es_arreglo = 0",
     )
     .fetch_all(pool)
     .await?;
@@ -449,13 +452,17 @@ pub async fn stock_reconciliar_apply(
 #[derive(Debug, Clone, Serialize)]
 pub struct UnidadInventarioRow {
     pub id: i64,
-    pub modelo_id: i64,
+    pub modelo_id: Option<i64>,
     pub modelo_nombre: String,
     pub talle: String,
     pub color: String,
     pub estado_produccion: String,
     pub deposito_nombre: Option<String>,
     pub fecha_stock: Option<String>,
+    pub es_personalizada: bool,
+    pub es_arreglo: bool,
+    pub pedido_id: Option<i64>,
+    pub notas_medidas: String,
 }
 
 pub async fn stock_listar_unidades(
@@ -463,28 +470,57 @@ pub async fn stock_listar_unidades(
     estado: Option<&str>,
     deposito_id: Option<i64>,
     q: Option<&str>,
+    tipo: Option<&str>,
 ) -> Result<Vec<UnidadInventarioRow>> {
     let mut sql = String::from(
-        "SELECT u.id, u.modelo_id, m.nombre AS modelo_nombre, m.talle, m.color, \
+        "SELECT u.id, u.modelo_id, \
+         COALESCE(m.nombre, NULLIF(CAST(u.notas_medidas AS CHAR), ''), IF(u.es_arreglo = 1, 'Arreglo', 'Personalizada')) AS modelo_nombre, \
+         COALESCE(m.talle, '-') AS talle, \
+         COALESCE(m.color, '-') AS color, \
          u.estado_produccion, d.nombre AS deposito_nombre, \
-         DATE_FORMAT(u.fecha_stock, '%Y-%m-%d') AS fecha_stock \
+         DATE_FORMAT(u.fecha_stock, '%Y-%m-%d') AS fecha_stock, \
+         COALESCE(u.es_personalizada, 0) AS es_personalizada, \
+         COALESCE(u.es_arreglo, 0) AS es_arreglo, \
+         u.pedido_id, \
+         COALESCE(CAST(u.notas_medidas AS CHAR), '') AS notas_medidas \
          FROM produccion_unidadfisica u \
-         JOIN produccion_modelo m ON m.id = u.modelo_id \
+         LEFT JOIN produccion_modelo m ON m.id = u.modelo_id \
          LEFT JOIN produccion_deposito d ON d.id = u.deposito_id \
          WHERE u.is_deleted = 0",
     );
     let mut binds: Vec<String> = Vec::new();
-    if let Some(est) = estado.map(str::trim).filter(|s| !s.is_empty()) {
+    let est_clean = estado.map(str::trim).unwrap_or("");
+    if !est_clean.is_empty() {
         sql.push_str(" AND u.estado_produccion = ?");
-        binds.push(est.to_string());
+        binds.push(est_clean.to_string());
+    }
+    match tipo.map(str::trim).unwrap_or("") {
+        "personalizada" => {
+            sql.push_str(" AND u.es_arreglo = 0 AND (u.es_personalizada = 1 OR u.modelo_id IS NULL)");
+            if est_clean.is_empty() {
+                sql.push_str(" AND u.estado_produccion != 'VENDIDO'");
+            }
+        }
+        "personalizada_todas" => {
+            sql.push_str(" AND u.es_arreglo = 0 AND (u.es_personalizada = 1 OR u.modelo_id IS NULL)");
+        }
+        "arreglo" => {
+            sql.push_str(" AND u.es_arreglo = 1");
+        }
+        "catalogo" => {
+            sql.push_str(" AND u.modelo_id IS NOT NULL AND u.es_personalizada = 0 AND u.es_arreglo = 0");
+        }
+        _ => {}
     }
     if let Some(did) = deposito_id {
         sql.push_str(" AND u.deposito_id = ?");
         binds.push(did.to_string());
     }
     if let Some(term) = q.map(str::trim).filter(|s| !s.is_empty()) {
-        sql.push_str(" AND (m.nombre LIKE ? OR m.color LIKE ? OR m.talle LIKE ?)");
+        sql.push_str(" AND (m.nombre LIKE ? OR m.color LIKE ? OR m.talle LIKE ? OR u.notas_medidas LIKE ? OR CAST(u.id AS CHAR) LIKE ?)");
         let pat = format!("%{term}%");
+        binds.push(pat.clone());
+        binds.push(pat.clone());
         binds.push(pat.clone());
         binds.push(pat.clone());
         binds.push(pat);
@@ -507,6 +543,10 @@ pub async fn stock_listar_unidades(
             estado_produccion: r.get("estado_produccion"),
             deposito_nombre: r.get("deposito_nombre"),
             fecha_stock: r.get("fecha_stock"),
+            es_personalizada: r.get::<i8, _>("es_personalizada") != 0,
+            es_arreglo: r.get::<i8, _>("es_arreglo") != 0,
+            pedido_id: r.get("pedido_id"),
+            notas_medidas: r.get("notas_medidas"),
         })
         .collect())
 }

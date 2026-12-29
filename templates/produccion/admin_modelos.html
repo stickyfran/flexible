@@ -308,7 +308,7 @@
             <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Personalizadas</h3>
             <span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">({{ personalizadas.total }} u.)</span>
         </div>
-        <a href="/stock?personalizada=1" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 shrink-0">
+        <a href="/stock/unidades?personalizada=1" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 shrink-0">
             Ver todas <i class="fas fa-arrow-right text-[9px] ml-0.5"></i>
         </a>
     </div>
@@ -319,6 +319,10 @@
                 <a href="/unidades/{{ it.pk }}" class="text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 font-semibold tabular-nums">#{{ it.pk }}</a>
                 <span class="text-slate-300 dark:text-slate-600 mx-1">·</span>
                 <span class="text-slate-500 dark:text-slate-400">{{ it.estado }}</span>
+                {% if it.pedido_id %}
+                <span class="text-slate-300 dark:text-slate-600 mx-1">·</span>
+                <a href="/pedidos/{{ it.pedido_id }}" class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-300 font-semibold text-[9px] tabular-nums">#Ped {{ it.pedido_id }}</a>
+                {% endif %}
                 <span class="text-slate-300 dark:text-slate-600 mx-1">·</span>
                 <span class="text-slate-600 dark:text-slate-300">{{ it.label }}</span>
             </li>

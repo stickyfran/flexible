@@ -6,6 +6,16 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <form method="get" action="/stock/unidades" class="flex flex-wrap items-end gap-2 text-xs">
             <div>
+                <label class="block text-slate-500 mb-1">Tipo</label>
+                <select name="tipo" class="select select-bordered select-xs">
+                    <option value="">Todos</option>
+                    <option value="personalizada" {% if filtro_tipo == "personalizada" %}selected{% endif %}>Personalizadas activas</option>
+                    <option value="personalizada_todas" {% if filtro_tipo == "personalizada_todas" %}selected{% endif %}>Todas las personalizadas</option>
+                    <option value="arreglo" {% if filtro_tipo == "arreglo" %}selected{% endif %}>Arreglos</option>
+                    <option value="catalogo" {% if filtro_tipo == "catalogo" %}selected{% endif %}>Catálogo</option>
+                </select>
+            </div>
+            <div>
                 <label class="block text-slate-500 mb-1">Estado</label>
                 <select name="estado" class="select select-bordered select-xs">
                     <option value="">Todos</option>
@@ -79,10 +89,11 @@
             <thead>
                 <tr class="text-xs uppercase text-slate-500">
                     <th>ID</th>
-                    <th>Modelo</th>
+                    <th>Modelo / Descripción</th>
                     <th>Talle</th>
                     <th>Color</th>
                     <th>Estado</th>
+                    <th>Pedido</th>
                     <th>Depósito</th>
                     <th>Fecha Stock</th>
                 </tr>
@@ -90,16 +101,34 @@
             <tbody>
                 {% for u in unidades %}
                 <tr class="hover">
-                    <td class="font-mono">#{{ u.id }}</td>
-                    <td class="font-semibold"><a href="/modelos/{{ u.modelo_id }}" class="hover:underline">{{ u.modelo_nombre }}</a></td>
+                    <td class="font-mono"><a href="/unidades/{{ u.id }}" class="text-indigo-600 hover:underline font-semibold">#{{ u.id }}</a></td>
+                    <td class="font-semibold">
+                        {% if u.modelo_id %}
+                        <a href="/modelos/{{ u.modelo_id }}" class="hover:underline">{{ u.modelo_nombre }}</a>
+                        {% else %}
+                        <a href="/unidades/{{ u.id }}" class="hover:underline">{{ u.modelo_nombre }}</a>
+                        {% endif %}
+                        {% if u.es_arreglo %}
+                        <span class="ml-1 badge badge-xs bg-rose-100 text-rose-700 border-rose-200">Arreglo</span>
+                        {% elif u.es_personalizada or not u.modelo_id %}
+                        <span class="ml-1 badge badge-xs bg-pink-100 text-pink-700 border-pink-200">Personalizada</span>
+                        {% endif %}
+                    </td>
                     <td class="font-mono">{{ u.talle }}</td>
                     <td>{{ u.color }}</td>
                     <td><span class="badge badge-xs badge-outline">{{ u.estado_produccion }}</span></td>
+                    <td class="font-mono">
+                        {% if u.pedido_id %}
+                        <a href="/pedidos/{{ u.pedido_id }}" class="text-indigo-600 hover:underline">#{{ u.pedido_id }}</a>
+                        {% else %}
+                        <span class="text-slate-400">-</span>
+                        {% endif %}
+                    </td>
                     <td>{{ u.deposito_nombre | default("-") }}</td>
                     <td class="font-mono">{{ u.fecha_stock | default("-") }}</td>
                 </tr>
                 {% else %}
-                <tr><td colspan="7" class="text-center py-6 text-slate-400">Sin unidades para el filtro.</td></tr>
+                <tr><td colspan="8" class="text-center py-6 text-slate-400">Sin unidades para el filtro.</td></tr>
                 {% endfor %}
             </tbody>
         </table>

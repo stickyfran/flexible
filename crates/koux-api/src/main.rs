@@ -1474,7 +1474,7 @@ async fn ui_depositos(
     let (dep_rows, unit_rows) = tokio::try_join!(
         sqlx::query(
             "SELECT d.id, d.nombre, COALESCE(d.descripcion, '') AS descripcion, \
-                    (SELECT COUNT(*) FROM produccion_unidadfisica u WHERE u.deposito_id = d.id AND u.is_deleted = 0) AS cantidad_unidades_count \
+                    (SELECT COUNT(*) FROM produccion_unidadfisica u WHERE u.deposito_id = d.id AND u.is_deleted = 0 AND u.estado_produccion != 'VENDIDO') AS cantidad_unidades_count \
              FROM produccion_deposito d WHERE d.is_deleted = 0 ORDER BY d.id ASC",
         )
         .fetch_all(&st.pool),
@@ -1482,7 +1482,7 @@ async fn ui_depositos(
             "SELECT u.id, u.deposito_id, u.estado_produccion, m.nombre AS m_nombre, m.talle AS m_talle, m.color AS m_color \
              FROM produccion_unidadfisica u \
              LEFT JOIN produccion_modelo m ON m.id = u.modelo_id \
-             WHERE u.deposito_id IS NOT NULL AND u.is_deleted = 0 ORDER BY u.id DESC LIMIT 400",
+             WHERE u.deposito_id IS NOT NULL AND u.is_deleted = 0 AND u.estado_produccion != 'VENDIDO' ORDER BY u.id DESC LIMIT 400",
         )
         .fetch_all(&st.pool),
     )?;
@@ -1556,7 +1556,7 @@ async fn ui_deposito_detail(
                     m.nombre AS m_nombre, m.talle AS m_talle, m.color AS m_color \
              FROM produccion_unidadfisica u \
              LEFT JOIN produccion_modelo m ON m.id = u.modelo_id \
-             WHERE u.deposito_id = ? AND u.is_deleted = 0 \
+             WHERE u.deposito_id = ? AND u.is_deleted = 0 AND u.estado_produccion != 'VENDIDO' \
              ORDER BY u.id DESC LIMIT 200",
         )
         .bind(id)
@@ -1687,11 +1687,34 @@ async fn ui_deposito_transferir_post(
     axum::Form(f): axum::Form<TransferirDepositoForm>,
 ) -> Result<axum::response::Response, ApiError> {
     let (new_dep, tipo_mov) = if f.accion == "entrada" {
+        let est_opt: Option<String> = sqlx::query_scalar(
+            "SELECT estado_produccion FROM produccion_unidadfisica WHERE id = ? AND is_deleted = 0 LIMIT 1",
+        )
+        .bind(f.unidad_id)
+        .fetch_optional(&st.pool)
+        .await?;
+        match est_opt.as_deref() {
+            None => {
+                return Ok(Html(format!(
+                    "<span class=\"text-rose-600 font-semibold\">Unidad #{} no encontrada o eliminada.</span>",
+                    f.unidad_id
+                ))
+                .into_response());
+            }
+            Some("VENDIDO") => {
+                return Ok(Html(format!(
+                    "<span class=\"text-rose-600 font-semibold\">No se puede ingresar al depósito la unidad #{} porque está VENDIDO.</span>",
+                    f.unidad_id
+                ))
+                .into_response());
+            }
+            Some(_) => {}
+        }
         (Some(f.deposito_id), "ENTRADA")
     } else {
         (None, "SALIDA")
     };
-    sqlx::query("UPDATE produccion_unidadfisica SET deposito_id = ? WHERE id = ? AND is_deleted = 0")
+    sqlx::query("UPDATE produccion_unidadfisica SET deposito_id = ?, fecha_actualizacion = NOW(6) WHERE id = ? AND is_deleted = 0")
         .bind(new_dep)
         .bind(f.unidad_id)
         .execute(&st.pool)
@@ -1706,6 +1729,7 @@ async fn ui_deposito_transferir_post(
     .bind(f.notas.unwrap_or_default())
     .execute(&st.pool)
     .await?;
+    st.cache.invalidate(&[cache::CacheTag::Stock, cache::CacheTag::Depositos]);
     Ok((
         [(axum::http::header::HeaderName::from_static("hx-refresh"), "true")],
         Html(format!("<span class=\"text-emerald-600 font-semibold\">Movimiento {tipo_mov} registrado para unidad #{}</span>", f.unidad_id)),
@@ -2139,6 +2163,7 @@ async fn ui_pedidos_agregar_item_post(
         _ => "LIBRE",
     };
 
+    let mut tx = st.pool.begin().await?;
     if let Some(u_id) = uid {
         if let Some(row) = sqlx::query(
             "SELECT CONCAT('#', uf.id, ' ', m.nombre, ' T:', m.talle, ' ', m.color) AS label, m.precio_lista \
@@ -2146,26 +2171,44 @@ async fn ui_pedidos_agregar_item_post(
              WHERE uf.id = ? AND uf.is_deleted = 0 LIMIT 1",
         )
         .bind(u_id)
-        .fetch_optional(&st.pool)
+        .fetch_optional(&mut *tx)
         .await?
         {
+            let upd = sqlx::query(
+                "UPDATE produccion_unidadfisica \
+                 SET estado_produccion = 'VENDIDO', pedido_id = ?, fecha_vendido = NOW(6), deposito_id = NULL, fecha_actualizacion = NOW(6) \
+                 WHERE id = ? AND is_deleted = 0 AND estado_produccion = 'STOCK' AND pedido_id IS NULL",
+            )
+            .bind(f.pedido_id)
+            .bind(u_id)
+            .execute(&mut *tx)
+            .await?;
+            if upd.rows_affected() == 0 {
+                let _ = tx.rollback().await;
+                return Ok(Html(format!(
+                    "<span class=\"text-rose-600 font-semibold\">La unidad #{u_id} no está disponible en STOCK libre.</span>"
+                ))
+                .into_response());
+            }
             if desc.is_empty() {
                 desc = sqlx::Row::get::<String, _>(&row, "label");
             }
             if precio <= Decimal::ZERO {
                 precio = sqlx::Row::get::<Decimal, _>(&row, "precio_lista");
             }
-            sqlx::query("UPDATE produccion_unidadfisica SET estado_produccion = 'VENDIDO' WHERE id = ?")
-                .bind(u_id)
-                .execute(&st.pool)
-                .await?;
+        } else {
+            let _ = tx.rollback().await;
+            return Ok(Html(format!(
+                "<span class=\"text-rose-600 font-semibold\">Unidad #{u_id} no encontrada.</span>"
+            ))
+            .into_response());
         }
     } else if let Some(m_id) = mid {
         if let Some(row) = sqlx::query(
             "SELECT CONCAT(nombre, ' T:', talle, ' ', color) AS label, precio_lista FROM produccion_modelo WHERE id = ? LIMIT 1",
         )
         .bind(m_id)
-        .fetch_optional(&st.pool)
+        .fetch_optional(&mut *tx)
         .await?
         {
             if desc.is_empty() {
@@ -2181,10 +2224,11 @@ async fn ui_pedidos_agregar_item_post(
         desc = format!("Ítem {tipo_item}");
     }
 
+    let estado_previo = if uid.is_some() { "STOCK" } else { "PENDIENTE" };
     sqlx::query(
         "INSERT INTO ventas_detallepedido \
-         (is_deleted, descripcion, tipo_item, precio_final_cobrado, moneda_pago, pedido_id, unidad_fisica_id, es_arreglo, costo_cuero, costo_corte, costo_confeccion, costo_insumos) \
-         VALUES (0, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0)",
+         (is_deleted, descripcion, tipo_item, precio_final_cobrado, moneda_pago, pedido_id, unidad_fisica_id, estado_previo, costo_corte_manual, costo_confeccion_manual, costo_insumos_manual) \
+         VALUES (0, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0)",
     )
     .bind(&desc)
     .bind(tipo_item)
@@ -2192,9 +2236,11 @@ async fn ui_pedidos_agregar_item_post(
     .bind(&moneda)
     .bind(f.pedido_id)
     .bind(uid)
-    .bind(modo == "arreglo")
-    .execute(&st.pool)
+    .bind(estado_previo)
+    .execute(&mut *tx)
     .await?;
+    tx.commit().await?;
+    st.cache.invalidate(&[cache::CacheTag::Ventas, cache::CacheTag::Pedidos, cache::CacheTag::Stock, cache::CacheTag::Modelos, cache::CacheTag::Depositos]);
 
     let _ = recalcular_total_pedido(&st.pool, f.pedido_id).await?;
     let _ = sqlx::query(
@@ -2248,28 +2294,57 @@ struct ItemEliminarForm {
 
 async fn ui_pedidos_item_eliminar_post(
     State(st): State<AppState>,
+    axum::Extension(sess): axum::Extension<AuthSession>,
     axum::Form(f): axum::Form<ItemEliminarForm>,
 ) -> Result<axum::response::Response, ApiError> {
+    let mut tx = st.pool.begin().await?;
     let uid: Option<i64> = sqlx::query_scalar(
         "SELECT unidad_fisica_id FROM ventas_detallepedido WHERE id = ? AND pedido_id = ? LIMIT 1",
     )
     .bind(f.detalle_id)
     .bind(f.pedido_id)
-    .fetch_optional(&st.pool)
+    .fetch_optional(&mut *tx)
     .await?
     .flatten();
-    sqlx::query("UPDATE ventas_detallepedido SET is_deleted = 1, unidad_fisica_id = NULL WHERE id = ? AND pedido_id = ?")
+    sqlx::query("UPDATE ventas_detallepedido SET is_deleted = 1, deleted_at = NOW(6), deleted_by_id = ?, unidad_fisica_id = NULL WHERE id = ? AND pedido_id = ?")
+        .bind(sess.user_id)
         .bind(f.detalle_id)
         .bind(f.pedido_id)
-        .execute(&st.pool)
+        .execute(&mut *tx)
         .await?;
     if let Some(u) = uid {
-        sqlx::query("UPDATE produccion_unidadfisica SET estado_produccion = 'STOCK' WHERE id = ?")
-            .bind(u)
-            .execute(&st.pool)
-            .await?;
+        if let Some(urow) = sqlx::query(
+            "SELECT modelo_id, COALESCE(es_arreglo, 0) AS es_arr, COALESCE(es_personalizada, 0) AS es_pers \
+             FROM produccion_unidadfisica WHERE id = ? AND is_deleted = 0 LIMIT 1",
+        )
+        .bind(u)
+        .fetch_optional(&mut *tx)
+        .await?
+        {
+            let mid: Option<i64> = sqlx::Row::get(&urow, "modelo_id");
+            let es_arr: bool = sqlx::Row::get::<i8, _>(&urow, "es_arr") != 0;
+            let es_pers: bool = sqlx::Row::get::<i8, _>(&urow, "es_pers") != 0;
+            if mid.is_some() && !es_arr && !es_pers {
+                sqlx::query(
+                    "UPDATE produccion_unidadfisica SET estado_produccion = 'STOCK', pedido_id = NULL, fecha_vendido = NULL, fecha_actualizacion = NOW(6) WHERE id = ?",
+                )
+                .bind(u)
+                .execute(&mut *tx)
+                .await?;
+            } else {
+                sqlx::query(
+                    "UPDATE produccion_unidadfisica SET is_deleted = 1, deleted_at = NOW(6), deleted_by_id = ?, pedido_id = NULL, deposito_id = NULL, fecha_actualizacion = NOW(6) WHERE id = ?",
+                )
+                .bind(sess.user_id)
+                .bind(u)
+                .execute(&mut *tx)
+                .await?;
+            }
+        }
     }
+    tx.commit().await?;
     let _ = recalcular_total_pedido(&st.pool, f.pedido_id).await?;
+    st.cache.invalidate(&[cache::CacheTag::Ventas, cache::CacheTag::Pedidos, cache::CacheTag::Stock, cache::CacheTag::Modelos, cache::CacheTag::Depositos]);
     Ok((
         [(axum::http::header::HeaderName::from_static("hx-refresh"), "true")],
         Html("<span class=\"text-amber-600\">Ítem eliminado</span>".to_string()),
@@ -2715,6 +2790,8 @@ struct StockUnidadesQuery {
     estado: Option<String>,
     deposito_id: Option<String>,
     q: Option<String>,
+    personalizada: Option<String>,
+    tipo: Option<String>,
 }
 
 async fn ui_stock_unidades(
@@ -2725,8 +2802,13 @@ async fn ui_stock_unidades(
     let dep_str = q.deposito_id.unwrap_or_default();
     let dep_id = dep_str.trim().parse::<i64>().ok();
     let term = q.q.unwrap_or_default();
+    let tipo_eff = if q.personalizada.as_deref() == Some("1") {
+        "personalizada".to_string()
+    } else {
+        q.tipo.unwrap_or_default()
+    };
 
-    let unidades = koux_db::stock_listar_unidades(&st.pool, Some(&est), dep_id, Some(&term)).await?;
+    let unidades = koux_db::stock_listar_unidades(&st.pool, Some(&est), dep_id, Some(&term), Some(&tipo_eff)).await?;
     let dep_rows = sqlx::query("SELECT id, nombre FROM produccion_deposito WHERE is_deleted = 0 ORDER BY nombre ASC")
         .fetch_all(&st.pool)
         .await?;
@@ -2760,6 +2842,7 @@ async fn ui_stock_unidades(
             filtro_estado => est,
             filtro_deposito => dep_str,
             filtro_q => term,
+            filtro_tipo => tipo_eff,
         ))
         .map_err(anyhow::Error::from)?;
     Ok(Html(html))
@@ -3266,6 +3349,7 @@ async fn ui_produccion_pipeline(
         sqlx::query("SELECT id, nombre, talle, color FROM produccion_modelo WHERE is_deleted = 0 ORDER BY nombre ASC").fetch_all(&st.pool),
         sqlx::query(
             "SELECT u.id, u.estado_produccion, COALESCE(u.es_personalizada, 0) AS es_pers, \
+                    COALESCE(u.es_arreglo, 0) AS es_arr, u.pedido_id, \
                     COALESCE(u.notas_medidas, '') AS notas_medidas, \
                     COALESCE(u.fecha_stock, u.fecha_confeccion, u.fecha_corte, u.fecha_creacion) AS fecha_estado, \
                     u.modelo_id, m.nombre AS m_nombre, m.talle AS m_talle, m.color AS m_color, \
@@ -3311,7 +3395,7 @@ async fn ui_produccion_pipeline(
 
     let q_low = q.to_lowercase();
     let now_utc = Utc::now().naive_utc();
-    let mut cols_items: std::collections::HashMap<&str, Vec<serde_json::Value>> = std::collections::HashMap::new();
+    let mut cols_items: std::collections::HashMap<String, Vec<serde_json::Value>> = std::collections::HashMap::new();
     let mut personalizadas: Vec<serde_json::Value> = Vec::new();
 
     for r in u_rows {
@@ -3326,6 +3410,9 @@ async fn ui_produccion_pipeline(
             continue;
         }
         let est: String = r.try_get("estado_produccion").unwrap_or_default();
+        let es_pers = r.try_get::<i8, _>("es_pers").unwrap_or(0) != 0;
+        let es_arr = r.try_get::<i8, _>("es_arr").unwrap_or(0) != 0;
+        let ped_id: Option<i64> = r.try_get("pedido_id").ok().flatten();
         let fa: Option<chrono::NaiveDateTime> = r.try_get("fecha_estado").ok().flatten();
         let dias = fa.map(|d| (now_utc - d).num_days().max(0)).unwrap_or(0);
         let tc_nom: Option<String> = r.try_get("tc_nombre").ok().flatten();
@@ -3333,7 +3420,9 @@ async fn ui_produccion_pipeline(
         let u_val = serde_json::json!({
             "pk": r.get::<i64, _>("id"),
             "estado_produccion": est,
-            "es_personalizada": r.try_get::<i8, _>("es_pers").unwrap_or(0) != 0,
+            "es_personalizada": es_pers,
+            "es_arreglo": es_arr,
+            "pedido_id": ped_id,
             "siguiente_estado": next_estado(&est),
             "dias_en_estado": dias,
             "notas_medidas": r.try_get::<String, _>("notas_medidas").unwrap_or_default(),
@@ -3341,10 +3430,10 @@ async fn ui_produccion_pipeline(
             "taller_corte": tc_nom.map(|n| serde_json::json!({"nombre": n})),
             "taller_confeccion": tcf_nom.map(|n| serde_json::json!({"nombre": n})),
         });
-        if est == "PERSONALIZADA" {
+        if (es_pers || mid.is_none() || est == "PERSONALIZADA") && !es_arr {
             personalizadas.push(u_val);
         } else {
-            cols_items.entry(Box::leak(est.into_boxed_str())).or_default().push(u_val);
+            cols_items.entry(est).or_default().push(u_val);
         }
     }
 
@@ -8021,7 +8110,7 @@ async fn avanzar_unidad_en_db(
                 "UPDATE produccion_unidadfisica \
                  SET estado_produccion = 'CORTE', \
                      taller_corte_id = COALESCE(?, taller_corte_id), \
-                     costo_corte = COALESCE(?, costo_corte), \
+                     costo_corte_real = COALESCE(?, costo_corte_real), \
                      fecha_corte = COALESCE(fecha_corte, NOW(6)), \
                      fecha_actualizacion = NOW(6) \
                  WHERE id = ? AND is_deleted = 0",
@@ -8037,7 +8126,7 @@ async fn avanzar_unidad_en_db(
                 "UPDATE produccion_unidadfisica \
                  SET estado_produccion = 'CONFECCION', \
                      taller_confeccion_id = COALESCE(?, taller_confeccion_id), \
-                     costo_confeccion = COALESCE(?, costo_confeccion), \
+                     costo_confeccion_real = COALESCE(?, costo_confeccion_real), \
                      fecha_confeccion = COALESCE(fecha_confeccion, NOW(6)), \
                      fecha_actualizacion = NOW(6) \
                  WHERE id = ? AND is_deleted = 0",
@@ -8065,6 +8154,7 @@ async fn avanzar_unidad_en_db(
                 "UPDATE produccion_unidadfisica \
                  SET estado_produccion = 'VENDIDO', \
                      fecha_vendido = COALESCE(fecha_vendido, NOW(6)), \
+                     deposito_id = NULL, \
                      fecha_actualizacion = NOW(6) \
                  WHERE id = ? AND is_deleted = 0",
             )
@@ -8486,10 +8576,52 @@ async fn ui_talleres_post(
                 .bind(tid).bind(std_f).bind(uid).execute(&st.pool).await?;
         }
     } else if has("confirmar_stock") && !unit_ids.is_empty() {
+        let mut pedidos_tocados: std::collections::HashSet<i64> = std::collections::HashSet::new();
         for uid in unit_ids {
-            sqlx::query("UPDATE produccion_unidadfisica SET estado_produccion = 'STOCK', fecha_stock = NOW() WHERE id = ? AND estado_produccion = 'CONFECCION'")
+            sqlx::query("UPDATE produccion_unidadfisica SET estado_produccion = 'STOCK', fecha_stock = COALESCE(fecha_stock, NOW(6)), fecha_actualizacion = NOW(6) WHERE id = ? AND estado_produccion = 'CONFECCION'")
                 .bind(uid).execute(&st.pool).await?;
+            if let Some(pid) = sqlx::query_scalar::<_, Option<i64>>(
+                "SELECT pedido_id FROM produccion_unidadfisica WHERE id = ? AND is_deleted = 0 LIMIT 1",
+            )
+            .bind(uid)
+            .fetch_optional(&st.pool)
+            .await?
+            .flatten()
+            {
+                pedidos_tocados.insert(pid);
+            }
         }
+        if !pedidos_tocados.is_empty() {
+            let listo_id: Option<i64> = sqlx::query_scalar(
+                "SELECT id FROM ventas_estadopedido WHERE LOWER(nombre) = 'listo para entregar' AND is_deleted = 0 LIMIT 1",
+            )
+            .fetch_optional(&st.pool)
+            .await?;
+            if let Some(l_id) = listo_id {
+                for pid in pedidos_tocados {
+                    let pendientes: i64 = sqlx::query_scalar(
+                        "SELECT COUNT(*) FROM produccion_unidadfisica \
+                         WHERE is_deleted = 0 AND pedido_id = ? AND estado_produccion NOT IN ('STOCK', 'VENDIDO')",
+                    )
+                    .bind(pid)
+                    .fetch_one(&st.pool)
+                    .await?;
+                    if pendientes == 0 {
+                        sqlx::query(
+                            "UPDATE ventas_pedido p \
+                             LEFT JOIN ventas_estadopedido ep ON ep.id = p.estado_logistico_id \
+                             SET p.estado_logistico_id = ? \
+                             WHERE p.id = ? AND p.is_deleted = 0 AND LOWER(COALESCE(ep.nombre, '')) != 'finalizado'",
+                        )
+                        .bind(l_id)
+                        .bind(pid)
+                        .execute(&st.pool)
+                        .await?;
+                    }
+                }
+            }
+        }
+        st.cache.invalidate(&[cache::CacheTag::Stock, cache::CacheTag::Modelos, cache::CacheTag::Talleres, cache::CacheTag::Ventas, cache::CacheTag::Pedidos]);
     } else if has("revertir_corte") && !unit_ids.is_empty() {
         for uid in unit_ids {
             sqlx::query("UPDATE produccion_unidadfisica SET estado_produccion = 'PENDIENTE', taller_corte_id = NULL, costo_corte_real = 0, fecha_corte = NULL WHERE id = ? AND estado_produccion = 'CORTE'")
@@ -9012,7 +9144,11 @@ async fn costos_precios_desactualizados(
 async fn ui_stock(
     State(st): State<AppState>,
     axum::Extension(sess): axum::Extension<AuthSession>,
-) -> Result<Html<String>, ApiError> {
+    Query(params): Query<std::collections::HashMap<String, String>>,
+) -> Result<Response, ApiError> {
+    if params.get("personalizada").map(|s| s.trim()) == Some("1") {
+        return Ok(axum::response::Redirect::to("/stock/unidades?personalizada=1").into_response());
+    }
     use sqlx::Row;
     let val = koux_db::stock_valorizado(&st.pool).await?;
     let por_estado: Vec<serde_json::Value> = val
@@ -9085,7 +9221,7 @@ async fn ui_stock(
             depositos => depositos,
         ))
         .map_err(anyhow::Error::from)?;
-    Ok(Html(html))
+    Ok(Html(html).into_response())
 }
 
 
@@ -11973,18 +12109,33 @@ async fn ui_pedidos_entregar_post(
     State(st): State<AppState>,
     axum::extract::Path(id): axum::extract::Path<i64>,
 ) -> Result<Response, ApiError> {
+    let mut tx = st.pool.begin().await?;
     if let Some(est_id) = sqlx::query_scalar::<_, i64>(
         "SELECT id FROM ventas_estadopedido WHERE LOWER(nombre) = 'finalizado' AND is_deleted = 0 LIMIT 1",
     )
-    .fetch_optional(&st.pool)
+    .fetch_optional(&mut *tx)
     .await?
     {
         sqlx::query("UPDATE ventas_pedido SET estado_logistico_id = ?, estado_envio = IF(requiere_envio = 1, 'ENTREGADO', estado_envio) WHERE id = ?")
             .bind(est_id)
             .bind(id)
-            .execute(&st.pool)
+            .execute(&mut *tx)
             .await?;
+        sqlx::query(
+            "UPDATE produccion_unidadfisica \
+             SET estado_produccion = 'VENDIDO', \
+                 fecha_vendido = COALESCE(fecha_vendido, NOW(6)), \
+                 deposito_id = NULL, \
+                 fecha_actualizacion = NOW(6) \
+             WHERE is_deleted = 0 AND (pedido_id = ? OR id IN (SELECT unidad_fisica_id FROM ventas_detallepedido WHERE pedido_id = ? AND is_deleted = 0 AND unidad_fisica_id IS NOT NULL))",
+        )
+        .bind(id)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
     }
+    tx.commit().await?;
+    st.cache.invalidate(&[cache::CacheTag::Ventas, cache::CacheTag::Pedidos, cache::CacheTag::Stock, cache::CacheTag::Modelos, cache::CacheTag::Depositos]);
     Ok(axum::response::Redirect::to(&format!("/pedidos/{id}")).into_response())
 }
 
@@ -12134,12 +12285,66 @@ async fn ui_pedidos_envio_avanzar_post(
 
 async fn ui_detalle_eliminar_json_post(
     State(st): State<AppState>,
+    axum::Extension(sess): axum::Extension<AuthSession>,
     axum::extract::Path(detalle_id): axum::extract::Path<i64>,
 ) -> Result<Json<serde_json::Value>, ApiError> {
-    sqlx::query("UPDATE ventas_detallepedido SET is_deleted = 1 WHERE id = ?")
-        .bind(detalle_id)
-        .execute(&st.pool)
-        .await?;
+    let mut tx = st.pool.begin().await?;
+    let drow = sqlx::query(
+        "SELECT pedido_id, unidad_fisica_id FROM ventas_detallepedido WHERE id = ? AND is_deleted = 0 LIMIT 1",
+    )
+    .bind(detalle_id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let (pedido_id, uid) = if let Some(r) = drow {
+        (
+            Some(sqlx::Row::get::<i64, _>(&r, "pedido_id")),
+            sqlx::Row::get::<Option<i64>, _>(&r, "unidad_fisica_id"),
+        )
+    } else {
+        (None, None)
+    };
+    sqlx::query(
+        "UPDATE ventas_detallepedido SET is_deleted = 1, deleted_at = NOW(6), deleted_by_id = ?, unidad_fisica_id = NULL WHERE id = ?",
+    )
+    .bind(sess.user_id)
+    .bind(detalle_id)
+    .execute(&mut *tx)
+    .await?;
+    if let Some(u) = uid {
+        if let Some(urow) = sqlx::query(
+            "SELECT modelo_id, COALESCE(es_arreglo, 0) AS es_arr, COALESCE(es_personalizada, 0) AS es_pers \
+             FROM produccion_unidadfisica WHERE id = ? AND is_deleted = 0 LIMIT 1",
+        )
+        .bind(u)
+        .fetch_optional(&mut *tx)
+        .await?
+        {
+            let mid: Option<i64> = sqlx::Row::get(&urow, "modelo_id");
+            let es_arr: bool = sqlx::Row::get::<i8, _>(&urow, "es_arr") != 0;
+            let es_pers: bool = sqlx::Row::get::<i8, _>(&urow, "es_pers") != 0;
+            if mid.is_some() && !es_arr && !es_pers {
+                sqlx::query(
+                    "UPDATE produccion_unidadfisica SET estado_produccion = 'STOCK', pedido_id = NULL, fecha_vendido = NULL, fecha_actualizacion = NOW(6) WHERE id = ?",
+                )
+                .bind(u)
+                .execute(&mut *tx)
+                .await?;
+            } else {
+                sqlx::query(
+                    "UPDATE produccion_unidadfisica SET is_deleted = 1, deleted_at = NOW(6), deleted_by_id = ?, pedido_id = NULL, deposito_id = NULL, fecha_actualizacion = NOW(6) WHERE id = ?",
+                )
+                .bind(sess.user_id)
+                .bind(u)
+                .execute(&mut *tx)
+                .await?;
+            }
+        }
+    }
+    tx.commit().await?;
+    if let Some(pid) = pedido_id {
+        let _ = recalcular_total_pedido(&st.pool, pid).await?;
+    }
+    st.cache.invalidate(&[cache::CacheTag::Ventas, cache::CacheTag::Pedidos, cache::CacheTag::Stock, cache::CacheTag::Modelos, cache::CacheTag::Depositos]);
     Ok(Json(serde_json::json!({ "ok": true })))
 }
 
@@ -12187,11 +12392,30 @@ async fn ui_pedidos_item_arreglo_post(
     State(st): State<AppState>,
     axum::Form(f): axum::Form<ItemArregloForm>,
 ) -> Result<axum::response::Response, ApiError> {
-    sqlx::query("UPDATE ventas_detallepedido SET es_arreglo = 1, tipo_item = 'ARREGLO' WHERE id = ? AND pedido_id = ?")
+    let mut tx = st.pool.begin().await?;
+    let uid: Option<i64> = sqlx::query_scalar(
+        "SELECT unidad_fisica_id FROM ventas_detallepedido WHERE id = ? AND pedido_id = ? LIMIT 1",
+    )
+    .bind(f.detalle_id)
+    .bind(f.pedido_id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .flatten();
+    sqlx::query("UPDATE ventas_detallepedido SET tipo_item = 'ARREGLO' WHERE id = ? AND pedido_id = ?")
         .bind(f.detalle_id)
         .bind(f.pedido_id)
-        .execute(&st.pool)
+        .execute(&mut *tx)
         .await?;
+    if let Some(u) = uid {
+        sqlx::query(
+            "UPDATE produccion_unidadfisica SET es_arreglo = 1, es_personalizada = 0, fecha_actualizacion = NOW(6) WHERE id = ? AND is_deleted = 0",
+        )
+        .bind(u)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    st.cache.invalidate(&[cache::CacheTag::Ventas, cache::CacheTag::Pedidos, cache::CacheTag::Stock, cache::CacheTag::Modelos]);
     Ok((
         [(axum::http::header::HeaderName::from_static("hx-refresh"), "true")],
         Html("<span class=\"text-amber-600 font-semibold\">Ítem marcado como Arreglo.</span>".to_string()),
@@ -12799,15 +13023,15 @@ async fn ui_admin_modelos(
                     SUM(CASE WHEN pedido_id IS NOT NULL THEN 1 ELSE 0 END) AS con_pedido, \
                     SUM(CASE WHEN deposito_id IS NOT NULL THEN 1 ELSE 0 END) AS en_deposito \
              FROM produccion_unidadfisica \
-             WHERE is_deleted = 0 AND (es_personalizada = 1 OR modelo_id IS NULL)",
+             WHERE is_deleted = 0 AND es_arreglo = 0 AND estado_produccion != 'VENDIDO' AND (es_personalizada = 1 OR modelo_id IS NULL)",
         )
         .fetch_one(&st.pool),
         sqlx::query(
-            "SELECT u.id, u.estado_produccion, COALESCE(CAST(u.notas_medidas AS CHAR), '') AS notas_medidas, \
+            "SELECT u.id, u.estado_produccion, u.pedido_id, COALESCE(CAST(u.notas_medidas AS CHAR), '') AS notas_medidas, \
                     m.nombre AS m_nombre, m.talle AS m_talle, m.color AS m_color \
              FROM produccion_unidadfisica u \
              LEFT JOIN produccion_modelo m ON m.id = u.modelo_id \
-             WHERE u.is_deleted = 0 AND (u.es_personalizada = 1 OR u.modelo_id IS NULL) \
+             WHERE u.is_deleted = 0 AND u.es_arreglo = 0 AND u.estado_produccion != 'VENDIDO' AND (u.es_personalizada = 1 OR u.modelo_id IS NULL) \
              ORDER BY u.id DESC LIMIT 10",
         )
         .fetch_all(&st.pool),
@@ -13110,6 +13334,7 @@ async fn ui_admin_modelos(
                 "pk": r.get::<i64, _>("id"),
                 "estado": est,
                 "label": label,
+                "pedido_id": r.get::<Option<i64>, _>("pedido_id"),
             })
         })
         .collect();
@@ -17874,11 +18099,55 @@ async fn ui_pedidos_eliminar_post(
     axum::Extension(sess): axum::Extension<AuthSession>,
     axum::extract::Path(id): axum::extract::Path<i64>,
 ) -> Result<axum::response::Response, ApiError> {
+    let mut tx = st.pool.begin().await?;
+    let unit_rows = sqlx::query(
+        "SELECT id, modelo_id, COALESCE(es_arreglo, 0) AS es_arr, COALESCE(es_personalizada, 0) AS es_pers \
+         FROM produccion_unidadfisica \
+         WHERE is_deleted = 0 AND (pedido_id = ? OR id IN (SELECT unidad_fisica_id FROM ventas_detallepedido WHERE pedido_id = ? AND is_deleted = 0 AND unidad_fisica_id IS NOT NULL))",
+    )
+    .bind(id)
+    .bind(id)
+    .fetch_all(&mut *tx)
+    .await?;
+
+    sqlx::query(
+        "UPDATE ventas_detallepedido SET is_deleted = 1, deleted_at = NOW(6), deleted_by_id = ?, unidad_fisica_id = NULL WHERE pedido_id = ? AND is_deleted = 0",
+    )
+    .bind(sess.user_id)
+    .bind(id)
+    .execute(&mut *tx)
+    .await?;
+
+    for ur in unit_rows {
+        let uid: i64 = sqlx::Row::get(&ur, "id");
+        let mid: Option<i64> = sqlx::Row::get(&ur, "modelo_id");
+        let es_arr: bool = sqlx::Row::get::<i8, _>(&ur, "es_arr") != 0;
+        let es_pers: bool = sqlx::Row::get::<i8, _>(&ur, "es_pers") != 0;
+        if mid.is_some() && !es_arr && !es_pers {
+            sqlx::query(
+                "UPDATE produccion_unidadfisica SET estado_produccion = 'STOCK', pedido_id = NULL, fecha_vendido = NULL, fecha_actualizacion = NOW(6) WHERE id = ?",
+            )
+            .bind(uid)
+            .execute(&mut *tx)
+            .await?;
+        } else {
+            sqlx::query(
+                "UPDATE produccion_unidadfisica SET is_deleted = 1, deleted_at = NOW(6), deleted_by_id = ?, pedido_id = NULL, deposito_id = NULL, fecha_actualizacion = NOW(6) WHERE id = ?",
+            )
+            .bind(sess.user_id)
+            .bind(uid)
+            .execute(&mut *tx)
+            .await?;
+        }
+    }
+
     sqlx::query("UPDATE ventas_pedido SET is_deleted = 1, deleted_at = NOW(6), deleted_by_id = ? WHERE id = ?")
         .bind(sess.user_id)
         .bind(id)
-        .execute(&st.pool)
+        .execute(&mut *tx)
         .await?;
+    tx.commit().await?;
+    st.cache.invalidate(&[cache::CacheTag::Ventas, cache::CacheTag::Pedidos, cache::CacheTag::Stock, cache::CacheTag::Modelos, cache::CacheTag::Depositos]);
     Ok((
         [(axum::http::header::HeaderName::from_static("hx-redirect"), "/pedidos")],
         Html(format!("<span class=\"text-amber-600\">Pedido #{id} enviado a papelera.</span>")),
