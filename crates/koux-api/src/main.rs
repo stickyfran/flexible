@@ -13395,7 +13395,7 @@ async fn ui_admin_configuracion_fiscal(State(st): State<AppState>) -> Result<Htm
         let key: String = r.try_get("key_pem").unwrap_or_default();
         let homologacion: bool = r.try_get::<i8, _>("homologacion").unwrap_or(1) != 0;
         let wsaa_exp: Option<chrono::NaiveDateTime> = sqlx::query_scalar::<_, Option<chrono::NaiveDateTime>>(
-            "SELECT expira_en FROM fiscal_tokenwsaa ORDER BY id DESC LIMIT 1",
+            "SELECT expira FROM fiscal_tokenwsaa ORDER BY id DESC LIMIT 1",
         )
         .fetch_optional(&st.pool)
         .await
@@ -17839,6 +17839,7 @@ async fn ui_ventas_cliente_editar_post(
     .bind(id)
     .execute(&st.pool)
     .await?;
+    st.cache.invalidate(&[cache::CacheTag::Clientes, cache::CacheTag::Ventas]);
     Ok((
         [(axum::http::header::HeaderName::from_static("hx-refresh"), "true")],
         Html(format!("<span class=\"text-emerald-600 font-semibold\">Cliente #{id} actualizado.</span>")),
@@ -19731,6 +19732,7 @@ async fn main() -> Result<()> {
         .route("/pedidos/{id}/correo/refresh", post(correo_routes::api_pedido_correo_refresh_post))
         .route("/logistica/refresh-envios", post(correo_routes::api_logistica_refresh_all_post))
         .route("/pedidos/{id}/etiqueta-correo", get(correo_routes::ui_pedido_etiqueta_correo_get))
+        .route("/pedidos/{id}/etiqueta-ml", get(parity_routes::ui_pedido_etiqueta_ml_get))
         .route("/api/header/integrations-pending", get(chat2_routes::api_header_integrations_pending))
         .route("/api/cache/stats", get(chat2_routes::api_cache_stats_get))
         .route("/api/cache/invalidate-all", post(chat2_routes::api_cache_invalidate_all_post))

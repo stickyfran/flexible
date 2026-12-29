@@ -1107,8 +1107,8 @@ pub async fn chat_get_ml_context(pool: &MySqlPool, conv_id: i64) -> Result<Optio
 
         // Fecha de envío y tracking desde ventas_movimientoenvio
         if let Ok(Some(mr)) = sqlx::query(
-            "SELECT DATE_FORMAT(COALESCE(fecha_envio, creado_en), '%d/%m/%Y %H:%i') AS f_env, \
-                    COALESCE(codigo_seguimiento, '') AS trk \
+            "SELECT DATE_FORMAT(DATE_SUB(fecha, INTERVAL 3 HOUR), '%d/%m/%Y %H:%i') AS f_env, \
+                    COALESCE(numero_seguimiento, '') AS trk \
              FROM ventas_movimientoenvio WHERE pedido_id = ? ORDER BY id DESC LIMIT 1",
         )
         .bind(pid)

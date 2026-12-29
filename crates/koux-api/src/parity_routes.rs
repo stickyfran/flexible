@@ -709,6 +709,75 @@ pub async fn ui_ml_etiqueta_get(
     Ok((StatusCode::OK, Json(res)).into_response())
 }
 
+pub async fn ui_pedido_etiqueta_ml_get(
+    State(st): State<AppState>,
+    Path(pedido_id): Path<i64>,
+) -> Result<Response, ApiError> {
+    let ext_id: Option<String> = sqlx::query_scalar(
+        "SELECT external_id FROM ventas_pedidoexternovinculo \
+         WHERE pedido_id = ? AND source = 'mercadolibre' ORDER BY id DESC LIMIT 1",
+    )
+    .bind(pedido_id)
+    .fetch_optional(&st.pool)
+    .await?;
+
+    let Some(ml_order_id) = ext_id.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) else {
+        return Ok((
+            StatusCode::NOT_FOUND,
+            Html(format!(
+                "<h3>El pedido #{pedido_id} no tiene una orden de Mercado Libre vinculada.</h3>"
+            )),
+        )
+            .into_response());
+    };
+
+    let (ml_url, ml_key, ml_sec) = koux_db::get_ml_pull_credentials(&st.pool).await?;
+    if ml_url.trim().is_empty() || ml_key.trim().is_empty() || ml_sec.trim().is_empty() {
+        return Ok((
+            StatusCode::BAD_REQUEST,
+            Html("<h3>Faltan credenciales ML Pull en Ajustes para descargar etiquetas.</h3>".to_string()),
+        )
+            .into_response());
+    }
+
+    let client = koux_integrations::MlProxyClient::new(ml_url, ml_key, ml_sec)?;
+    let mut shipment_id = String::new();
+    if let Ok(ord) = client.get_order(&ml_order_id).await {
+        if let Some(sid) = ord
+            .pointer("/shipping/id")
+            .or_else(|| ord.pointer("/order/shipping/id"))
+        {
+            if let Some(n) = sid.as_i64() {
+                shipment_id = n.to_string();
+            } else if let Some(s) = sid.as_str() {
+                shipment_id = s.trim().to_string();
+            }
+        }
+    }
+    if shipment_id.is_empty() {
+        shipment_id = ml_order_id;
+    }
+
+    let res = client.get_shipment_label(&shipment_id).await?;
+    if let Some(b64) = res.get("pdf_base64").and_then(|v| v.as_str()) {
+        use base64::Engine as _;
+        if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(b64.trim()) {
+            return Ok((
+                [
+                    (header::CONTENT_TYPE, "application/pdf".to_string()),
+                    (
+                        header::CONTENT_DISPOSITION,
+                        format!("inline; filename=\"etiqueta-ml-pedido-{pedido_id}.pdf\""),
+                    ),
+                ],
+                bytes,
+            )
+                .into_response());
+        }
+    }
+    Ok((StatusCode::OK, Json(res)).into_response())
+}
+
 #[derive(Deserialize)]
 pub struct PushPreciosForm {
     pub dry_run: Option<String>,
